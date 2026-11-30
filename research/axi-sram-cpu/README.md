@@ -37,6 +37,28 @@ process", "make that automatic", and an AXI SRAM monitoring app.
   claim, or IGNORES the split), History (up to 10 min, NPU busy strip, floor line), Events, Hardware & settings;
   `--watch`, `--once [--json]`; autostarts (`--install`); read only. Drawn with pycairo into images (no python3-gi-cairo).
 
+## First CPU-side candidate (option 1), searched 2026-11-30
+Jordan: "yes look for a good first candidate". Where the SRAM can win (290-296): data handed between devices, and
+small hot data read while DDR is busy. CPU-only data under 1 MiB mostly sits in the A73s' 1 MiB L2 already; big
+streams (frames 2-2.6 MB, LLM weights, KV cache at 23 KB/token for 135M) don't fit; the GL hook's weights are tiny.
+**The biggest device -> CPU hand-off on the board is the LLM engine's read-out of NPU results:** etnaviv tensors are
+write-combined (uncached) DDR, the CPU copies them at ~0.75-0.9 GB/s, ~32 ms of each 138 ms 256-token chunk (135M) and
+~221 ms per 1.7B chunk (llm/DESIGN.md). `readout_bench.c` (CPU only, no NPU) models the copy-out, MB/s incl. the cache
+invalidate a device result needs:
+| reader, load | cached DDR | uncached SRAM | cached SRAM |
+|---|---|---|---|
+| A73 idle, 256 KiB | 2228 | 1163 | 3841 |
+| A73, DDR load from the A53s | 1582 | 1198 | 3071 |
+| A53, DDR load from the A73s | 584 | 295 | 1574 |
+| A73, load on its own cluster | 371 | 732 | 429 |
+(512 KiB runs noisier: idle 822 / 1167 / 807, A53 578 / 262 / 1461.) So: (1) cached output buffers alone (no SRAM,
+an etnaviv change in mesa-llm like ETNA_ML_CACHED_COEFFS) should make the read-out ~2.5x faster; (2) outputs that fit
+the CPU/GPU part of the SRAM (<= 512 KiB: 135M q/k/v 246 KB, o and down 147 KB) another ~1.7x idle and 2-2.7x while
+other cores or devices load DDR; no module change needed: the NPU program allocates its own SRAM buffer (cached) and
+places the output tensor at that offset of the etnaviv SRAM BO. Load on the reader's own cluster slows every path alike.
+Not possible to model write-combined DDR without the NPU node: the Mali and the display are dma-coherent here, so
+their buffers are mapped cached.
+
 ## Part 1: safe sharing with the NPU (module v3 + split-aware Teflon + npu-run), root steps 293 + 295 PASS
 - **NPU claim** (module v3, `ALTA_SRAM_IOC_NPU_CLAIM`): an NPU program asks for the whole 1 MiB; granted only while
   the pool is empty, and the pool then refuses allocations (EBUSY) until the claim's file closes. So the NPU keeps all
