@@ -1,0 +1,25 @@
+sram scratch: 512 KiB at +0x80000
+WARNING: panvk is not a conformant Vulkan implementation, testing use only.
+npu-guard: blocked open of /dev/dri/renderD128
+network 5-16-16-4 at 960x540; A: 3 dispatches; tiles 87x87 (84 tiles, 252 dispatches) in 512 KiB scratch
+  check tiles-DDR  vs full frame: 0 differing words bit-identical
+  check tiles-SRAM vs full frame: 0 differing words bit-identical
+  check full frame vs CPU reference (2 crops of 24x24): max |diff| 0.00006 (max |value| 0.631) ok
+RESULT net_checks pass
+timing (idle):
+  idle  A full-frame DDR       median  237.85 ms   min  233.79   max  275.56
+RESULT net load=idle variant=A full-frame DDR median_ms=237.85 min_ms=233.79 max_ms=275.56
+  idle  B tiles DDR scratch    median  354.22 ms   min  335.93   max  384.36
+RESULT net load=idle variant=B tiles DDR scratch median_ms=354.22 min_ms=335.93 max_ms=384.36
+  idle  C tiles SRAM scratch   median  367.49 ms   min  332.23   max  369.57
+RESULT net load=idle variant=C tiles SRAM scratch median_ms=367.49 min_ms=332.23 max_ms=369.57
+  (GPU clock 799 MHz before, 799 MHz after)
+timing (3 CPU DDR hog threads on 2,3,4):
+  hogs  A full-frame DDR       median  321.73 ms   min  310.01   max  334.19
+RESULT net load=hogs variant=A full-frame DDR median_ms=321.73 min_ms=310.01 max_ms=334.19
+  hogs  B tiles DDR scratch    median  474.82 ms   min  442.21   max  496.60
+RESULT net load=hogs variant=B tiles DDR scratch median_ms=474.82 min_ms=442.21 max_ms=496.60
+  hogs  C tiles SRAM scratch   median  488.07 ms   min  439.30   max  494.31
+RESULT net load=hogs variant=C tiles SRAM scratch median_ms=488.07 min_ms=439.30 max_ms=494.31
+  (GPU clock 799 MHz before, 799 MHz after)
+RESULT net_bench done

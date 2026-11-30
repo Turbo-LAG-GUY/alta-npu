@@ -1,0 +1,7 @@
+HHI_MEM_PD_REG0       (0xff63c100) = 0xfffc00f3  AXI SRAM memory PD [21:20] = 3 -> POWERED DOWN (or not what the datasheet says)
+HHI 0x6b nic/cci/sram (0xff63c1ac) = 0x89000100  select B; A: gate 1 div 0 mux 0; B: gate 1 div 0 mux 4
+  mux sources (datasheet): 0 xtal 1 gp0 2 hifi 3 fclk_div2p5 4 fclk_div3 5 fclk_div4 6 fclk_div5 7 fclk_div7
+HHI_NANOQ_MEM_PD_REG0 (0xff63c10c) = 0x00000000  (NNA memories, 0 = on)
+HHI_NANOQ_MEM_PD_REG1 (0xff63c110) = 0x00000000
+HHI_NNA_CLK_CNTL      (0xff63c1c8) = 0x07000700  core gate 1, axi gate 1
+RESULT regs mem_pd=0xfffc00f3 sram_pd=3 clk=0x89000100 nanoq_pd0=0x00000000 nanoq_pd1=0x00000000 nna_clk=0x07000700

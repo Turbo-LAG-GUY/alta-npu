@@ -1,0 +1,4 @@
+cross wb-write -> clean -> nc-read: 0 bad words
+cross nc-write -> invalidate -> wb-read: 0 bad words
+cross restore: 0 bad
+RESULT cross wb_to_nc_bad=0 nc_to_wb_bad=0 restore_bad=0

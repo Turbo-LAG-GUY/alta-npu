@@ -1,0 +1,7 @@
+start: 2026-11-30T00:37:13-05:00 boot=cac6f2d6 up=5508.00 mode=run
+module: /home/jordan/alta-npu/research/axi-sram-cpu/module/alta_sram.ko sha256 abd066b6c086a3c5eddfaedab38e2283bbd379006e2e4972d21a702e35506d8c npu_kib=512
+test: /home/jordan/alta-npu/research/axi-sram-cpu/lib/altasram_test 428abf1a748367b1d0875350d8a50a63cef5d28d38d26932b142f3939e25e4c0
+bench: /home/jordan/alta-npu/research/axi-sram-cpu/gpu/vk_sram_bench 429793fb7f8dadb6fcb79bd170233b9fa61e25a8d0dea31d6d8a9c65d016e400 spv 27d0395ae8bbf703ea1d54c208b4cbeba3128328b1d50f1ac1b203cb8ca0900b
+npu node: /dev/dri/renderD128
+6.12.73-g6b2d05eda916
+end: 2026-11-30T00:37:24-05:00 up=5519.57

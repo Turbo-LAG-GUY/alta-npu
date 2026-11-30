@@ -1,0 +1,8 @@
+bench cpu=1 (A53) hogs=none mode=/dev/mem
+  sram (device-nGnRnE)   latency     51.6 ns   read      318 MB/s   write     3124 MB/s
+RESULT bench mem=sram (device-nGnRnE) lat_ns=51.6 rd_mbs=318 wr_mbs=3124
+  ddr 1 MiB (cached)     latency    132.1 ns   read     1786 MB/s   write     3930 MB/s
+RESULT bench mem=ddr 1 MiB (cached) lat_ns=132.1 rd_mbs=1786 wr_mbs=3930
+  ddr 64 MiB (cached)    latency    137.7 ns   read     2018 MB/s   write     2111 MB/s
+RESULT bench mem=ddr 64 MiB (cached) lat_ns=137.7 rd_mbs=2018 wr_mbs=2111
+  sram restore: 0 bad

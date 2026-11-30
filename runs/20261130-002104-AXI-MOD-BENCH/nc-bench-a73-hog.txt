@@ -1,0 +1,10 @@
+bench cpu=5 (A73) hogs=2,3,4 mode=/dev/mem
+  sram (normal-nc)       latency    666.0 ns   read      429 MB/s   write     2803 MB/s
+RESULT bench mem=sram (normal-nc) lat_ns=666.0 rd_mbs=429 wr_mbs=2803
+  ddr 1 MiB (cached)     latency    467.8 ns   read     2046 MB/s   write      979 MB/s
+RESULT bench mem=ddr 1 MiB (cached) lat_ns=467.8 rd_mbs=2046 wr_mbs=979
+  ddr 64 MiB (cached)    latency    495.8 ns   read     2259 MB/s   write      970 MB/s
+RESULT bench mem=ddr 64 MiB (cached) lat_ns=495.8 rd_mbs=2259 wr_mbs=970
+  hogs moved 4897 MB/s of DDR traffic in total (3 threads)
+RESULT hogs mbs=4897
+  sram restore: 0 bad

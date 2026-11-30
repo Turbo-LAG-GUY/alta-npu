@@ -1,0 +1,54 @@
+#version 450
+// One 3x3 layer of the upscaler's chooser network (as glhook.c net mode): CIN -> COUT channels, ReLU unless the last
+// layer. Storage is fp16 (pixel-interleaved: CIN <= 8 -> one uvec4 per pixel, 16 -> two), math fp32. Zero padding
+// outside the FRAME (not the buffer), so a tile computes exactly what the full frame computes.
+// One invocation = one output pixel, all COUT channels. Addressing comes from push constants so the same code runs
+// full-frame (DDR -> DDR) and in tiles (frame -> scratch -> scratch -> frame).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(constant_id = 0) const int CIN = 16;
+layout(constant_id = 1) const int COUT = 16;
+layout(constant_id = 2) const int RELU = 1;
+const int GI = (CIN + 3) / 4;          // input groups of 4 channels
+const int SI = (CIN + 7) / 8;          // uvec4 per input pixel
+const int SO = (COUT + 7) / 8;         // uvec4 per output pixel
+layout(std430, binding = 0) readonly buffer In { uvec4 src[]; };
+layout(std430, binding = 1) writeonly buffer Out { uvec4 dst[]; };
+layout(std430, binding = 2) readonly buffer Wt { vec4 w[]; };   // per layer: COUT*9*GI weights, then COUT/4 biases
+layout(push_constant) uniform PC {
+    ivec2 out_org, out_size;   // output rectangle in frame coordinates
+    ivec2 in_org;  int in_pitch;  int in_base;    // src: frame coords of its pixel (0,0), pixels per row, uvec4 offset
+    ivec2 dst_org; int dst_pitch; int dst_base;
+    ivec2 frame;   int wbase;     int pad;
+} pc;
+
+void main() {
+    ivec2 o = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(o, pc.out_size))) return;
+    ivec2 F = pc.out_org + o;
+    vec4 acc[COUT / 4];
+    for (int k = 0; k < COUT / 4; k++) acc[k] = w[pc.wbase + COUT * 9 * GI + k];
+    for (int t = 0; t < 9; t++) {
+        ivec2 Q = F + ivec2(t % 3 - 1, t / 3 - 1);
+        if (any(lessThan(Q, ivec2(0))) || any(greaterThanEqual(Q, pc.frame))) continue;   // zero padding
+        ivec2 p = Q - pc.in_org;
+        int idx = pc.in_base + (p.y * pc.in_pitch + p.x) * SI;
+        vec4 x[GI];
+        for (int s = 0; s < SI; s++) {
+            uvec4 u = src[idx + s];
+            if (2 * s < GI)     x[2 * s]     = vec4(unpackHalf2x16(u.x), unpackHalf2x16(u.y));
+            if (2 * s + 1 < GI) x[2 * s + 1] = vec4(unpackHalf2x16(u.z), unpackHalf2x16(u.w));
+        }
+        for (int c = 0; c < COUT; c++) {
+            float a = 0.0;
+            for (int g = 0; g < GI; g++) a += dot(w[pc.wbase + (c * 9 + t) * GI + g], x[g]);
+            acc[c / 4][c % 4] += a;
+        }
+    }
+    ivec2 d = F - pc.dst_org;
+    int di = pc.dst_base + (d.y * pc.dst_pitch + d.x) * SO;
+    for (int s = 0; s < SO; s++) {
+        vec4 lo = acc[2 * s], hi = (2 * s + 1 < COUT / 4) ? acc[2 * s + 1] : vec4(0.0);
+        if (RELU != 0) { lo = max(lo, vec4(0.0)); hi = max(hi, vec4(0.0)); }
+        dst[di + s] = uvec4(packHalf2x16(lo.xy), packHalf2x16(lo.zw), packHalf2x16(hi.xy), packHalf2x16(hi.zw));
+    }
+}

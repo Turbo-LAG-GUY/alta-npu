@@ -1,0 +1,129 @@
+--- /home/jordan/alta-npu/research/axi-sram-cpu/teflon/strips-etnaviv_ml.c.claim	2026-11-30 00:54:09.446068643 -0500
++++ /home/jordan/alta-npu/research/axi-sram-cpu/teflon/strips-etnaviv_ml.c.auto	2026-11-30 14:47:47.080289104 -0500
+@@ -5,6 +5,7 @@
+ 
+ #include <stdio.h>
+ #include <unistd.h>
++#include <errno.h>
+ #include <fcntl.h>
+ #include <sys/ioctl.h>
+ #include "pipe/p_state.h"
+@@ -1029,14 +1030,21 @@
+ 
+ /* research/axi-sram-cpu/module/alta_sram_uapi.h */
+ #define ALTA_SRAM_IOC_NPU_CLAIM _IO(0xA5, 0x04)
++struct alta_sram_npu_reserve {
++   uint64_t want, granted, floor, avail;
++};
++#define ALTA_SRAM_IOC_NPU_RESERVE _IOWR(0xA5, 0x05, struct alta_sram_npu_reserve)
+ 
+ /*
+  * alta: how much of the AXI SRAM this subgraph's tensors may use, decided once per subgraph.
+  * - No alta_sram module: all 1 MiB, as before.
+- * - alta_sram loaded (~/alta-npu/research/axi-sram-cpu): it lends the part above its npu_kib to the CPU and the GPU.
+- *   Ask it for the whole SRAM (ALTA_SRAM_IOC_NPU_CLAIM): granted only while that pool is empty, and the pool then
+- *   refuses allocations until the claim's file is closed (axi_sram_release_claim, at the latest when the subgraph is
+- *   destroyed). Refused (pool in use, or no access to /dev/alta-sram): stay below npu_kib.
++ * - alta_sram v4 (~/alta-npu/research/axi-sram-cpu, automatic split): reserve everything that no CPU/GPU allocation
++ *   holds (ALTA_SRAM_IOC_NPU_RESERVE, granted from offset 0 up to the lowest such allocation, never less than the
++ *   module's npu_kib floor); after placement the reservation is trimmed to what the tensors use
++ *   (axi_sram_trim_reservation), so the rest goes back to the CPU/GPU side, and dropped when the subgraph needs no
++ *   more than the floor or is destroyed (axi_sram_release_claim).
++ * - alta_sram v3 (no RESERVE): ask for the whole SRAM (ALTA_SRAM_IOC_NPU_CLAIM), granted only while its pool is empty;
++ *   refused: stay below npu_kib.
+  * ETNA_ML_AXI_SRAM_KIB can only lower the result. Placement is first-fit from offset 0 (axi_sram_assign), so a capacity
+  * keeps every tensor inside [0, capacity).
+  */
+@@ -1046,36 +1054,45 @@
+    if (subgraph->axi_sram_cap_set)
+       return subgraph->axi_sram_cap;
+ 
+-   unsigned cap = AXI_SRAM_SIZE, want = AXI_SRAM_SIZE, kib = 0;
++   unsigned cap = AXI_SRAM_SIZE, want = AXI_SRAM_SIZE, kib = 0, avail = 0;
++   const char *how = NULL;
+    const char *env = getenv("ETNA_ML_AXI_SRAM_KIB");
+    if (env && *env && (unsigned)strtoul(env, NULL, 10) * 1024 < want)
+       want = (unsigned)strtoul(env, NULL, 10) * 1024;
+ 
+    FILE *f = fopen("/sys/module/alta_sram/parameters/npu_kib", "r");
+-   bool module = false;
+    if (f) {
+       if (fscanf(f, "%u", &kib) == 1 && kib * 1024 < AXI_SRAM_SIZE) {
+-         module = true;
+          subgraph->axi_sram_share = kib * 1024;
++         how = "ETNA_ML_AXI_SRAM_KIB within the share";
+          if (want > subgraph->axi_sram_share) {
+             int fd = open("/dev/alta-sram", O_RDWR | O_CLOEXEC);
+-            if (fd >= 0 && ioctl(fd, ALTA_SRAM_IOC_NPU_CLAIM) == 0) {
++            struct alta_sram_npu_reserve r = { .want = want };
++            if (fd >= 0 && ioctl(fd, ALTA_SRAM_IOC_NPU_RESERVE, &r) == 0) {
+                subgraph->axi_sram_claim_fd1 = fd + 1;
++               subgraph->axi_sram_reserved = true;
++               cap = r.granted;
++               avail = r.avail;
++               how = r.granted >= want ? "reserved all it asked for" : "reserved up to the CPU/GPU allocations";
++            } else if (fd >= 0 && errno == ENOTTY && ioctl(fd, ALTA_SRAM_IOC_NPU_CLAIM) == 0) {
++               subgraph->axi_sram_claim_fd1 = fd + 1;   /* alta_sram v3 */
++               how = "claimed the whole SRAM, the CPU/GPU pool waits";
+             } else {
+                if (fd >= 0)
+                   close(fd);
+                cap = subgraph->axi_sram_share;
++               how = "pool in use (or /dev/alta-sram not reachable), staying in the NPU share";
+             }
+          }
+       }
+       fclose(f);
+    }
+    cap = MIN2(cap, want) & ~(AXI_SRAM_PAGE - 1);
+-   if (module)
+-      fprintf(stderr, "etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share %u KiB): %s, up to %u KiB\n", kib,
+-              subgraph->axi_sram_claim_fd1 ? "claimed the whole SRAM, the CPU/GPU pool waits" :
+-              want <= subgraph->axi_sram_share ? "ETNA_ML_AXI_SRAM_KIB within the share" :
+-              "pool in use (or /dev/alta-sram not reachable), staying in the NPU share", cap / 1024);
++   if (how && subgraph->axi_sram_reserved)
++      fprintf(stderr, "etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share %u KiB, automatic split): %s, up to %u KiB "
++              "(free below the CPU/GPU allocations: %u KiB)\n", kib, how, cap / 1024, avail / 1024);
++   else if (how)
++      fprintf(stderr, "etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share %u KiB): %s, up to %u KiB\n", kib, how, cap / 1024);
+    subgraph->axi_sram_cap = cap;
+    subgraph->axi_sram_cap_set = true;
+    return cap;
+@@ -1090,6 +1107,19 @@
+    }
+ }
+ 
++/* alta: alta_sram v4 - keep only [0, top) reserved, the rest goes back to the CPU/GPU side. */
++static void
++axi_sram_trim_reservation(struct etna_ml_subgraph *subgraph, unsigned top)
++{
++   struct alta_sram_npu_reserve r = { .want = top };
++
++   if (!subgraph->axi_sram_reserved || !subgraph->axi_sram_claim_fd1 || top >= subgraph->axi_sram_cap)
++      return;
++   if (ioctl(subgraph->axi_sram_claim_fd1 - 1, ALTA_SRAM_IOC_NPU_RESERVE, &r) == 0)
++      fprintf(stderr, "etnaviv/ml: AXI SRAM: NPU reservation trimmed to %u KiB, the rest is free for the CPU/GPU\n",
++              (unsigned)(r.granted / 1024));
++}
++
+ static struct pipe_resource *
+ create_axi_sram_resource(struct etna_ml_subgraph *subgraph)
+ {
+@@ -1236,6 +1266,8 @@
+       kept = top > subgraph->axi_sram_share; /* a claim is only needed above the share */
+       fprintf(stderr, "etnaviv/ml: AXI SRAM: placed %u of %u intermediate tensors, using %u of %u KiB"
+               " (%u partition outputs kept in RAM)\n", placed, n, top / 1024, capacity / 1024, external);
++      if (kept)
++         axi_sram_trim_reservation(subgraph, top);
+    } else if (placed) {
+       fprintf(stderr, "etnaviv/ml: AXI SRAM not available (is /sys/module/etnaviv/parameters/axi_sram 1?), using RAM\n");
+    }
+@@ -1248,7 +1280,7 @@
+    return kept;
+ }
+ 
+-/* alta: drop the NPU claim on the whole SRAM when this subgraph doesn't need more than the NPU share after all. */
++/* alta: drop the NPU claim / reservation when this subgraph doesn't need more than the NPU share after all. */
+ static void
+ place_tensors_in_axi_sram(struct etna_ml_subgraph *subgraph, struct list_head *operations,
+                           const struct pipe_ml_operation *poperations, unsigned pcount)

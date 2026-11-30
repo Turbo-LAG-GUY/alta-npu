@@ -28,6 +28,11 @@ up_s()   { cut -d. -f1 /proc/uptime; }   # monotonic whole seconds since boot
 # Job-queue driver (alta patches 0006/0007, root step 250, 2026-11-21): hw_job_* parameters; empty on other builds.
 QP="${NPU_RUN_QUEUE_PARAMS:-/sys/module/etnaviv/parameters}"   # override only for tests
 trips()  { cat "$QP/hw_job_trips" 2>/dev/null || echo 0; }
+# AXI SRAM allocator (module alta_sram, ~/alta-npu/research/axi-sram-cpu, 2026-11-30): its CPU/GPU pool shares the SRAM
+# with NPU tensors. Override the parameter directory only for tests.
+ASP="${NPU_RUN_ALTA_SRAM:-/sys/module/alta_sram/parameters}"
+asram()  { [ -r "$ASP/npu_kib" ] || { echo "not loaded"; return; }
+           echo "npu_kib=$(cat $ASP/npu_kib) pool_used_kib=$(cat $ASP/pool_used_kib) pool_allocs=$(cat $ASP/pool_allocs) npu_claims=$(cat $ASP/npu_claims 2>/dev/null) npu_reserved_kib=$(cat $ASP/npu_reserved_kib 2>/dev/null)"; }
 qstate() { [ -r "$QP/hw_job_trips" ] || { echo "n/a (driver without job-queue controls; hw_job_limit=$(cat "$QP/hw_job_limit" 2>/dev/null))"; return; }
            echo "limit=$(cat $QP/hw_job_limit) auto=$(cat $QP/hw_job_auto) turns=$(cat $QP/hw_job_turns)" \
                 "guard_ms=$(cat $QP/hw_job_prio_guard_ms) trips=$(cat $QP/hw_job_trips) trip_from=$(cat $QP/hw_job_trip_from)" \
@@ -81,6 +86,7 @@ CURSOR="$(klog -n 1 --show-cursor | sed -n 's/^-- cursor: //p')"   # kernel-log 
   echo "deadline_s: $TIMEOUT"
   echo "journal_cursor: ${CURSOR:-none}"
   echo "job_queue_before: $(qstate)"
+  echo "alta_sram_before: $(asram)"
   env | grep -E '^(TEFLON_|ETNA_|MESA_)' || true
 } > "$RUN/meta.txt"
 
@@ -118,6 +124,7 @@ if [ -z "$RC" ]; then wait "$PID"; RC=$?; fi
 sleep 1  # let late kernel messages land
 echo "end: $(date -Is)  rc: $RC  wall_s: $(( $(up_s) - START ))" >> "$RUN/meta.txt"
 echo "job_queue_after: $(qstate)" >> "$RUN/meta.txt"
+echo "alta_sram_after: $(asram)" >> "$RUN/meta.txt"
 if [ -n "$CURSOR" ]; then
   klog --after-cursor "$CURSOR" -o short-monotonic > "$RUN/kernel.txt"
 else
@@ -144,6 +151,14 @@ fi
 if [ "$RC" -eq 124 ]; then
   printf '%s %s (deadline)\n' "$(date -Is)" "$RUN" > "$ROOT/STOP"
   echo "npu-run: DEADLINE (${TIMEOUT}s) hit -> STOP latch set. Evidence: $RUN" >&2
+fi
+# 7. AXI SRAM split. Teflon builds of 2026-11-30 and later ask alta_sram before using the SRAM and say so ("alta_sram
+#    loaded"); older builds place NPU tensors anywhere in the 1 MiB, which can overwrite the CPU/GPU pool. A warning only:
+#    the NPU itself is fine, so no STOP latch.
+if [ -r "$ASP/npu_kib" ] && grep -q "AXI SRAM: placed" "$RUN/stderr.txt" 2>/dev/null && ! grep -q "alta_sram loaded" "$RUN/stderr.txt"; then
+  W="npu-run: WARNING: this job's Teflon build ignores the alta_sram split (it placed SRAM tensors without asking)"
+  grep -qE "pool_used_kib=[1-9]" "$RUN/meta.txt" && W="$W, and the CPU/GPU pool was in use: its data may have been overwritten"
+  echo "$W" | tee -a "$RUN/meta.txt" >&2
 fi
 cat "$RUN/stdout.txt"
 [ -s "$RUN/stderr.txt" ] && tail -20 "$RUN/stderr.txt" >&2

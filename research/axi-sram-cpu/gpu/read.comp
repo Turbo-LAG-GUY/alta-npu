@@ -1,0 +1,15 @@
+#version 450
+// Bandwidth (read): every invocation XORs uvec4 elements g', g'+G, ... where g' = (g + r) % G, so each round reads
+// the whole buffer once and the index depends on the round (nothing can be hoisted). With rounds = 1 the XOR of all
+// o[] equals the XOR of every 32-bit word in the buffer (correctness check against the CPU).
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) readonly buffer Data { uvec4 d[]; };
+layout(std430, binding = 1) buffer Out { uint o[]; };
+layout(push_constant) uniform PC { uint steps; uint n; uint seed; uint rounds; } pc;
+void main() {
+    uint G = gl_NumWorkGroups.x * 128u, g = gl_GlobalInvocationID.x;
+    uvec4 acc = uvec4(0u);
+    for (uint r = 0u; r < pc.rounds; r++)
+        for (uint i = (g + r) % G; i < pc.n; i += G) acc ^= d[i];
+    o[g] = acc.x ^ acc.y ^ acc.z ^ acc.w;
+}

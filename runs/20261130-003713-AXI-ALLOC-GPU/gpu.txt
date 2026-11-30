@@ -1,0 +1,31 @@
+sram: 512 KiB at +0x80000 (physical 0xff080000), dma-buf fd 4
+WARNING: panvk is not a conformant Vulkan implementation, testing use only.
+npu-guard: blocked open of /dev/dri/renderD128
+device: Mali-G52 MC2
+import: buffer needs 524288 bytes (types 0x3), dma-buf types 0x3
+correctness:
+  check read  sram         GPU xor 0x071036b0 CPU xor 0x071036b0 ok
+  check write sram         0 bad words of 131072
+  check chase sram         GPU 35680 CPU 35680 ok
+  check read  ddr-same     GPU xor 0x071036b0 CPU xor 0x071036b0 ok
+  check write ddr-same     0 bad words of 131072
+  check chase ddr-same     GPU 35680 CPU 35680 ok
+  check read  ddr-64MiB    GPU xor 0xc80c1800 CPU xor 0xc80c1800 ok
+  check write ddr-64MiB    0 bad words of 16777216
+  check chase ddr-64MiB    GPU 7457520 CPU 7457520 ok
+RESULT gpu_checks pass
+timing (idle):
+  sram         idle  latency   395.7 ns   read    8994 MB/s   write   12020 MB/s   (chase 480823 steps, 30 rounds, empty dispatch 1.83 ms)
+RESULT gpu mem=sram load=idle lat_ns=395.7 rd_mbs=8994 wr_mbs=12020
+  ddr-same     idle  latency   437.1 ns   read    5883 MB/s   write    7397 MB/s   (chase 292697 steps, 63 rounds, empty dispatch 0.11 ms)
+RESULT gpu mem=ddr-same load=idle lat_ns=437.1 rd_mbs=5883 wr_mbs=7397
+  ddr-64MiB    idle  latency   635.9 ns   read    2864 MB/s   write    1717 MB/s   (chase 199489 steps, 3 rounds, empty dispatch 0.08 ms)
+RESULT gpu mem=ddr-64MiB load=idle lat_ns=635.9 rd_mbs=2864 wr_mbs=1717
+timing (3 CPU DDR hog threads on 2,3,4):
+  sram         hogs  latency   347.3 ns   read    7816 MB/s   write   13114 MB/s   (chase 77732 steps, 100 rounds, empty dispatch 3.24 ms)
+RESULT gpu mem=sram load=hogs lat_ns=347.3 rd_mbs=7816 wr_mbs=13114
+  ddr-same     hogs  latency   898.0 ns   read    3046 MB/s   write    6680 MB/s   (chase 222236 steps, 19 rounds, empty dispatch 0.74 ms)
+RESULT gpu mem=ddr-same load=hogs lat_ns=898.0 rd_mbs=3046 wr_mbs=6680
+  ddr-64MiB    hogs  latency  1257.9 ns   read    2198 MB/s   write     825 MB/s   (chase 46608 steps, 5 rounds, empty dispatch 2.05 ms)
+RESULT gpu mem=ddr-64MiB load=hogs lat_ns=1257.9 rd_mbs=2198 wr_mbs=825
+RESULT gpu_bench done

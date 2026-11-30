@@ -1,0 +1,4 @@
+C1-kit-empty: "invoke_ms_median_after_first": 7.87 "all_invokes_identical": true "diff_vs_cpu_max": 4 "diff_vs_cpu_mean_worst": 0.012 
+C2-kit-held: "invoke_ms_median_after_first": 7.86 "all_invokes_identical": true "diff_vs_cpu_max": 4 "diff_vs_cpu_mean_worst": 0.012  guard ok
+C3-strips-empty: "invoke_ms_median_after_first": 15.43 "all_invokes_identical": true "diff_vs_cpu_max": 1 "diff_vs_cpu_mean_worst": 0.0 
+C4-strips-held: "invoke_ms_median_after_first": 15.21 "all_invokes_identical": true "diff_vs_cpu_max": 1 "diff_vs_cpu_mean_worst": 0.0  guard ok

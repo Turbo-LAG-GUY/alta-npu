@@ -1,0 +1,8 @@
+bench cpu=5 (A73) hogs=none mode=/dev/mem
+  sram (device-nGnRE)    latency     56.5 ns   read     1648 MB/s   write     1096 MB/s
+RESULT bench mem=sram (device-nGnRE) lat_ns=56.5 rd_mbs=1648 wr_mbs=1096
+  ddr 1 MiB (cached)     latency    112.4 ns   read     9008 MB/s   write     7246 MB/s
+RESULT bench mem=ddr 1 MiB (cached) lat_ns=112.4 rd_mbs=9008 wr_mbs=7246
+  ddr 64 MiB (cached)    latency    155.2 ns   read     8825 MB/s   write     4678 MB/s
+RESULT bench mem=ddr 64 MiB (cached) lat_ns=155.2 rd_mbs=8825 wr_mbs=4678
+  sram restore: 0 bad

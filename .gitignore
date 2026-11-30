@@ -53,3 +53,10 @@ __pycache__/
 
 # Full-vocabulary logits dumps (50 MB each): kept on the board; each ladder directory commits logits.sha256 instead
 /runs/**/*.f32
+
+# AXI SRAM claim / automatic-split tests (root steps 293, 296): fake-NPU dumps and Teflon weight caches per stage;
+# each stage's stdout.txt (the plan lines) and the step's own logs are kept
+/runs/*-AXI-CLAIM/*/shim_submit_*
+/runs/*-AXI-CLAIM/*/cache/
+/runs/*-AXI-AUTO/*/shim_submit_*
+/runs/*-AXI-AUTO/*/cache/

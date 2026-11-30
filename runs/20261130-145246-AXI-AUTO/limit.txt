@@ -1,0 +1,7 @@
+PASS T22 proc_max_kib is 128 (128)
+PASS T22 two 64 KiB allocations fit the cap
+PASS T22 one more 4 KiB -> EDQUOT
+PASS T22 another process gets its own 128 KiB
+PASS T22 after freeing 64 KiB, 4 KiB fits again
+PASS T22 all released (0)
+RESULT altasram pass=6 fail=0

@@ -1,0 +1,40 @@
+PASS T1 open /dev/alta-sram (ok)
+PASS T1 info phys 0xff000000 size 1048576
+PASS T1 pool offset 524288 size 524288 free 524288 (expect 524288/524288/524288)
+PASS T1 sysfs pool_used_kib=0 pool_allocs=0
+PASS T4 mmap before alloc -> ENOENT
+PASS T4 size 0 -> EINVAL
+PASS T4 size > 1 MiB -> EINVAL
+PASS T4 unknown flag -> EINVAL
+PASS T4 more than the pool -> ENOSPC
+PASS T5 cached while allow_cached=0 -> EPERM
+PASS T4 export before alloc -> ENOENT
+PASS T2 alloc 100 bytes
+PASS T2 rounded to 4096 at +0x80000
+PASS T2 offset inside the pool, never in the NPU share
+PASS T3 second alloc on the same file -> EBUSY
+PASS T2 sysfs used 4 KiB, 1 alloc
+PASS T4 mmap longer than the allocation -> EINVAL
+PASS T4 mmap at page offset 1 of a 1-page allocation -> EINVAL
+PASS T2 mmap 4096
+PASS T2 write/read 64-bit + 8-bit: 0 bad
+PASS T2 close frees it (used 0)
+PASS T6 pool holds exactly 128 x 4 KiB (got 128, then ENOSPC)
+PASS T6 offsets distinct and inside the pool (0 problems)
+PASS T6 every allocation keeps its own data: 0 bad words
+PASS T6 sysfs used 512 KiB = whole pool
+PASS T6 all freed after close
+PASS T9 whole pool in one allocation (ok)
+PASS T9 then 4 KiB more -> ENOSPC
+PASS T9 freed
+PASS T7 alloc 64 KiB
+PASS T7 still held by its mapping after close (used 64)
+PASS T7 mapping still works after close: 0 bad
+PASS T7 munmap frees it
+PASS T8 export -> dma-buf fd 4
+PASS T8 dma-buf size 65536
+PASS T8 mmap the dma-buf
+PASS T8 dma-buf mapping sees the same memory: 0 bad
+PASS T8 dma-buf keeps it alive after free (used 64)
+PASS T8 closing the dma-buf frees it
+RESULT altasram pass=39 fail=0

@@ -1,0 +1,9 @@
+npu shim: fake GC8000 rev 0x7120 on renderD128, submits are not executed
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved up to the CPU/GPU allocations, up to 512 KiB (free below the CPU/GPU allocations: 512 KiB)
+etnaviv/ml: strips: 3 operations at 960x540 (WxH) in 36 strips of 27 columns, 488 KiB of in-between tensors per strip, input channels-first, output channels-first
+etnaviv/ml: AXI SRAM: placed 72 of 72 intermediate tensors, using 512 of 512 KiB (1 partition outputs kept in RAM)
+invoke OK ['corrections_planar']
+alive npu_reserved_kib=0
+alive clients: # npu_floor_kib=512 npu_reserved_kib=0 pool_used_kib=512 pool_free_kib=0 proc_max_kib=0 | # kind pid comm offset_kib size_kib flags | pool 555338 altasram_guard 512 512 wc | 
+alive pool alloc 4 KiB: ENOSPC
+RESULT teflon auto-strips-hold512 ok

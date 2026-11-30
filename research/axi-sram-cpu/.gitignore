@@ -1,0 +1,18 @@
+# Build outputs (rebuild from the sources: see README.md); *.ko and *.o are ignored repo-wide
+/axi_sram_probe
+/axi_sram_probe-v1
+/gpu/vk_sram_bench
+/gpu/net/vk_net_tiles
+/gpu/*.spv
+/gpu/net/*.spv
+/lib/altasram_guard
+/lib/altasram_hold
+/lib/altasram_test
+/lib/altasram_test-v[0-9]
+/module/*.mod
+/module/*.mod.c
+/module/.*.cmd
+/module/modules.order
+/module/Module.symvers
+# Full copies of the claim-version Teflon sources: the .auto copies + *-claim-to-auto.diff give them back
+/teflon/*.claim

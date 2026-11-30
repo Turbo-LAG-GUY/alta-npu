@@ -1,0 +1,11 @@
+#version 450
+// Latency: one invocation follows a pointer chain (64-byte slots, random single cycle). d[] holds element indices.
+layout(local_size_x = 1) in;
+layout(std430, binding = 0) readonly buffer Data { uint d[]; };
+layout(std430, binding = 1) buffer Out { uint o[]; };
+layout(push_constant) uniform PC { uint steps; uint n; uint seed; uint rounds; } pc;
+void main() {
+    uint p = 0u;
+    for (uint i = 0u; i < pc.steps; i++) p = d[p];
+    o[0] = p;
+}

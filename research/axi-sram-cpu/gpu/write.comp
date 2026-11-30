@@ -1,0 +1,12 @@
+#version 450
+// Bandwidth (write): each round writes every uvec4 once (start (g + r) % G); the value depends only on the index and
+// seed, so the final contents are known whatever order the invocations ran in (correctness check by the CPU).
+layout(local_size_x = 128) in;
+layout(std430, binding = 0) writeonly buffer Data { uvec4 d[]; };
+layout(std430, binding = 1) buffer Out { uint o[]; };
+layout(push_constant) uniform PC { uint steps; uint n; uint seed; uint rounds; } pc;
+void main() {
+    uint G = gl_NumWorkGroups.x * 128u, g = gl_GlobalInvocationID.x;
+    for (uint r = 0u; r < pc.rounds; r++)
+        for (uint i = (g + r) % G; i < pc.n; i += G) d[i] = uvec4(i ^ pc.seed, i + pc.seed, ~i, pc.seed * 2654435761u + i);
+}

@@ -1,0 +1,44 @@
+{
+ "delegate": "/home/jordan/Documents/AI_Projects/mesa-strips/build/src/gallium/targets/teflon/libteflon.so.63d07d5a-columns-auto",
+ "model": "/home/jordan/Documents/AI_Projects/npu-upscale/models/hist2_n16_planar_960x540.tflite",
+ "etna_ml_shader": null,
+ "setup_ms": 98.7,
+ "invoke_ms": [
+  16.48,
+  14.99,
+  16.32,
+  15.16,
+  18.12,
+  27.49,
+  16.86,
+  14.18,
+  16.09,
+  13.73,
+  14.86,
+  14.91,
+  15.41,
+  14.76,
+  16.11,
+  15.15,
+  14.8,
+  14.52,
+  15.87,
+  16.76
+ ],
+ "invoke_ms_median": 15.29,
+ "invoke_ms_median_after_first": 15.16,
+ "all_invokes_identical": true,
+ "max_diff_vs_first": 0,
+ "diff_vs_cpu_max": 1,
+ "diff_vs_cpu_mean_worst": 0.0,
+ "bytes_differing_from_saved": null,
+ "tolerance": 0,
+ "cpu_mean_limit": 2.0,
+ "bytes_beyond_tolerance": null,
+ "match": true
+}
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved all it asked for, up to 1024 KiB (free below the CPU/GPU allocations: 1024 KiB)
+etnaviv/ml: strips: 3 operations at 960x540 (WxH) in 17 strips of 57 columns, 992 KiB of in-between tensors per strip, input channels-first, output channels-first
+etnaviv/ml: AXI SRAM: placed 34 of 34 intermediate tensors, using 1016 of 1024 KiB (1 partition outputs kept in RAM)
+etnaviv/ml: AXI SRAM: NPU reservation trimmed to 1016 KiB, the rest is free for the CPU/GPU
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261130-152520-AUTO-A3-strips-empty

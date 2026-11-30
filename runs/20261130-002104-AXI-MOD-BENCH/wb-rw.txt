@@ -1,0 +1,10 @@
+rw 4K 64-bit pattern: 0 bad words
+rw 4K 64-bit inverse: 0 bad words
+rw 4K 32-bit: 0 bad
+rw 4K 16-bit: 0 bad
+rw 4K 8-bit: 0 bad
+rw 4K restore: 0 bad
+rw 1M 64-bit pattern: 0 bad words
+rw 1M 64-bit inverse: 0 bad words
+rw 1M restore: 0 bad (5.4 ms for 2 write + 3 read passes)
+RESULT rw bad=0

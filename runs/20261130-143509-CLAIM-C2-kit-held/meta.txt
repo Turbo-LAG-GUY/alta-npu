@@ -1,0 +1,16 @@
+label: CLAIM-C2-kit-held
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python -I /home/jordan/Documents/AI_Projects/npu-shader/teflon_check.py -m /home/jordan/Documents/AI_Projects/mesa-axi-sram/mobilenet_v1_1.0_224_quant.tflite -r /home/jordan/alta-npu/research/sram-limits/mobilenet_reference_grace_hopper.npz -e /home/jordan/Documents/AI_Projects/mesa-axi-sram/build/src/gallium/targets/teflon/libteflon.so.65725718-claim -n 20
+cwd: /home/jordan/alta-npu
+start: 2026-11-30T14:35:09-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 2323
+deadline_s: 120
+journal_cursor: s=4ed648356a9c404187fb472988b0931d;i=1b2edd;b=cac6f2d6ca5349ed8b0eb9f231a94d97;m=cfb3d5369;t=661838037185f;x=84291c7f5c421bc4
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=512 pool_allocs=1 npu_claims=0
+ETNA_ML_AXI_SRAM=all
+ETNA_ML_DISK_CACHE=0
+end: 2026-11-30T14:35:12-05:00  rc: 0  wall_s: 4
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=512 pool_allocs=1 npu_claims=0
