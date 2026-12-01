@@ -1,0 +1,50 @@
+[  167.602814] jordan-aml-a311d-cc kernel: alta_dma: v1 stage=peek cpu=5 device 3e000.crypto
+[  167.602854] jordan-aml-a311d-cc kernel: alta_dma: HHI_GCLK_OTHER2 = deadbeff (bit0 dma 1, bit1 efuse 1, bit2 rom_boot 1, bit3 reset_sec 1, bit4 sec_ahb_apb3 1)
+[  167.602947] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[  167.602959] jordan-aml-a311d-cc kernel: Internal error: synchronous external abort: 0000000096000210 [#1] SMP
+[  167.604799] jordan-aml-a311d-cc kernel: Modules linked in: alta_dma(O+) tls nft_chain_nat ip6t_REJECT nf_reject_ipv6 rfcomm ipt_REJECT nf_reject_ipv4 xt_multiport xt_cgroup xt_mark xt_owner xt_tcpudp nft_compat snd_seq_dummy snd_hrtimer snd_seq_midi snd_seq_midi_event snd_rawmidi snd_seq snd_seq_device nf_tables algif_hash algif_skcipher af_alg bnep openvswitch nsh nf_conncount nf_nat nf_conntrack nf_defrag_ipv6 nf_defrag_ipv4 psample binfmt_misc rtw_8821cu(O) rtw_8821c(O) rtw_usb(O) rtw_core(O) btusb btrtl btintel mac80211 btbcm btmtk bluetooth cfg80211 ecdh_generic rfkill ecc libarc4 meson_vdec(C) videobuf2_dma_contig v4l2_mem2mem videobuf2_memops videobuf2_v4l2 videobuf2_common meson_ir videodev mc rc_core panfrost snd_soc_meson_axg_sound_card snd_soc_meson_g12a_tohdmitx ao_cec_g12a crct10dif_ce etnaviv(O) snd_soc_meson_g12a_toacodec snd_soc_meson_card_utils snd_soc_meson_axg_tdmout snd_soc_meson_codec_glue snd_soc_meson_axg_frddr snd_soc_meson_axg_tdmin snd_soc_meson_axg_toddr snd_soc_meson_axg_fifo snd_soc_simple_amplifier
+[  167.605001] jordan-aml-a311d-cc kernel:  snd_soc_meson_axg_tdm_interface snd_soc_meson_t9015 gpu_sched snd_soc_meson_axg_tdm_formatter meson_ddr_pmu_g12 dw_hdmi_i2s_audio sch_fq_codel cuse alta_sram(O) efi_pstore fuse pstore dm_mod nfnetlink ip_tables x_tables ipv6 crc_ccitt autofs4 axg_audio sclk_div rtc_meson_vrtc clk_phase reset_meson_audio_arb meson_rng drm_shmem_helper simplefb
+[  167.724575] jordan-aml-a311d-cc kernel: CPU: 1 UID: 0 PID: 6582 Comm: insmod Tainted: G   M     C O       6.12.73-g6b2d05eda916 #1
+[  167.733846] jordan-aml-a311d-cc kernel: Tainted: [M]=MACHINE_CHECK, [C]=CRAP, [O]=OOT_MODULE
+[  167.739823] jordan-aml-a311d-cc kernel: Hardware name: libre-computer aml-a311d-cc/aml-a311d-cc, BIOS 2024.01+ 01/01/2024
+[  167.748318] jordan-aml-a311d-cc kernel: pstate: 80000005 (Nzcv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  167.755249] jordan-aml-a311d-cc kernel: pc : dump_regs+0x58/0x118 [alta_dma]
+[  167.759843] jordan-aml-a311d-cc kernel: lr : dump_regs+0x44/0x118 [alta_dma]
+[  167.764437] jordan-aml-a311d-cc kernel: sp : ffff80008795b760
+[  167.767729] jordan-aml-a311d-cc kernel: x29: ffff80008795b810 x28: ffff80008795bc00 x27: ffffaddd477bb1d8
+[  167.774836] jordan-aml-a311d-cc kernel: x26: 0000000000000000 x25: ffff80008795bbb0 x24: ffffaddd477bb000
+[  167.781942] jordan-aml-a311d-cc kernel: x23: 0000000000000000 x22: ffff4ffef31fef70 x21: ffffaddd477be0b0
+[  167.789049] jordan-aml-a311d-cc kernel: x20: ffffaddd477be0b0 x19: ffff4ffec1eb8880 x18: ffffffffffffffff
+[  167.796156] jordan-aml-a311d-cc kernel: x17: 296465726f6e6769 x16: ffffaddd9d8a3940 x15: 3020676572207379
+[  167.803262] jordan-aml-a311d-cc kernel: x14: 6173205444282030 x13: 3234207172692078 x12: 756e694c203e2d20
+[  167.810369] jordan-aml-a311d-cc kernel: x11: 717269205444202c x10: 00005dde545bf140 x9 : ffffaddd477b8d0c
+[  167.817476] jordan-aml-a311d-cc kernel: x8 : ffff80008795b808 x7 : 0000000000000000 x6 : 00000000804fffff
+[  167.824582] jordan-aml-a311d-cc kernel: x5 : ffff80008795b7c4 x4 : 0000000000000000 x3 : 0000000000000004
+[  167.831689] jordan-aml-a311d-cc kernel: x2 : ffff8000820df004 x1 : 0000000000000000 x0 : ffff80008795b7c0
+[  167.838797] jordan-aml-a311d-cc kernel: Call trace:
+[  167.841225] jordan-aml-a311d-cc kernel:  dump_regs+0x58/0x118 [alta_dma]
+[  167.845471] jordan-aml-a311d-cc kernel:  adma_probe+0x1fc/0x14f0 [alta_dma]
+[  167.849978] jordan-aml-a311d-cc kernel:  platform_probe+0x70/0xd8
+[  167.853617] jordan-aml-a311d-cc kernel:  really_probe+0xc8/0x3a0
+[  167.857169] jordan-aml-a311d-cc kernel:  __driver_probe_device+0x84/0x170
+[  167.861504] jordan-aml-a311d-cc kernel:  driver_probe_device+0x44/0x120
+[  167.865681] jordan-aml-a311d-cc kernel:  __driver_attach+0xf8/0x208
+[  167.869481] jordan-aml-a311d-cc kernel:  bus_for_each_dev+0x84/0xf0
+[  167.873289] jordan-aml-a311d-cc kernel:  driver_attach+0x2c/0x40
+[  167.876842] jordan-aml-a311d-cc kernel:  bus_add_driver+0x118/0x248
+[  167.880656] jordan-aml-a311d-cc kernel:  driver_register+0x64/0x138
+[  167.884472] jordan-aml-a311d-cc kernel:  __platform_driver_register+0x2c/0x40
+[  167.889149] jordan-aml-a311d-cc kernel:  adma_init+0xb8/0xff8 [alta_dma]
+[  167.893397] jordan-aml-a311d-cc kernel:  do_one_initcall+0x60/0x2a8
+[  167.897212] jordan-aml-a311d-cc kernel:  do_init_module+0x60/0x230
+[  167.900937] jordan-aml-a311d-cc kernel:  load_module+0x1fe4/0x2200
+[  167.904663] jordan-aml-a311d-cc kernel:  init_module_from_file+0x90/0xe0
+[  167.908911] jordan-aml-a311d-cc kernel:  __arm64_sys_finit_module+0x25c/0x358
+[  167.913590] jordan-aml-a311d-cc kernel:  invoke_syscall+0x50/0x120
+[  167.917317] jordan-aml-a311d-cc kernel:  el0_svc_common.constprop.0+0x48/0xf0
+[  167.921999] jordan-aml-a311d-cc kernel:  do_el0_svc+0x24/0x38
+[  167.925289] jordan-aml-a311d-cc kernel:  el0_svc+0x2c/0x80
+[  167.928323] jordan-aml-a311d-cc kernel:  el0t_64_sync_handler+0x120/0x130
+[  167.932659] jordan-aml-a311d-cc kernel:  el0t_64_sync+0x190/0x198
+[  167.936303] jordan-aml-a311d-cc kernel: Code: d2800003 d503201f f9400662 8b030042 (b9400042) 
+[  167.942368] jordan-aml-a311d-cc kernel: ---[ end trace 0000000000000000 ]---

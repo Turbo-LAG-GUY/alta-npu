@@ -1,0 +1,28 @@
+[  672.913476] jordan-aml-a311d-cc kernel: alta_dma: v3 stage=peek cpu=1 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[  672.913518] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[  672.913551] jordan-aml-a311d-cc kernel: alta_dma: peek: T0 (word 0) = 03411001 on cpu 1
+[  672.913570] jordan-aml-a311d-cc kernel: alta_dma: NEXT first read of STS0 (word 8) on cpu 1 (if the board hangs now, this access did it)
+[  674.428406] jordan-aml-a311d-cc kernel: alta_dma: peek: STS0 (word 8) = 00000000
+[  674.428445] jordan-aml-a311d-cc kernel: alta_dma: peek-again regs: T0 03411001 STS0 00000000
+[  674.429672] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=peek PASS rc=0
+[  675.553701] jordan-aml-a311d-cc kernel: alta_dma: unloaded
+[  675.824728] jordan-aml-a311d-cc kernel: alta_dma: v3 stage=smoke cpu=1 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[  675.824773] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[  675.825059] jordan-aml-a311d-cc kernel: alta_dma: smoke-before regs: T0 03411001 STS0 00000000
+[  675.825077] jordan-aml-a311d-cc kernel: alta_dma: NEXT first kick: write T0 (word 0), then poll STS0 and write 0xf to it on cpu 1 (if the board hangs now, this access did it)
+[  677.335247] jordan-aml-a311d-cc kernel: alta_dma: smoke 64 B, dst+16K: ok, 64 bytes in 1 job(s), 5750 ns, STS 0000000c desc[0] after 00040040 (own 0/1, err 0)
+[  677.335760] jordan-aml-a311d-cc kernel: alta_dma: smoke 4 KiB, 1 desc, dst+16K: ok, 4096 bytes in 1 job(s), 32459 ns, STS 0000000c desc[0] after 00041000 (own 0/1, err 0)
+[  677.336105] jordan-aml-a311d-cc kernel: alta_dma: smoke 4 KiB as 2x2 KiB descs, dst+40K: ok, 4096 bytes in 1 job(s), 30875 ns, STS 0000000c desc[0] after 00000800 (own 0/2, err 0)
+[  677.337668] jordan-aml-a311d-cc kernel: alta_dma: smoke 128 KiB, 2x64 KiB descs, blocks 1-2: ok, 131072 bytes in 1 job(s), 893958 ns, STS 0000000c desc[0] after 00010000 (own 0/2, err 0)
+[  677.339963] jordan-aml-a311d-cc kernel: alta_dma: smoke 192 KiB in 48x4 KiB descs: ok, 196608 bytes in 1 job(s), 1404667 ns, STS 0000000c desc[0] after 00001000 (own 0/48, err 0)
+[  677.340327] jordan-aml-a311d-cc kernel: alta_dma: smoke unaligned 1000 B src+3 dst+16K+5: ok, 1000 bytes in 1 job(s), 10792 ns, STS 0000000c desc[0] after 000403e8 (own 0/1, err 0)
+[  677.340523] jordan-aml-a311d-cc kernel: alta_dma: smoke-after regs: T0 0a788001 STS0 00000000
+[  677.341385] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=smoke PASS rc=0
+[  678.445307] jordan-aml-a311d-cc kernel: alta_dma: unloaded
+[  678.703852] jordan-aml-a311d-cc kernel: alta_dma: v3 stage=memset cpu=1 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[  678.703920] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[  678.704209] jordan-aml-a311d-cc kernel: alta_dma: memset pass 0 (src 04210000, words there a0000001 a0000101 a0000201 a0000301): 1083 ns, STS 0000000c, dst first 32 B: 00 00 21 04 00 00 21 04 00 00 21 04 00 00 21 04 00 00 21 04 00 00 21 04 00 00 21 04 00 00 21 04
+[  678.704226] jordan-aml-a311d-cc kernel: alta_dma: memset pass 0: repeats every 4 B: 1, 8 B: 1, 16 B: 1, equals a plain copy of src: 0
+[  678.704388] jordan-aml-a311d-cc kernel: alta_dma: memset pass 1 (src 04210100, words there a0004002 a0004102 a0004202 a0004302): 11875 ns, STS 0000000c, dst first 32 B: 00 01 21 04 00 01 21 04 00 01 21 04 00 01 21 04 00 01 21 04 00 01 21 04 00 01 21 04 00 01 21 04
+[  678.704455] jordan-aml-a311d-cc kernel: alta_dma: memset pass 1: repeats every 4 B: 1, 8 B: 1, 16 B: 1, equals a plain copy of src: 0
+[  678.705698] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=memset PASS rc=0

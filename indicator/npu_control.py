@@ -280,7 +280,7 @@ class ControlPanel:
             status = f"stock or older alta driver: {st.limit} at once, set at boot"
         else:
             trips = "no trips this boot" if not st.trips else (
-                f"dropped to 1 after a hang: {st.trips}× this boot (last from {st.trip_from})")
+                f"dropped to 1 after a hang: {st.trips}× this boot (from {q.trip_origin(st)})")
             saved = self.cfg["limit"]
             login = f" · at login: {saved}" if saved is not None else ""
             status = f"{trips}{login}"

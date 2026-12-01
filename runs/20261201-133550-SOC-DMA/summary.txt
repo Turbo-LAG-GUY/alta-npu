@@ -1,0 +1,4 @@
+registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+peek: T0 (word 0) = 00000000 on cpu 1
+peek: STS0 (word 8) = 00000000
+peek-again regs: T0 00000000 STS0 00000000

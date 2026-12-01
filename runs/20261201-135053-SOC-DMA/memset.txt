@@ -1,0 +1,7 @@
+[ 1190.400133] jordan-aml-a311d-cc kernel: alta_dma: v4 stage=memset cpu=1 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[ 1190.400180] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[ 1190.400416] jordan-aml-a311d-cc kernel: alta_dma: memset pass 0 (src e74d0000, words there a0000001 a0000101 a0000201 a0000301): 791 ns, STS 0000000c, dst first 32 B: 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7
+[ 1190.400442] jordan-aml-a311d-cc kernel: alta_dma: memset pass 0: repeats every 4 B: 1, 8 B: 1, 16 B: 1, equals a plain copy of src: 0
+[ 1190.400608] jordan-aml-a311d-cc kernel: alta_dma: memset pass 1 (src e74d0100, words there a0004002 a0004102 a0004202 a0004302): 11750 ns, STS 0000000c, dst first 32 B: 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7
+[ 1190.400656] jordan-aml-a311d-cc kernel: alta_dma: memset pass 1: repeats every 4 B: 1, 8 B: 1, 16 B: 1, equals a plain copy of src: 0
+[ 1190.401032] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=memset PASS rc=0

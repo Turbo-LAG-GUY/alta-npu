@@ -1,0 +1,50 @@
+[ 1184.572787] jordan-aml-a311d-cc kernel: alta_dma: v4 stage=peek cpu=1 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[ 1184.572828] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[ 1184.572871] jordan-aml-a311d-cc kernel: alta_dma: peek: T0 (word 0) = b9014001 on cpu 1
+[ 1184.572888] jordan-aml-a311d-cc kernel: alta_dma: NEXT first read of STS0 (word 8) on cpu 1 (if the board hangs now, this access did it)
+[ 1186.082006] jordan-aml-a311d-cc kernel: alta_dma: peek: STS0 (word 8) = 00000000
+[ 1186.082043] jordan-aml-a311d-cc kernel: alta_dma: peek-again regs: T0 b9014001 STS0 00000000
+[ 1186.082346] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=peek PASS rc=0
+[ 1187.214005] jordan-aml-a311d-cc kernel: alta_dma: unloaded
+[ 1187.484759] jordan-aml-a311d-cc kernel: alta_dma: v4 stage=smoke cpu=1 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[ 1187.484855] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[ 1187.485103] jordan-aml-a311d-cc kernel: alta_dma: smoke-before regs: T0 b9014001 STS0 00000000
+[ 1187.485111] jordan-aml-a311d-cc kernel: alta_dma: NEXT first kick: write T0 (word 0), then poll STS0 and write 0xf to it on cpu 1 (if the board hangs now, this access did it)
+[ 1189.017286] jordan-aml-a311d-cc kernel: alta_dma: smoke 64 B, dst+16K: ok, 64 bytes in 1 job(s), 8625 ns, STS 0000000c desc[0] after 00040040 (own 0/1, err 0)
+[ 1189.017965] jordan-aml-a311d-cc kernel: alta_dma: smoke 4 KiB, 1 desc, dst+16K: ok, 4096 bytes in 1 job(s), 34459 ns, STS 0000000c desc[0] after 00041000 (own 0/1, err 0)
+[ 1189.018582] jordan-aml-a311d-cc kernel: alta_dma: smoke 4 KiB as 2x2 KiB descs, dst+40K: ok, 4096 bytes in 1 job(s), 33167 ns, STS 0000000c desc[0] after 00000800 (own 0/2, err 0)
+[ 1189.021088] jordan-aml-a311d-cc kernel: alta_dma: smoke 128 KiB, 2x64 KiB descs, blocks 1-2: ok, 131072 bytes in 1 job(s), 888792 ns, STS 0000000c desc[0] after 00010000 (own 0/2, err 0)
+[ 1189.023091] jordan-aml-a311d-cc kernel: alta_dma: smoke 192 KiB in 48x4 KiB descs: ok, 196608 bytes in 1 job(s), 1353125 ns, STS 0000000c desc[0] after 00001000 (own 0/48, err 0)
+[ 1189.023555] jordan-aml-a311d-cc kernel: alta_dma: smoke unaligned 1000 B src+3 dst+16K+5: ok, 1000 bytes in 1 job(s), 12250 ns, STS 0000000c desc[0] after 000403e8 (own 0/1, err 0)
+[ 1189.023746] jordan-aml-a311d-cc kernel: alta_dma: smoke-after regs: T0 2a9ed001 STS0 00000000
+[ 1189.024113] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=smoke PASS rc=0
+[ 1190.139420] jordan-aml-a311d-cc kernel: alta_dma: unloaded
+[ 1190.400133] jordan-aml-a311d-cc kernel: alta_dma: v4 stage=memset cpu=1 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[ 1190.400180] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[ 1190.400416] jordan-aml-a311d-cc kernel: alta_dma: memset pass 0 (src e74d0000, words there a0000001 a0000101 a0000201 a0000301): 791 ns, STS 0000000c, dst first 32 B: 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7 00 00 4d e7
+[ 1190.400442] jordan-aml-a311d-cc kernel: alta_dma: memset pass 0: repeats every 4 B: 1, 8 B: 1, 16 B: 1, equals a plain copy of src: 0
+[ 1190.400608] jordan-aml-a311d-cc kernel: alta_dma: memset pass 1 (src e74d0100, words there a0004002 a0004102 a0004202 a0004302): 11750 ns, STS 0000000c, dst first 32 B: 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7 00 01 4d e7
+[ 1190.400656] jordan-aml-a311d-cc kernel: alta_dma: memset pass 1: repeats every 4 B: 1, 8 B: 1, 16 B: 1, equals a plain copy of src: 0
+[ 1190.401032] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=memset PASS rc=0
+[ 1191.515227] jordan-aml-a311d-cc kernel: alta_dma: unloaded
+[ 1191.773708] jordan-aml-a311d-cc kernel: alta_dma: v4 stage=bench cpu=5 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[ 1191.773751] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[ 1191.936510] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=65536 size=64 descs=1 jobs=1 reps=50 engine_med_ns=3416 engine_min_ns=2875 engine_MBps=18 sync_pre_med_ns=875 sync_post_med_ns=250 end2end_MBps=14 memcpy_med_ns=42 memcpy_MBps=1523 cpu=5 verify=ok
+[ 1192.143647] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=65536 size=4096 descs=1 jobs=1 reps=50 engine_med_ns=30625 engine_min_ns=29666 engine_MBps=133 sync_pre_med_ns=2292 sync_post_med_ns=1000 end2end_MBps=120 memcpy_med_ns=417 memcpy_MBps=9822 cpu=5 verify=ok
+[ 1192.316922] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=65536 size=16384 descs=1 jobs=1 reps=50 engine_med_ns=113291 engine_min_ns=112667 engine_MBps=144 sync_pre_med_ns=6875 sync_post_med_ns=2375 end2end_MBps=133 memcpy_med_ns=3167 memcpy_MBps=5173 cpu=5 verify=ok
+[ 1192.555247] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=65536 size=65536 descs=1 jobs=1 reps=50 engine_med_ns=447333 engine_min_ns=443750 engine_MBps=146 sync_pre_med_ns=52167 sync_post_med_ns=12708 end2end_MBps=127 memcpy_med_ns=12334 memcpy_MBps=5313 cpu=5 verify=ok
+[ 1192.670024] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=65536 size=262144 descs=4 jobs=1 reps=20 engine_med_ns=1770875 engine_min_ns=1769834 engine_MBps=148 sync_pre_med_ns=100333 sync_post_med_ns=49750 end2end_MBps=136 memcpy_med_ns=49250 memcpy_MBps=5322 cpu=5 verify=ok
+[ 1192.927019] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=65536 size=1048576 descs=16 jobs=1 reps=20 engine_med_ns=7077833 engine_min_ns=7073707 engine_MBps=148 sync_pre_med_ns=400208 sync_post_med_ns=198667 end2end_MBps=136 memcpy_med_ns=188500 memcpy_MBps=5562 cpu=5 verify=ok
+[ 1193.339649] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=65536 size=4194304 descs=64 jobs=1 reps=10 engine_med_ns=28366913 engine_min_ns=28304330 engine_MBps=147 sync_pre_med_ns=1677417 sync_post_med_ns=825833 end2end_MBps=135 memcpy_med_ns=968708 memcpy_MBps=4329 cpu=5 verify=ok
+[ 1194.131551] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=65536 size=8388608 descs=128 jobs=1 reps=10 engine_med_ns=56684702 engine_min_ns=56640327 engine_MBps=147 sync_pre_med_ns=3251833 sync_post_med_ns=1599666 end2end_MBps=136 memcpy_med_ns=3277749 memcpy_MBps=2559 cpu=5 verify=ok
+[ 1194.320664] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=4096 size=65536 descs=16 jobs=1 reps=50 engine_med_ns=450500 engine_min_ns=449125 engine_MBps=145 sync_pre_med_ns=25500 sync_post_med_ns=12541 end2end_MBps=134 memcpy_med_ns=12334 memcpy_MBps=5313 cpu=5 verify=ok
+[ 1194.449624] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=4096 size=1048576 descs=256 jobs=1 reps=10 engine_med_ns=7180290 engine_min_ns=7175749 engine_MBps=146 sync_pre_med_ns=399167 sync_post_med_ns=198625 end2end_MBps=134 memcpy_med_ns=269917 memcpy_MBps=3884 cpu=5 verify=ok
+[ 1195.250808] jordan-aml-a311d-cc kernel: alta_dma: BENCH chunk=4096 size=8388608 descs=2048 jobs=8 reps=10 engine_med_ns=57959076 engine_min_ns=57942160 engine_MBps=144 sync_pre_med_ns=3223582 sync_post_med_ns=1622625 end2end_MBps=133 memcpy_med_ns=1832458 memcpy_MBps=4577 cpu=5 verify=ok
+[ 1195.256534] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=bench PASS rc=0
+[ 1196.372319] jordan-aml-a311d-cc kernel: alta_dma: unloaded
+[ 1196.621085] jordan-aml-a311d-cc kernel: alta_dma: v4 stage=irq cpu=5 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[ 1196.621150] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[ 1196.834591] jordan-aml-a311d-cc kernel: alta_dma: IRQ size=4096 reps=50 kick_to_irq_med_ns=31542 kick_to_wake_med_ns=50000 MBps_wake=81 irqs=50 verify=ok
+[ 1197.085497] jordan-aml-a311d-cc kernel: alta_dma: IRQ size=1048576 reps=20 kick_to_irq_med_ns=7084833 kick_to_wake_med_ns=7102665 MBps_wake=147 irqs=70 verify=ok
+[ 1197.447351] jordan-aml-a311d-cc kernel: alta_dma: IRQ size=8388608 reps=5 kick_to_irq_med_ns=56595784 kick_to_wake_med_ns=56627117 MBps_wake=148 irqs=75 verify=ok
+[ 1197.450895] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=irq PASS rc=0

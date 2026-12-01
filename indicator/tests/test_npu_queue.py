@@ -212,6 +212,16 @@ class Trips(Base):
         with open(q.state_file()) as f:
             self.assertEqual(json.load(f)["trip_answered"], {"boot": "boot-a", "trips": 1})
 
+    def test_repeat_trips_report_the_saved_limit(self):
+        # 0006 overwrites hw_job_trip_from on every trip: after 4 -> 1, 1 -> 1, ... it reads 1 (seen 2026-11-22)
+        cfg = q.load_config(); cfg["limit"] = 4; q.save_config(cfg)
+        param(self.root, "hw_job_limit", "1")
+        param(self.root, "hw_job_trips", "20")
+        param(self.root, "hw_job_trip_from", "1")
+        self.assertEqual(q.unanswered_trip(q.read_state()), (4, 20))
+        cfg["limit"] = None; q.save_config(cfg)
+        self.assertEqual(q.unanswered_trip(q.read_state()), (1, 20))   # nothing saved: no "put back"
+
 
 if __name__ == "__main__":
     unittest.main()

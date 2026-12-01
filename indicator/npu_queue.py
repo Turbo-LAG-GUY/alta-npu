@@ -327,8 +327,8 @@ def apply_saved(st=None, cfg=None):
         want = cfg["limit"]
         if want is not None and want != st.limit:
             if os.path.exists(stop_file()):
-                msgs.append(f"Kept the NPU queue at {st.limit}: NPU jobs are blocked after a hang "
-                            f"(runs/STOP). Saved setting: {want}.")
+                msgs.append(f"Kept the NPU queue at {st.limit}: NPU jobs are blocked "
+                            f"(runs/STOP is set). Saved setting: {want}.")
             elif st.trips:
                 msgs.append(f"Kept the NPU queue at {st.limit}: it dropped to 1 after a hang in this "
                             f"boot. Saved setting: {want}.")
@@ -368,7 +368,18 @@ def unanswered_trip(st):
     ack = load_state().get("trip_answered", {})
     if ack.get("boot") == boot_id() and int(ack.get("trips", 0)) >= st.trips:
         return None
-    return st.trip_from, st.trips
+    return trip_origin(st), st.trips
+
+
+def trip_origin(st):
+    """The limit the queue had before it dropped to 1.
+
+    The 0006 driver overwrites hw_job_trip_from on every trip, so after a burst of hangs (the first one drops
+    4 -> 1, the rest are 1 -> 1) it reads 1. Then the limit saved in the window is the better answer."""
+    if st.trip_from > 1:
+        return st.trip_from
+    saved = load_config().get("limit")
+    return saved if isinstance(saved, int) and saved > 1 else st.trip_from
 
 
 def answer_trip(st):

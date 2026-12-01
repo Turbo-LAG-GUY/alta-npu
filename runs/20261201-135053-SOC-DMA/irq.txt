@@ -1,0 +1,6 @@
+[ 1196.621085] jordan-aml-a311d-cc kernel: alta_dma: v4 stage=irq cpu=5 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[ 1196.621150] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[ 1196.834591] jordan-aml-a311d-cc kernel: alta_dma: IRQ size=4096 reps=50 kick_to_irq_med_ns=31542 kick_to_wake_med_ns=50000 MBps_wake=81 irqs=50 verify=ok
+[ 1197.085497] jordan-aml-a311d-cc kernel: alta_dma: IRQ size=1048576 reps=20 kick_to_irq_med_ns=7084833 kick_to_wake_med_ns=7102665 MBps_wake=147 irqs=70 verify=ok
+[ 1197.447351] jordan-aml-a311d-cc kernel: alta_dma: IRQ size=8388608 reps=5 kick_to_irq_med_ns=56595784 kick_to_wake_med_ns=56627117 MBps_wake=148 irqs=75 verify=ok
+[ 1197.450895] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=irq PASS rc=0

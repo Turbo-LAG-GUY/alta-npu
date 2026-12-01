@@ -33,7 +33,13 @@ Where the numbers come from:
                      Without root, only your own processes are visible.
     AXI SRAM         /sys/module/etnaviv/parameters/axi_sram: the alta driver's
                      switch for the NPU's 1 MiB on-chip memory. Whether a program
-                     asked for it is its ETNA_ML_AXI_SRAM variable.
+                     uses it is its ETNA_ML_AXI_SRAM variable, read the way Mesa
+                     reads it ("all" or a number above 0 is on; unset, 0 or any
+                     other text is off): the value it was started with, or for a
+                     Python script that sets it itself (the demo's
+                     os.environ.setdefault), the value in the script. A Teflon
+                     build without the alta AXI code ignores the variable. The
+                     kernel can't tell which program holds the SRAM buffer.
     shader core      the NPU's programmable core. Programs opt in per operation
                      with ETNA_ML_SHADER (compute port, mesa-compute); read from
                      /proc/<pid>/environ, which holds the values the program was
@@ -42,7 +48,8 @@ Where the numbers come from:
                      (/proc/<pid>/maps).
     hang             a kernel hang dump waiting in /sys/class/devcoredump (it is
                      deleted after about 5 minutes), and the kit's runs/STOP file,
-                     which blocks NPU jobs until a reboot.
+                     which blocks NPU jobs until a reboot; its first line says why
+                     (an NPU run, or another root step such as the SoC DMA bench).
     job queue        /sys/module/etnaviv/parameters/hw_job_*: how many jobs wait in
                      the NPU at once, and whether the driver dropped that to 1 after
                      a recovered hang (alta kernel patches 0006 and 0007). The menu's
@@ -57,6 +64,7 @@ window so you can put it back, keep it at 1 or reboot (npu_queue.py).
 import argparse
 import json
 import math
+import mmap
 import os
 import re
 import shutil
@@ -202,8 +210,14 @@ class Client:
     cmd: str
     mapped: int  # bytes of NPU buffers mapped into the process
     shader: str | None = None  # ETNA_ML_SHADER it was started with, e.g. "transpose,softmax"
-    axi: str | None = None     # ETNA_ML_AXI_SRAM it was started with, e.g. "all"
+    axi: str | None = None     # ETNA_ML_AXI_SRAM in effect, e.g. "all" (see axi_in_effect)
     teflon: str | None = None  # Mesa tree of the libteflon.so it has mapped, e.g. "mesa-compute"
+    axi_from: str = ""         # where axi came from: "started with", or the script that sets it
+    teflon_axi: bool | None = None  # the mapped libteflon.so has the alta AXI SRAM code (None: no Teflon mapped)
+
+    @property
+    def axi_on(self):
+        return axi_tensors(self.axi) > 0 and self.teflon_axi is not False
 
 
 def find_clients(nodes):
@@ -223,15 +237,17 @@ def find_clients(nodes):
                     continue
         except OSError:  # gone, or another user's process
             continue
-        mapped, teflon = _read_maps(os.path.join(base, "maps"), nodes)
+        mapped, teflon, teflon_path = _read_maps(os.path.join(base, "maps"), nodes)
         env = _read_environ(os.path.join(base, "environ"), ("ETNA_ML_SHADER", "ETNA_ML_AXI_SRAM"))
+        axi, axi_from = axi_in_effect(base, env.get("ETNA_ML_AXI_SRAM"))
         found.append(Client(pid=int(pid),
                             name=read_text(os.path.join(base, "comm")) or "?",
                             cmd=_describe_cmdline(os.path.join(base, "cmdline")),
                             mapped=mapped,
                             shader=env.get("ETNA_ML_SHADER") or None,
-                            axi=env.get("ETNA_ML_AXI_SRAM") or None,
-                            teflon=teflon))
+                            axi=axi, axi_from=axi_from,
+                            teflon=teflon,
+                            teflon_axi=None if teflon_path is None else has_axi_code(os.path.join(base, "root") + teflon_path)))
     return sorted(found, key=lambda c: c.pid)
 
 
@@ -264,9 +280,9 @@ TEFLON_LIB = re.compile(r"/([^/]+)/build/[^ ]*libteflon\.so[^/]*$")
 
 
 def _read_maps(path, nodes):
-    """(bytes of NPU buffers mapped, Mesa tree of the mapped libteflon.so or None)."""
+    """(bytes of NPU buffers mapped, Mesa tree of the mapped libteflon.so or None, its path or None)."""
     total = 0
-    teflon = None
+    teflon = teflon_path = None
     try:
         with open(path) as f:
             for line in f:
@@ -280,9 +296,73 @@ def _read_maps(path, nodes):
                 elif teflon is None and "libteflon.so" in name:
                     m = TEFLON_LIB.search(name)
                     teflon = m.group(1) if m else "libteflon.so"
+                    teflon_path = name.removesuffix(" (deleted)")
     except (OSError, ValueError):
         pass
-    return total, teflon
+    return total, teflon, teflon_path
+
+
+def axi_tensors(value):
+    """How many tensors Mesa puts in the AXI SRAM for this ETNA_ML_AXI_SRAM value, as the alta Mesa code reads it:
+    "all" is all of them, anything else goes through atoi(), so unset, "0", "" or "yes" mean none."""
+    if value is None:
+        return 0
+    if value == "all":
+        return math.inf
+    m = re.match(r"\s*([+-]?\d+)", value)
+    return max(int(m.group(1)), 0) if m else 0
+
+
+AXI_IN_SCRIPT = re.compile(r"""os\.environ(?:\.setdefault\(\s*|\[\s*)["']ETNA_ML_AXI_SRAM["']\s*(?:,|\]\s*=)\s*["']([^"']*)["']""")
+INTERPRETER = re.compile(r"python[\d.]*")
+
+
+def axi_in_effect(base, started_with):
+    """(ETNA_ML_AXI_SRAM the program runs with, where that comes from). /proc/<pid>/environ only holds what a program
+    was started with, so for a Python script the script itself is read too: os.environ.setdefault(...) applies when the
+    variable wasn't given, os.environ[...] = ... always."""
+    value, source = started_with, "started with" if started_with is not None else ""
+    try:
+        with open(os.path.join(base, "cmdline"), "rb") as f:
+            args = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+    except OSError:
+        return value, source
+    if not args or not INTERPRETER.fullmatch(os.path.basename(args[0])):
+        return value, source
+    script = next((a for a in args[1:] if not a.startswith("-")), None)
+    if not script or not script.endswith(".py"):
+        return value, source
+    path = script if script.startswith("/") else os.path.join(base, "cwd", script)
+    try:
+        with open(path, errors="replace") as f:
+            text = f.read(512 * 1024)
+    except OSError:
+        return value, source
+    for m in AXI_IN_SCRIPT.finditer(text):
+        forced = "setdefault" not in m.group(0)
+        if forced or value is None:
+            value, source = m.group(1), f"set by {os.path.basename(script)}"
+    return value, source
+
+
+_axi_code = {}  # (device, inode, mtime) -> True/False
+
+
+def has_axi_code(path):
+    """Whether a libteflon.so was built from a Mesa tree with the alta AXI SRAM code (it reads ETNA_ML_AXI_SRAM).
+    None when the file can't be read."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = (st.st_dev, st.st_ino, st.st_mtime_ns)
+    if key not in _axi_code:
+        try:
+            with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+                _axi_code[key] = m.find(b"ETNA_ML_AXI_SRAM") >= 0
+        except (OSError, ValueError):
+            return None
+    return _axi_code[key]
 
 
 def _read_environ(path, names):
@@ -321,6 +401,30 @@ def stop_file():
     return STOP_FILE if ROOT == "/" else host_path(STOP_FILE)
 
 
+# Kit tools write one line into runs/STOP: "<date -Is> <run dir> (<why>)", e.g. npu-run's
+# "(kernel messages)" / "(deadline)" or a root step's "(SoC DMA bench, stage peek: kernel messages)".
+# Not every latch is an NPU hang, so the tray shows that line instead of guessing.
+_STOP_LINE = re.compile(r"^(\d{4}-\d\d-\d\dT(\d\d:\d\d)\S*)\s+(\S+)\s+\((.+)\)\s*$")
+
+
+def stop_reason(text):
+    """Short reason for a runs/STOP latch from the file's text ("" when it says nothing)."""
+    line = (text or "").strip().splitlines()[0].strip() if (text or "").strip() else ""
+    m = _STOP_LINE.match(line)
+    if not m:
+        return line[:160]
+    _, hhmm, run, why = m.groups()
+    return f"{why} · run {os.path.basename(run.rstrip('/'))}, {hhmm}"
+
+
+def read_stop():
+    """(latch set?, reason) for the kit's runs/STOP."""
+    path = stop_file()
+    if not os.path.exists(path):
+        return False, ""
+    return True, stop_reason(read_text(path))
+
+
 # --------------------------------------------------------------------------
 # Sampling
 
@@ -354,6 +458,7 @@ class Status:
     axi_switch: bool | None = None                    # driver's AXI SRAM switch (None: no such switch)
     hang_dumps: list = field(default_factory=list)    # kernel hang dumps waiting to be copied
     stopped: bool = False                             # the kit's runs/STOP exists
+    stop_reason: str = ""                             # what its first line says (see stop_reason())
 
     @property
     def alert(self):
@@ -424,16 +529,18 @@ class Monitor:
                 self.npu = find_npu()
                 self.prev = None
             if self.npu is None:
+                stopped, why = read_stop()
                 return Status("missing", temps=self._temps(), hang_dumps=find_hang_dumps(),
-                              stopped=os.path.exists(stop_file()))
+                              stopped=stopped, stop_reason=why)
 
         cur = self._read()
         prev, self.prev = self.prev, cur
+        stopped, why = read_stop()
         st = Status("idle", npu=self.npu, pm_auto=cur.pm_auto,
                     throttle=cur.throttle, throttle_max=cur.throttle_max, temps=cur.temps,
                     active_total_ms=cur.active_ms, irq_total=cur.irqs,
                     axi_switch=read_axi_switch(), hang_dumps=find_hang_dumps(),
-                    stopped=os.path.exists(stop_file()))
+                    stopped=stopped, stop_reason=why)
         d_active = d_irq = 0
         if prev is not None:
             dt = max(cur.t - prev.t, 1e-3)
@@ -506,19 +613,39 @@ def alert_rows(st):
         rows.append(("⚠ Hang dump", f"{len(st.hang_dumps)} waiting in {DEVCOREDUMP_DIR} · "
                                     "copy it first (needs sudo), it is deleted after ~5 min"))
     if st.stopped:
-        rows.append(("⚠ NPU jobs", "blocked since a hang (runs/STOP) · reboot before the next NPU job"))
+        why = st.stop_reason or "no reason given"
+        rows.append(("⚠ NPU jobs", f"blocked by runs/STOP: {why} · reboot, review that run, "
+                                   "then rm ~/alta-npu/runs/STOP"))
     return rows
 
 
 def memory_row(st):
     cache = f"{fmt_bytes(ONCHIP_CACHE_BYTES)} cache"
+    sram = f"{fmt_bytes(AXI_SRAM_BYTES)} AXI SRAM"
     if st.axi_switch is None:
-        return f"{cache} · {fmt_bytes(AXI_SRAM_BYTES)} AXI SRAM (this driver can't use it)"
+        return f"{cache} · {sram} (this driver can't use it)"
+    on = [c for c in st.clients if c.axi_on]
     if not st.axi_switch:
-        return f"{cache} · {fmt_bytes(AXI_SRAM_BYTES)} AXI SRAM (driver switch off)"
-    asked = [c for c in st.clients if c.axi]
-    use = f"asked for by {len(asked)} program{'s' if len(asked) != 1 else ''}" if asked else "no program asks for it"
-    return f"{cache} · {fmt_bytes(AXI_SRAM_BYTES)} AXI SRAM (driver switch on · {use})"
+        warn = f" · {len(on)} program{'s' if len(on) != 1 else ''} asking get none" if on else ""
+        return f"{cache} · {sram} (driver switch off{warn})"
+    if not st.clients:
+        use = "no NPU program running"
+    elif on:
+        use = "used by " + ", ".join(f"{c.cmd or c.name} (pid {c.pid})" for c in on)
+    else:
+        use = f"none of the {len(st.clients)} NPU program{'s' if len(st.clients) != 1 else ''} use{'s' if len(st.clients) == 1 else ''} it"
+    return f"{cache} · {sram} (driver switch on · {use})"
+
+
+def axi_label(c):
+    """Per-program AXI SRAM note, empty when the program never mentions it."""
+    if c.axi is None:
+        return ""
+    n = axi_tensors(c.axi)
+    if c.teflon_axi is False and n:
+        return f"AXI SRAM: ETNA_ML_AXI_SRAM={c.axi} ignored, {c.teflon} has no AXI code"
+    what = "all tensors" if n == math.inf else (f"up to {n} tensor{'s' if n != 1 else ''}" if n else "off")
+    return f"AXI SRAM {what} ({c.axi_from}: {c.axi})" if c.axi_from else f"AXI SRAM {what}"
 
 
 def shader_row(st):
@@ -580,7 +707,7 @@ def program_lines(st):
                 + (f" · {fmt_bytes(c.mapped)} mapped" if c.mapped else "")
                 + (f" · Teflon: {c.teflon}" if c.teflon else "")
                 + (f" · shader: {c.shader}" if c.shader else "")
-                + (f" · AXI SRAM: {c.axi}" if c.axi else "")
+                + (f" · {axi_label(c)}" if axi_label(c) else "")
                 for c in st.clients]
     if st.state == "working" and os.geteuid() != 0:
         return ["none of yours (another user's process?)"]
@@ -605,8 +732,11 @@ def as_dict(st):
         "axi_sram_driver_switch": st.axi_switch,
         "hang_dumps_waiting": st.hang_dumps,
         "npu_jobs_blocked": st.stopped,
+        "npu_jobs_blocked_reason": st.stop_reason or None,
         "programs": [{"pid": c.pid, "name": c.name, "command": c.cmd, "mapped_bytes": c.mapped,
-                      "teflon": c.teflon, "shader_ops": c.shader, "axi_sram": c.axi}
+                      "teflon": c.teflon, "shader_ops": c.shader, "axi_sram": c.axi,
+                      "axi_sram_from": c.axi_from or None, "axi_sram_in_use": c.axi_on,
+                      "teflon_has_axi_code": c.teflon_axi}
                      for c in st.clients],
         "device": st.npu.name if st.npu else None,
         "drm_nodes": sorted(st.npu.nodes) if st.npu else [],
@@ -859,8 +989,9 @@ class HangWatch:
                         icon="dialog-warning")
         if st.stopped and not self.stopped and not new:
             sent = True
-            self.notify("NPU jobs are blocked",
-                        "The kit stopped NPU jobs after a hang (runs/STOP). Reboot before the next NPU job.",
+            self.notify("NPU jobs are blocked (runs/STOP)",
+                        f"Why: {st.stop_reason or 'no reason given'}. Reboot, review that run, then "
+                        "rm ~/alta-npu/runs/STOP before the next NPU job.",
                         icon="dialog-warning")
         self.stopped = st.stopped
         return sent

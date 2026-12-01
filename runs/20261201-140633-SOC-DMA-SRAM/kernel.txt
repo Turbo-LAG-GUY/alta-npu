@@ -1,0 +1,6 @@
+[ 2124.824622] jordan-aml-a311d-cc kernel: alta_dma: v5 stage=sram cpu=5 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[ 2124.824671] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[ 2124.826583] jordan-aml-a311d-cc kernel: alta_dma: sram: window ff0c0000..ff100000 (256 KiB), CPU mapping write-combine, MEMSET value 08700000
+[ 2124.826591] jordan-aml-a311d-cc kernel: alta_dma: NEXT first engine READ of the AXI SRAM: 64 B, window+8K -> DRAM dst+16K on cpu 5 (if the board hangs now, this access did it)
+[ 2126.349963] jordan-aml-a311d-cc kernel: alta_dma: sram S2D 64 B (src+8192 -> dst+16384): DATA MISMATCH at offset 0 in rep 0
+[ 2126.350415] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=sram FAIL rc=-84

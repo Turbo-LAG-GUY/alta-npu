@@ -1,0 +1,12 @@
+[  349.326825] jordan-aml-a311d-cc kernel: alta_dma: v2 stage=smoke cpu=1 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[  349.326869] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[  349.327180] jordan-aml-a311d-cc kernel: alta_dma: smoke-before regs: T0 00000000 STS0 00000000
+[  349.327200] jordan-aml-a311d-cc kernel: alta_dma: NEXT first kick: write T0 (word 0), then poll STS0 and write 0xf to it on cpu 1 (if the board hangs now, this access did it)
+[  350.855518] jordan-aml-a311d-cc kernel: alta_dma: smoke 64 B, dst+16K: ok, 64 bytes in 1 job(s), 9375 ns, STS 0000000c desc[0] after 00040040 (own 0/1, err 0)
+[  350.856219] jordan-aml-a311d-cc kernel: alta_dma: smoke 4 KiB, 1 desc, dst+16K: ok, 4096 bytes in 1 job(s), 34542 ns, STS 0000000c desc[0] after 00041000 (own 0/1, err 0)
+[  350.856894] jordan-aml-a311d-cc kernel: alta_dma: smoke 4 KiB as 2x2 KiB descs, dst+40K: ok, 4096 bytes in 1 job(s), 34500 ns, STS 0000000c desc[0] after 00000800 (own 0/2, err 0)
+[  350.858929] jordan-aml-a311d-cc kernel: alta_dma: smoke 128 KiB, 2x64 KiB descs, blocks 1-2: ok, 131072 bytes in 1 job(s), 899080 ns, STS 0000000c desc[0] after 00010000 (own 0/2, err 0)
+[  350.861761] jordan-aml-a311d-cc kernel: alta_dma: smoke 192 KiB in 48x4 KiB descs: ok, 196608 bytes in 1 job(s), 1357203 ns, STS 0000000c desc[0] after 00001000 (own 0/48, err 0)
+[  350.862514] jordan-aml-a311d-cc kernel: alta_dma: smoke unaligned 1000 B src+3 dst+16K+5: ok, 1000 bytes in 1 job(s), 14000 ns, STS 0000000c desc[0] after 000403e8 (own 0/1, err 0)
+[  350.863029] jordan-aml-a311d-cc kernel: alta_dma: smoke-after regs: T0 03411001 STS0 00000000
+[  350.863753] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=smoke PASS rc=0

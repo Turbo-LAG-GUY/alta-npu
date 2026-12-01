@@ -1,0 +1,10 @@
+start: 2026-12-01T13:50:53-05:00 boot=aac91156 up=1184.33 mode=run
+module: /home/jordan/alta-npu/research/soc-dma/module/alta_dma-v4-e9aaa6af.ko sha256 e9aaa6afe665e6d19c64eaedb210d54ab3f0599440c49612009d613bcf245d45
+6.12.73-g6b2d05eda916
+taint: 5120
+MemAvailable: 2124156 kB
+SwapFree: 1705016 kB
+CmaFree: 732 kB
+cpu5 governor: schedutil cur 2208000 kHz
+loadavg: 0.47 0.74 0.84 2/891 18248
+end: 2026-12-01T13:51:07-05:00 up=1198.76

@@ -31,11 +31,20 @@ Where the numbers come from:
     programs         /proc/<pid>/fd entries pointing at the GPU's DRM nodes, and
                      drm-resident-memory from fdinfo. A buffer shared between
                      programs counts once in each of them.
+    API per program  the Mesa driver libraries in /proc/<pid>/maps (Vulkan:
+                     libvulkan_panfrost.so, OpenGL: libgallium), with the Mesa
+                     version read from the library file. "NPU open too" marks
+                     programs that also hold the NPU's (etnaviv) device node.
+    Vulkan           the panfrost ICD files the Vulkan loader reads, the Mesa
+                     version of the library each one loads, and whether
+                     PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 is set at login (panvk
+                     won't drive this Bifrost GPU without it).
 """
 
 import argparse
 import json
 import math
+import mmap
 import os
 import re
 import shutil
@@ -48,7 +57,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 import npu_status as shared
-from npu_status import (_cooling_device, _describe_cmdline, _desktop_quote, _readlink, _thermal_zones,
+from npu_status import (_cooling_device, _describe_cmdline, _desktop_quote, _drm_nodes, _readlink, _thermal_zones,
                         config_home, fmt_bytes, fmt_duration, host_path, read_int, read_irqs, read_text,
                         sparkline)
 
@@ -61,6 +70,12 @@ JOB_IRQ = "panfrost-job"
 L2_CACHE_BYTES = 128 * 1024  # decoded from the kernel's boot line "Features: L2:0x07110206"
 ENGINE_LABELS = {"fragment": "fragment", "vertex-tiler": "vertex/tiler"}
 UNITS = {"KiB": 2**10, "MiB": 2**20, "GiB": 2**30}
+ICD_DIRS = ("/etc/vulkan/icd.d", "/usr/local/share/vulkan/icd.d", "/usr/share/vulkan/icd.d")  # loader search order
+LIB_DIRS = ("/usr/local/lib/aarch64-linux-gnu", "/usr/local/lib", "/lib/aarch64-linux-gnu", "/usr/lib/aarch64-linux-gnu")
+LOGIN_ENV = ("/etc/environment", "/etc/environment.d")
+VK_GATE = "PAN_I_WANT_A_BROKEN_VULKAN_DRIVER"
+DRIVER_EVERY = 60  # seconds between re-reads of the Vulkan driver files
+MESA_VERSION = re.compile(rb"Mesa (\d+\.\d+\.\d+(?:-devel \(git-[0-9a-f]+\)|-[0-9A-Za-z.~+]+)?)")
 
 
 # --------------------------------------------------------------------------
@@ -114,6 +129,8 @@ class Holder:
     fds: list  # its file descriptors open on the GPU
     name: str
     cmd: str
+    npu: bool = False  # also holds the NPU's device node
+    api: str = ""      # e.g. "Vulkan (Mesa 27.0.0-devel)"
 
 
 @dataclass
@@ -125,9 +142,11 @@ class Program:
     allocated: int = 0  # bytes of GPU buffers, including ones not backed yet
     engine_ns: dict = field(default_factory=dict)  # engine -> GPU time since the last reading
     busy_pct: float | None = None
+    api: str = ""
+    npu: bool = False
 
 
-def find_holders(nodes):
+def find_holders(nodes, npu_nodes=frozenset()):
     """Processes holding one of the GPU's device nodes open (that we may inspect)."""
     proc = host_path("/proc")
     me = os.getpid()
@@ -140,14 +159,177 @@ def find_holders(nodes):
         base = os.path.join(proc, pid)
         try:
             with os.scandir(os.path.join(base, "fd")) as entries:
-                fds = [e.name for e in entries if _readlink(e.path) in nodes]
+                links = [(e.name, _readlink(e.path)) for e in entries]
         except OSError:  # gone, or another user's process
             continue
+        fds = [fd for fd, target in links if target in nodes]
         if fds:
             found.append(Holder(pid=int(pid), fds=fds,
                                 name=read_text(os.path.join(base, "comm")) or "?",
-                                cmd=_describe_cmdline(os.path.join(base, "cmdline"))))
+                                cmd=_describe_cmdline(os.path.join(base, "cmdline")),
+                                npu=any(target in npu_nodes for _, target in links)))
     return sorted(found, key=lambda h: h.pid)
+
+
+# --------------------------------------------------------------------------
+# Graphics drivers. Read-only like the rest: library and ICD files, never the device.
+
+_versions = {}  # (device, inode) -> ((mtime, size), Mesa version or None)
+GALLIUM_NAME = re.compile(r"libgallium-(\d+\.\d+\.\d+[-0-9A-Za-z.~+]*)\.so")
+
+
+def mesa_version(path):
+    """'27.0.0-devel (git-8a9009e048)' from a Mesa driver library (a path as this process sees it); each file is searched
+    once per version of it."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = (st.st_mtime_ns, st.st_size)
+    hit = _versions.get((st.st_dev, st.st_ino))
+    if hit and hit[0] == key:
+        return hit[1]
+    version = None
+    try:
+        with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+            match = MESA_VERSION.search(m)
+            version = match.group(1).decode() if match else None
+    except (OSError, ValueError):
+        pass
+    _versions[st.st_dev, st.st_ino] = (key, version)
+    return version
+
+
+def short_version(version):
+    """'27.0.0-devel (git-8a9009e048)' -> '27.0.0-devel', '25.2.8-0ubuntu0.24.04.5' -> '25.2.8'."""
+    if not version:
+        return "Mesa ?"
+    v = version.split(" ")[0]
+    return "Mesa " + (v if v.endswith("-devel") else v.split("-")[0])
+
+
+def resolve_lib(name, prefix=None):
+    """An ICD's library_path as the dynamic loader finds it: a bare file name goes through the library directories, and
+    /usr/local comes first (since root step 260 a bare libvulkan_panfrost.so means the /usr/local copy). With a prefix
+    ("/usr" for a set-aside /usr/share ICD file) the library that package installed beside it is preferred."""
+    if "/" in name:
+        return name
+    dirs = [d for d in LIB_DIRS if prefix and d.startswith(prefix + "/lib")] + list(LIB_DIRS)
+    for d in dirs:
+        if os.path.exists(host_path(os.path.join(d, name))):
+            return os.path.join(d, name)
+    return None
+
+
+def icd_prefix(path):
+    """/usr/local/share/vulkan/icd.d/x.json -> /usr/local, /etc/vulkan/icd.d/x.json -> /etc."""
+    d = os.path.dirname(path)
+    return d.removesuffix("/share/vulkan/icd.d").removesuffix("/vulkan/icd.d") or "/"
+
+
+@dataclass
+class Icd:
+    path: str           # the ICD file
+    lib: str | None     # the library it loads
+    version: str | None
+    active: bool        # read by the loader (*.json); a renamed file (e.g. dpkg-divert's .ubuntu-25.2.8) is not
+
+
+def panfrost_icds():
+    found = []
+    for d in ICD_DIRS:
+        try:
+            names = sorted(os.listdir(host_path(d)))
+        except OSError:
+            continue
+        for n in names:
+            if not n.startswith("panfrost_icd"):
+                continue
+            path = os.path.join(d, n)
+            active = n.endswith(".json")
+            lib = None
+            try:
+                with open(host_path(path)) as f:
+                    lib = resolve_lib(json.load(f)["ICD"]["library_path"], None if active else icd_prefix(path))
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+            found.append(Icd(path, lib, mesa_version(host_path(lib)) if lib else None, active))
+    return found
+
+
+def gate_at_login():
+    """True when PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 is set for every login (/etc/environment or environment.d)."""
+    files = [LOGIN_ENV[0]]
+    try:
+        files += [os.path.join(LOGIN_ENV[1], n) for n in sorted(os.listdir(host_path(LOGIN_ENV[1]))) if n.endswith(".conf")]
+    except OSError:
+        pass
+    found = False
+    for path in files:
+        for line in (read_text(host_path(path)) or "").splitlines():
+            key, sep, value = line.strip().removeprefix("export ").partition("=")
+            if sep and key.strip() == VK_GATE:
+                found = value.strip().strip("\"'") not in ("", "0")
+    return found
+
+
+def vulkan_row(icds, gate):
+    active = [i for i in icds if i.active]
+    if not active:
+        return "no panfrost Vulkan driver installed (programs fall back to llvmpipe on the CPU)"
+    parts = []
+    for i in active:
+        parts.append(f"panvk {short_version(i.version)} ({icd_prefix(i.path)})")
+    text = " + ".join(parts)
+    if len(active) > 1:
+        text += " · two panvk drivers: programs see the Mali twice"
+    for i in icds:
+        if not i.active:
+            text += f" · {short_version(i.version)} set aside"
+    text += " · gate variable set at login" if gate else f" · {VK_GATE}=1 not set at login: panvk ignores this GPU"
+    return text
+
+
+def graphics_api(pid):
+    """What a program draws or computes with, from the Mesa driver libraries it has mapped: "Vulkan (Mesa 27.0.0-devel)",
+    "OpenGL (Mesa 25.2.8)", "Vulkan (x86 Mesa 26.2.6, FEX)", ... Empty when no Mesa driver library is mapped."""
+    libs = {}
+    root = host_path(f"/proc/{pid}/root")  # snap and FEX libraries live in the program's own mount namespace
+    try:
+        with open(host_path(f"/proc/{pid}/maps")) as f:
+            for line in f:
+                i = line.find("/")
+                if i < 0:
+                    continue
+                path = line[i:].rstrip("\n")
+                name = path.rsplit("/", 1)[-1]
+                if name.startswith("libvulkan_panfrost.so"):
+                    libs.setdefault(path, "Vulkan")
+                elif name.startswith(("libgallium-", "libgallium_dri.so", "panfrost_dri.so")):
+                    libs.setdefault(path, "OpenGL")
+    except OSError:
+        return ""
+    labels = []
+    for path, api in sorted(libs.items(), key=lambda kv: kv[1], reverse=True):  # Vulkan first
+        x86 = "x86_rootfs" in path or "/x86_64-linux-gnu/" in path or "/i386-linux-gnu/" in path
+        named = GALLIUM_NAME.search(path)
+        v = short_version(named.group(1) if named else mesa_version(root + path) or mesa_version(host_path(path)))
+        if x86:
+            label = f"{api} (x86 {v}, FEX)"
+        elif path.startswith("/snap/"):
+            label = f"{api} (snap {v})"
+        else:
+            label = f"{api} ({v})"
+        if label not in labels:
+            labels.append(label)
+    return " + ".join(labels)
+
+
+def _start_time(pid):
+    """Process start time in clock ticks (field 22 of /proc/<pid>/stat), to tell a reused pid from the old process."""
+    text = read_text(host_path(f"/proc/{pid}/stat")) or ""
+    fields = text.rpartition(")")[2].split()
+    return fields[19] if len(fields) > 19 else None
 
 
 def read_fdinfo(pid, fd):
@@ -203,6 +385,8 @@ class Status:
     temps: dict = field(default_factory=dict)
     programs: list = field(default_factory=list)
     history: list = field(default_factory=list)
+    icds: list = field(default_factory=list)  # panfrost Vulkan ICD files
+    vk_gate: bool = False
 
 
 def read_trans_stat(path):
@@ -241,6 +425,9 @@ class Monitor:
         self.engines = {}        # (client id, engine) -> ns, from the last reading
         self.engines_at = None
         self.prev = None
+        self.npu_nodes = _drm_nodes()
+        self.apis = {}           # pid -> (start time, API label)
+        self.icds, self.gate, self._drivers_at = [], False, -math.inf
         self._looked_at = time.monotonic()
         self._scanned_at = -math.inf
         self.gpu = find_gpu()
@@ -276,15 +463,24 @@ class Monitor:
         """Per-program memory and busy share, plus each engine's total busy share."""
         now = time.monotonic()
         if now - self._scanned_at >= SCAN_EVERY:  # a /proc scan costs ~20 ms here
-            self.holders = find_holders(self.gpu.nodes)
+            self.holders = find_holders(self.gpu.nodes, self.npu_nodes)
+            apis = {}
+            for h in self.holders:  # maps are read once per process, or again while no driver library showed up
+                start = _start_time(h.pid)
+                old = self.apis.get(h.pid)
+                h.api = old[1] if old and old[0] == start and old[1] else graphics_api(h.pid)
+                apis[h.pid] = (start, h.api)
+            self.apis = apis
             self._scanned_at = now
+        if now - self._drivers_at >= DRIVER_EVERY:
+            self.icds, self.gate, self._drivers_at = panfrost_icds(), gate_at_login(), now
         elapsed_ns = None if self.engines_at is None else max(now - self.engines_at, 1e-3) * 1e9
         clients, engines, programs = set(), {}, []
         for h in self.holders:
             files = [f for f in (read_fdinfo(h.pid, fd) for fd in h.fds) if f]
             if not files:
                 continue  # exited since the last scan
-            p = Program(h.pid, h.name, h.cmd)
+            p = Program(h.pid, h.name, h.cmd, api=h.api, npu=h.npu)
             for fields in files:
                 client = fields.get("drm-client-id")
                 if client is None or client in clients:
@@ -331,7 +527,7 @@ class Monitor:
         st = Status("idle", gpu=self.gpu, pm_auto=cur.pm_auto, powered=cur.status == "active",
                     powered_total_ms=cur.active_ms, profiling=cur.profiling, irq_total=cur.irqs,
                     throttle=cur.throttle, throttle_max=cur.throttle_max, temps=cur.temps,
-                    programs=programs)
+                    programs=programs, icds=self.icds, vk_gate=self.gate)
         d_irq = 0
         if prev is not None:
             dt = max(cur.t - prev.t, 1e-3)
@@ -398,6 +594,10 @@ def detail_rows(st):
     else:
         rows.append(("Powered", "kept on (power/control = on)"))
     rows.append(("Cache", f"{fmt_bytes(L2_CACHE_BYTES)} L2 · usage isn't reported"))
+    rows.append(("Vulkan", vulkan_row(st.icds, st.vk_gate)))
+    on_npu = [p for p in st.programs if p.npu]
+    if on_npu:
+        rows.append(("NPU open too", ", ".join(f"{p.cmd or p.name} (pid {p.pid})" for p in on_npu)))
     if st.temps:
         rows.append(("Temperature", " · ".join(f"{k} {v:.0f} °C" for k, v in st.temps.items())))
     totals = []
@@ -437,6 +637,10 @@ def program_lines(st):
         if p.busy_pct is not None:
             parts.append(f"{p.busy_pct:.0f}%")
         parts.append(fmt_bytes(p.resident))
+        if p.api:
+            parts.append(p.api)
+        if p.npu:
+            parts.append("NPU open too")
         lines.append(" · ".join(parts))
     idle = len(st.programs) - len(using)
     if idle:
@@ -466,8 +670,11 @@ def as_dict(st):
         "l2_cache_bytes": L2_CACHE_BYTES,
         "programs": [{"pid": p.pid, "name": p.name, "command": p.cmd,
                       "busy_percent": rounded(p.busy_pct),
-                      "resident_bytes": p.resident, "allocated_bytes": p.allocated}
+                      "resident_bytes": p.resident, "allocated_bytes": p.allocated,
+                      "api": p.api or None, "npu_open": p.npu}
                      for p in st.programs],
+        "vulkan_drivers": [{"icd": i.path, "library": i.lib, "mesa": i.version, "active": i.active} for i in st.icds],
+        "vulkan_gate_at_login": st.vk_gate,
         "device": st.gpu.name if st.gpu else None,
         "drm_nodes": sorted(st.gpu.nodes) if st.gpu else [],
         "board": st.gpu.board if st.gpu else None,
@@ -637,7 +844,7 @@ class TrayApp:
             return item
 
         self.head = add(Gtk.MenuItem(label="Reading…"))
-        self.detail = [add(Gtk.MenuItem(label="")) for _ in range(7)]
+        self.detail = [add(Gtk.MenuItem(label="")) for _ in range(9)]
         add(Gtk.SeparatorMenuItem())
         self.programs_head = add(Gtk.MenuItem(label="Programs using the GPU:"))
         self.programs = [add(Gtk.MenuItem(label="")) for _ in range(self.PROGRAM_ROWS)]
