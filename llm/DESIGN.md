@@ -92,6 +92,11 @@ plus measurements on this board.
   (135M 9e792865 = copy = zero; 1.7B copy = zero). Read-out per chunk 135M 39.2 -> 13.4 ms (wall 441.9 -> 397.2 median),
   1.7B 248 -> 54 ms (first chunks; the 1.7B rungs ran in swap pressure, copy timing invalid; zero steady state
   2022-2147 ms vs 2231 on 11-24). App switch (chat/engine.py ENGINE + "--readout zero") = Jordan's call.
+- **Next idea, DEFERRED (Jordan 2026-12-01: "only after the compaction mechanism finishes"): two 256-token chunks in
+  flight** (the PS3/Cell double-buffering lesson), on proven shapes instead of design (b)'s hung 128-token halves; the
+  read-out of a step the NPU reruns for the other chunk needs a second buffer or a copy. Model: 1.7B 1.4-1.6x for
+  turns of >= 512 new tokens, 135M 10-20%. Details + the crypto-engine DMA candidate:
+  research/axi-sram-consumers/HANDOFF.md "2026-12-01".
 
 ## Resume here (2026-11-22: WHY wider jobs are slower; read before the evening section below)
 - **Cause found (CPU only, from the driver source + the offline runs' ML_DBG lines; no NPU job):** Mesa's NN config

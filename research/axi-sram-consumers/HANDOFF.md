@@ -87,6 +87,37 @@ stay small per process (`proc_max_kib`), and show up in the AXI SRAM Monitor.
 - So a CPU user only pays off for a reused <= 512 KiB working set next to memory-heavy neighbours on the same cluster
   (cached mapping, allow_cached=1). No such program is known yet.
 
+## 2026-12-01: the PS3 (Cell SPE) comparison, a hidden DMA engine, two chunks in flight (DEFERRED)
+- Jordan: "this whole adventure reminds me of ... the ps3's weird architecture ... the SPEs". Cell's lessons line up
+  with what we measured: an SPE's 256 KiB local store paid off because its own DMA engine (MFC) filled it in the
+  background (double buffering); the PPE reading a local store through its mapping was slow (= our WC mapping); software
+  caches were slow (= our 15 us/page). The NPU here is the SPE (SRAM + its own DMA); the A73s are the PPE.
+- **The Cell trick we don't use: overlap.** jb_prefill runs NPU and CPU strictly in turns (1.7B chunk 2.0-2.1 s = NPU
+  ~0.84 s, then CPU glue ~1.2 s). Design (b) (two 128-token halves, llm/DESIGN.md) hung the NPU on 11-24
+  (incidents/2026-11-24-0407-LLMH-H2-half-128). Alternative on PROVEN shapes: **two 256-token chunks in flight**,
+  chunk 2 one NPU step behind chunk 1 (its layer-L attention needs only chunk 1's layer-L K/V, already written). The
+  NPU runs the same jobs, only interleaved; ETNA_ML_KEEP_IMAGE_CACHE is per job (etnaviv_ml_nn.c), so nothing carries
+  between steps. Catch: the NPU reruns a step for chunk 2 while the CPU may still read chunk 1's output of that step,
+  so those outputs need a second buffer (double buffering) or a copy. Model (not measured): 1.7B ~1.25-1.5 s per chunk
+  (1.4-1.6x) for turns of >= 512 new tokens; 135M 10-20% (glue-bound); shared DDR lowers both. Short turns and decode
+  unchanged. **Jordan 2026-12-01: "we could try it again but only after the compaction mechanism finishes"** (taken as
+  the chat compaction / select work of the chat-select session). Build offline first (fake NPU, logits bit-identical
+  to the serial engine), then a ladder with his OK.
+- **DMA engine (Jordan: "this SOC should have a dma system").** Every bus master has its own DMA (NPU, Mali, video,
+  eMMC, USB, audio), but Linux registers no general memory-to-memory channel (/sys/class/dma empty, CONFIG_DMA_ENGINE=y).
+  Two candidates found:
+  - **Crypto engine** crypto@3e000, "amlogic,g12a-crypto", status okay, driver amlogic-gxl-crypto.ko NOT loaded.
+    Amlogic's vendor header (aml-crypto-dma.h) has `MODE_DMA 0x0` (plain copy) and `MODE_MEMSET 0x2` beside the AES/SHA
+    modes; mainline only uses MODE_KEY + AES. Descriptor = 12 bytes: 17-bit length (< 128 KiB each), 32-bit src/dst
+    (RAM here is 0..0xf4e5b000 and the AXI SRAM is at 0xff000000: both reachable), up to 341 descriptors per 4 KiB
+    table, 2 flows in mainline. Speed unknown (crypto DMAs are often slow); would need a small kernel module
+    (root step) to try, CPU domain only.
+  - **GE2D 2D blitter** (ge2d.ko built, CONFIG_VIDEO_MESON_GE2D=m): mainline supports AXG only; our G12B device tree has
+    no node. Would need a DT overlay (root step) and possibly canvas support. A V4L2 mem2mem copy, RGB surfaces only.
+  - Uses if one is fast: copy NPU outputs off the CPU (the "catch" above), CPU-tier staging without CPU copies.
+  - **Handed off to its own session 2026-12-01 (Jordan): research/soc-dma/HANDOFF.md** (more facts there: the DT
+    node's address is suspect, likely 0xff63e000; no driver binds "amlogic,g12a-crypto").
+
 ## Track B: the Mali drivers
 ### The rule that shapes track B (read first)
 Mesa's `AGENTS.md` and `docs/drivers/panfrost.rst` ("AI policy"): AI must not write changes in `src/panfrost`,

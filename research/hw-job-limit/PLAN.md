@@ -161,3 +161,17 @@ case where the board dies and C never gets to run), E as the actual speed work.
 Optional measurement (any time after 3): the gpu_scheduler tracepoints `drm_run_job` and
 `drm_sched_process_job` time each job's start and end, so the gap between back-to-back jobs at limit 1 vs 4 is
 measured directly (needs tracefs, i.e. root).
+
+## First real trip (2026-11-22 15:26, boot d6e90679)
+
+Not a queue test: the LLM tile ladder (ai-projects-ee, llm/l3/tile-ladder.sh S2) used the test hook
+ETNA_ML_NO_FLUSH_INDEPENDENT (nn_layer_flush = 0 on job 0 of 2), which hung every invoke with
+"MMU 0 fault (page not present) addr 0x00000000". Incident: incidents/2026-11-22-1526-LLMT-S2-noflush (devcoredump saved).
+
+- 20 recovered hangs in ~0.6 s; hw_job_auto dropped the limit 4 -> 1 on the first, the board stayed up,
+  no drm_sched credit WARN or other kernel warning; npu-run set STOP; the indicator opened the Job queue window (--trip).
+- Bug (0006): etnaviv_hw_jobs_trip() overwrites hw_job_trip_from on every trip, so after a burst it reads 1 and the
+  kernel log has 19 "hw_job_limit 1 -> 1" lines. The window then said "dropped from 1 to 1" and hid "Put back".
+  App fix (no rebuild): npu_queue.trip_origin() falls back to the limit saved in the window when trip_from <= 1
+  (test_repeat_trips_report_the_saved_limit). Driver fix, not built (needs Jordan's OK): set trip_from and warn only
+  when the limit actually drops (old > 1); count the other trips quietly.
