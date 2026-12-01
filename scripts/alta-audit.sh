@@ -165,7 +165,7 @@ printf '  display-manager: %s   default target: %s\n' \
   "$(systemctl is-active display-manager 2>/dev/null)" "$(systemctl get-default 2>/dev/null)"
 loginctl list-sessions --no-legend 2>/dev/null | sed 's/^/  session: /'
 
-sec "12. Vulkan/GL override variables (the panvk override must NOT be global)"
+sec "12. Vulkan/GL override variables (panvk override global ONLY via root step 260, Jordan's choice 2026-11-24, with GSK_RENDERER=ngl)"
 grep -rHn -E 'PAN_I_WANT_A_BROKEN_VULKAN_DRIVER|GSK_RENDERER|MESA_LOADER_DRIVER_OVERRIDE|VK_ICD_FILENAMES|VK_DRIVER_FILES|ETNA_MESA_DEBUG|TEFLON_DEBUG' \
   /etc/environment /etc/environment.d /etc/profile /etc/profile.d /etc/X11/Xsession.d /etc/systemd/user.conf.d \
   "$HOME/.profile" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.zshrc" "$HOME/.zprofile" "$HOME/.pam_environment" \

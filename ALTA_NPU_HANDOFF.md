@@ -96,8 +96,8 @@ These are binding for every session. `.claude/hooks/alta-guard.sh` mechanically 
 - **R5 — Stop at the first kernel error.** If `npu-run` sets `runs/STOP`, stop all NPU work, collect the evidence in section 12.2 and report it. Only Jordan clears the latch, after a reboot.
 - **R6 — Jordan does all root work.** Anything that changes `/boot`, the DTB or overlays, the bootloader, the initramfs, kernel packages, `/lib/modules`, `/etc/udev`, `/etc/modprobe.d`, `/etc/environment` or `/etc/systemd` goes into `root-steps/NNN-name.sh`. Each one starts with a header saying what it does, why, how to verify it and how to revert it. Jordan reviews it and runs it with sudo. Claude Code's Bash tool generally can't answer an interactive sudo password prompt anyway.
 - **R7 — No recursive scans of `/` or the whole home directory.**
-- **R8 — `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` is set per command only,** never in `/etc/environment`, shell profiles or `environment.d`.
-- **R9 — Never install a Mesa build over the system Mesa** (`ninja install`, `meson install`). Point Teflon at the `libteflon.so` inside the build tree.
+- **R8 — `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` is set per command only,** never in `/etc/environment`, shell profiles or `environment.d`. **Exception (Jordan, 2026-11-24):** root step 260 sets it globally, together with `GSK_RENDERER=ngl`, so that every program gets the Mesa-main panvk (Vulkan 1.3). Only that root step may set it; Claude never adds it anywhere else. Don't report it as a violation or remove it unless Jordan asks.
+- **R9 — Never install a Mesa build over the system Mesa** (`ninja install`, `meson install`). Point Teflon at the `libteflon.so` inside the build tree. **Exception (Jordan, 2026-11-24):** root step 260 copies a staged panvk-only build into `/usr/local` (no file under `/usr` is overwritten) and dpkg-diverts Ubuntu's panvk ICD file.
 - **R10 — Never reboot, power off, suspend or change the systemd default target.**
 - **R11 — Keep records.** Every system change gets a row in `CHANGELOG.md`, and every NPU test gets a row in `RESULTS.md` pointing to its `runs/` directory.
 - **R12 — The board beats this file.** Where the audit contradicts something written here, report the discrepancy. Don't bend the system to match the document.
@@ -466,6 +466,7 @@ Debug variables: `TEFLON_DEBUG=verbose`, plus `ETNA_MESA_DEBUG=ml_msgs` (the nam
 - **GL/GLES:** panfrost. Mesa's docs call it conformant OpenGL ES on Mali-G52.
 - **Vulkan:** panvk on Bifrost v7 is non-conformant and stays hidden unless `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1` is set. Without it, the driver refuses to load with a "not a conformant vulkan implementation" warning. Since Mesa 25.0, panvk is enumerated by default only on v10 GPUs (Mali-G610 and G310).
 - Use it per command, e.g. `PAN_I_WANT_A_BROKEN_VULKAN_DRIVER=1 vulkaninfo --summary`. Never make it global: GTK ≥ 4.16 defaults to Vulkan on Wayland. If a global override is unavoidable, also set `GSK_RENDERER=ngl` for the session.
+- **Since 2026-11-24 (Jordan's choice, root step 260):** the global override is in place, with `GSK_RENDERER=ngl`. The Vulkan driver for every program is panvk from upstream Mesa main 8a9009e0482c (Vulkan 1.3.368 on the G52, staged in `~/Documents/AI_Projects/mesa-panvk/stage-arm64`, installed in `/usr/local`). Ubuntu's panvk 25.2.8 (Vulkan 1.0) is diverted. Records: `~/Documents/AI_Projects/panvk13/README.md`. GPU programs that might touch the NPU node still run under `no-npu-guard.so` (`panvk13` wrapper).
 - The earlier "environment variable workarounds" [RECORD] are located by audit section 12.
 
 ---
