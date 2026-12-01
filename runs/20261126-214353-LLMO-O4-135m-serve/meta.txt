@@ -1,0 +1,17 @@
+label: LLMO-O4-135m-serve
+cmd: /home/jordan/Documents/AI_Projects/npu-llm/bin/jb_prefill-5947e6ad --npu --serve /run/user/1000/alta-chat/offset-ladder.sock --slots 1024,600 --max-s 480 /home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-135m /home/jordan/Documents/AI_Projects/npu-llm/models/jb/aux-135m/model.jba
+cwd: /home/jordan/alta-npu
+start: 2026-11-26T21:43:53-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 1827
+deadline_s: 600
+journal_cursor: s=6073f73f152b4aec87e0360c7c885f8e;i=196d59;b=e8d425482a4d4b7cb7168e7569d1b403;m=9fda65686;t=66139000ab5ee;x=1d0ca3ca85c7cba9
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+ETNA_ML_EXACT_BO=1
+ETNA_ML_CACHED_COEFFS=1
+ETNA_ML_SHARE_TENSORS=1
+ETNA_ML_V7_TILE_FIT=262144
+ETNA_ML_KEEP_IMAGE_CACHE=1
+end: 2026-11-26T21:44:09-05:00  rc: 0  wall_s: 17
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]

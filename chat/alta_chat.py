@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Alta Chat (2026-11-24): a chat window for the 8-bit LLM engine on the A311D -- the prompt runs on the NPU,
 the reply is generated on the CPU from the NPU's own weight buffers. CPU mode = everything on the CPU.
+2026-11-26: agentic (agent.py): a tool planner picks search_files / web_search / read_file, the answer cites the
+sources, which are listed under it (click to open). Settings: tools on / off, web search on / ask / off.
 Run: chat/alta-chat (the launcher preloads the NPU guard: nothing in this window can open the NPU's node)."""
 import os
 import sys
@@ -14,6 +16,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import agent as A  # noqa: E402
 import engine as E  # noqa: E402
 
 APP_ID = "io.github.turbolagguy.AltaChat"
@@ -24,6 +27,8 @@ CSS = b"""
 .bubble.note { background: transparent; color: alpha(@window_fg_color, 0.6); font-size: smaller; }
 .stats { font-size: smaller; color: alpha(@window_fg_color, 0.65); font-feature-settings: "tnum"; }
 .composer { padding: 8px 10px; border-radius: 14px; background: @card_bg_color; border: 1px solid alpha(@borders, .7); }
+.step { font-size: smaller; color: alpha(@window_fg_color, 0.6); }
+.sources { font-size: smaller; }
 """
 BACKENDS = [("npu", "NPU prompt + CPU reply"), ("cpu", "CPU only")]
 
@@ -42,7 +47,14 @@ class Bubble(Gtk.Box):
         self.set_margin_top(4)
         self.set_margin_bottom(4)
         self.meta = None
+        self.src = None
         if kind == "bot":
+            self.src = Gtk.Label(xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, use_markup=True,
+                                 css_classes=["sources"], visible=False)
+            self.src.set_margin_start(6)
+            self.src.set_margin_top(4)
+            self.src.connect("activate-link", self.open_link)
+            self.append(self.src)
             self.meta = Gtk.Label(xalign=0, css_classes=["stats"])
             self.meta.set_margin_start(6)
             self.meta.set_margin_top(2)
@@ -50,6 +62,31 @@ class Bubble(Gtk.Box):
 
     def set_text(self, t):
         self.label.set_text(t)
+
+    def set_sources(self, sources):
+        if not sources:
+            self.src.set_visible(False)
+            return
+        rows = []
+        for i, sr in enumerate(sources, 1):
+            n = sr.get("n", i)
+            if sr["kind"] == "chat":                  # recalled from this chat (memory.py): no link
+                rows.append("[%d] %s" % (n, GLib.markup_escape_text(sr["title"])))
+                continue
+            if sr["kind"] == "web":
+                uri, label = sr["ref"], "%s - %s" % (sr["title"][:70], GLib.uri_parse(sr["ref"], 0).get_host() or "")
+            elif sr["ref"].startswith("web://"):      # a page kept from an earlier web search
+                uri, label = sr["ref"][6:], sr["title"].replace("web://", "")
+            else:
+                uri, label = GLib.filename_to_uri(sr["ref"], None), sr["title"]
+            rows.append("[%d] <a href=\"%s\">%s</a>" % (n, GLib.markup_escape_text(uri),
+                                                       GLib.markup_escape_text(label)))
+        self.src.set_markup("\n".join(rows))
+        self.src.set_visible(True)
+
+    def open_link(self, _label, uri):
+        Gio.AppInfo.launch_default_for_uri_async(uri, None, None, None, None)
+        return True
 
 
 class Window(Adw.ApplicationWindow):
@@ -62,6 +99,8 @@ class Window(Adw.ApplicationWindow):
         self.busy = False
         self.stop_flag = False
         self.settings = dict(temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, max_new=384)
+        self.agent_settings = A.load_settings()
+        self.agent = None
 
         tv = Adw.ToolbarView()
         hb = Adw.HeaderBar()
@@ -170,10 +209,22 @@ class Window(Adw.ApplicationWindow):
             sb.connect("value-changed", lambda w, k=key, d=dg: self.settings.__setitem__(k, w.get_value() if d
                                                                                             else int(w.get_value())))
             g.attach(sb, 1, i, 1, 1)
-        g.attach(Gtk.Label(label="System prompt", xalign=0), 0, len(specs), 2, 1)
-        self.sys_entry = Gtk.Entry(text=E.SYSTEM, width_chars=40)
+        r = len(specs)
+        g.attach(Gtk.Label(label="Tools (files, web, read file)", xalign=0), 0, r, 1, 1)
+        self.tools_sw = Gtk.Switch(active=self.agent_settings["tools"], halign=Gtk.Align.END)
+        self.tools_sw.connect("notify::active", lambda w, _p: self.agent_settings.__setitem__("tools", w.get_active()))
+        g.attach(self.tools_sw, 1, r, 1, 1)
+        g.attach(Gtk.Label(label="Web search", xalign=0), 0, r + 1, 1, 1)
+        webs = ["on", "ask", "off"]
+        self.web_dd = Gtk.DropDown.new_from_strings(["On", "Ask first", "Off"])
+        self.web_dd.set_selected(webs.index(self.agent_settings["web"]) if self.agent_settings["web"] in webs else 0)
+        self.web_dd.connect("notify::selected", lambda w, _p: self.agent_settings.__setitem__("web",
+                                                                                              webs[w.get_selected()]))
+        g.attach(self.web_dd, 1, r + 1, 1, 1)
+        g.attach(Gtk.Label(label="System prompt", xalign=0), 0, r + 2, 2, 1)
+        self.sys_entry = Gtk.Entry(text=A.CHAT_SYSTEM, width_chars=40)
         self.sys_entry.set_tooltip_text("Takes effect with the next new chat")
-        g.attach(self.sys_entry, 0, len(specs) + 1, 2, 1)
+        g.attach(self.sys_entry, 0, r + 3, 2, 1)
         pop.set_child(g)
         return pop
 
@@ -242,6 +293,9 @@ class Window(Adw.ApplicationWindow):
         if not self.model:                           # reattached: find the model from the packs path
             self.model = next((k for k, m in E.MODELS.items() if m["packs"] == info["packs"]), list(E.MODELS)[0])
             self.backend = "cpu" if info["backend"].startswith("cpu") else "npu"
+        self.agent = A.Agent(A.JbBackend(self.client), E.MODELS[self.model]["tok"], self.agent_settings,
+                             planner=E.MODELS[self.model].get("route", "model"))
+        self.agent.ask_web = self.ask_web
         where = "NPU + CPU" if self.backend == "npu" else "CPU"
         self.title.set_subtitle("%s · %s · %d-token context" % (self.model, where, info["ctx"]))
         self.progress.set_visible(False)
@@ -279,8 +333,11 @@ class Window(Adw.ApplicationWindow):
             n = c.get_next_sibling()
             self.msgs.remove(c)
             c = n
-        self.conv = E.Conversation(E.MODELS[self.model]["tok"], self.sys_entry.get_text().strip() or E.SYSTEM)
-        self.add_bubble("note", "New chat with %s. Enter sends, Shift+Enter adds a line." % self.model)
+        if self.agent:
+            self.agent.reset()
+            self.agent.system = self.sys_entry.get_text().strip() or A.CHAT_SYSTEM
+        self.add_bubble("note", "New chat with %s. Enter sends, Shift+Enter adds a line. Tools: %s, web search: %s."
+                        % (self.model, "on" if self.agent_settings["tools"] else "off", self.agent_settings["web"]))
         self.stats.set_text("")
 
     def add_bubble(self, kind, text=""):
@@ -314,64 +371,118 @@ class Window(Adw.ApplicationWindow):
             return
         buf.set_text("")
         self.add_bubble("user", text)
-        self.conv.add_user(text)
         bot = self.add_bubble("bot", "…")
         self.busy = True
         self.stop_flag = False
         self.send_btn.set_icon_name("media-playback-stop-symbolic")
         self.send_btn.set_tooltip_text("Stop")
-        threading.Thread(target=self.worker, args=(list(self.conv.ids), bot), daemon=True).start()
+        threading.Thread(target=self.worker, args=(text, bot), daemon=True).start()
 
-    def worker(self, ids, bot):
-        toks, info, err = [], {}, None
-        t0 = time.monotonic()
+    def worker(self, text, bot):
+        info, steps = {}, {}
+        s = self.settings
+        ga = dict(temp=s["temp"], top_k=int(s["top_k"]), top_p=s["top_p"], rep_pen=s["rep_pen"],
+                  max_new=int(s["max_new"]), seed=int(time.time() * 1000) & 0x7FFFFFFF)
+        self.agent.max_new = int(s["max_new"])
+
+        def emit(kind, *a):
+            if kind == "token":
+                GLib.idle_add(self.update_bot, bot, a[0])
+            elif kind == "status":
+                GLib.idle_add(self.stats.set_text, a[0])
+            elif kind == "tool":
+                what = {"search_files": "Searching your files for", "web_search": "Searching the web for",
+                        "read_file": "Reading", "recall": "Looking back:"}.get(a[0], a[0])
+                GLib.idle_add(self.add_step, bot, a[0], "%s \u201c%s\u201d\u2026" % (what, a[1][:80]), steps)
+            elif kind == "tool_done":
+                GLib.idle_add(self.finish_step, a[0], a[1], a[2], steps)
+            elif kind == "plan":
+                if not a[0]:
+                    GLib.idle_add(self.stats.set_text, "No tools needed (%.1f s) \u00b7 writing..." % a[2])
+            elif kind == "sources":
+                GLib.idle_add(bot.set_sources, a[0])
+            elif kind == "prefill":
+                info["prefill"] = a
+                GLib.idle_add(self.stats.set_text, "prompt: %d new tokens in %.2f s (%s) \u00b7 writing..." %
+                              (a[2], a[0] / 1e3, a[1]))
+            elif kind == "end":
+                info["end"] = a[0].get("end")
+                info["n"] = a[1]
+            elif kind == "compaction":
+                info["compacted"] = a[0].original_tokens
+            elif kind == "error":
+                info["err"] = a[0]
         try:
-            s = self.settings
-            for ev in self.client.gen(ids, int(s["max_new"]), s["temp"], int(s["top_k"]), s["top_p"], s["rep_pen"],
-                                      int(time.time() * 1000) & 0x7FFFFFFF):
-                if ev[0] == "TOK":
-                    toks.append(ev[1])
-                    if len(toks) == 1:
-                        info["first"] = time.monotonic() - t0
-                    GLib.idle_add(self.update_bot, bot, self.conv.text(toks))
-                elif ev[0] == "PREFILL":
-                    info["prefill"] = ev
-                    GLib.idle_add(self.stats.set_text, "prompt: %d new tokens in %.2f s (%s) · writing..." %
-                                  (ev[3], ev[1] / 1e3, ev[2]))
-                elif ev[0] == "END":
-                    info["end"] = ev
+            reply = self.agent.turn(text, emit, ga)
         except Exception as e:  # noqa: BLE001
-            err = str(e)
-        GLib.idle_add(self.finish, bot, toks, info, err)
+            reply, info["err"] = "", str(e)
+        GLib.idle_add(self.finish, bot, reply, info)
+
+    def add_step(self, bot, name, text, steps):
+        lab = Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["step"])
+        lab.set_margin_start(18)
+        # steps go between the question and the reply bubble, in order
+        self.msgs.insert_child_after(lab, steps.get("_last") or bot.get_prev_sibling())
+        steps[name] = steps["_last"] = lab
+        self.scroll_end()
+        return False
+
+    def finish_step(self, name, n, note, steps):
+        lab = steps.get(name)
+        if lab:
+            lab.set_text(lab.get_text().rstrip("\u2026") + "  \u2192 %s" % (
+                ("%d result%s, %s" % (n, "" if n == 1 else "s", note)) if n else note))
+        return False
 
     def update_bot(self, bot, text):
         bot.set_text(text or "…")
         self.scroll_end()
         return False
 
-    def finish(self, bot, toks, info, err):
+    def finish(self, bot, reply, info):
         self.busy = False
         self.send_btn.set_icon_name("go-up-symbolic")
         self.send_btn.set_tooltip_text("Send (Enter)")
-        if err:
-            bot.set_text(self.conv.text(toks) or "(no reply)")
-            self.toast("Engine: " + err)
-            if "context full" in err:
+        bot.set_text(reply or "(no reply)")
+        if info.get("err"):
+            self.toast("Engine: " + info["err"])
+            if "context full" in info["err"]:
                 self.add_bubble("note", "The conversation fills the context. Start a new chat (+).")
-            self.conv.add_reply(toks)
             return False
-        self.conv.add_reply(toks)
-        bot.set_text(self.conv.text(toks) or "(empty reply)")
         p, e = info.get("prefill"), info.get("end")
         if e:
             why = {"stop": "", "length": " · hit the length limit", "user": " · stopped",
-                   "context": " · context full"}[e[1]]
+                   "context": " · context full"}.get(e[1], "")
             tps = 1e3 / e[3] if e[3] > 0 else 0
             bot.meta.set_text("%d tokens · %.1f tok/s%s" % (e[2], tps, why))
-            path = {"npu-chunk": "NPU", "cpu-chunk": "CPU chunk", "decode": "CPU"}.get(p[2], p[2]) if p else "?"
-            self.stats.set_text("prompt: %d new tokens in %.2f s on the %s · reply: %.1f tok/s · context %d / %d"
-                                % (p[3], p[1] / 1e3, path, tps, len(self.conv.ids), self.client.info["ctx"]))
+            path = p[1] if p else "?"
+            path = "NPU" if path.startswith("npu-chunk") else "CPU" if path == "decode" else path
+            self.stats.set_text("prompt: %d new tokens in %.2f s on the %s · reply: %.1f tok/s · context %d / %d%s"
+                                % (p[2] if p else 0, (p[0] if p else 0) / 1e3, path, tps, info.get("n", 0),
+                                   self.agent.be.ctx(0), " (compacted from %d)" % info["compacted"]
+                                   if info.get("compacted") else ""))
         return False
+
+    def ask_web(self, query):
+        """settings web = ask: a yes / no dialog from the worker thread"""
+        ev, ans = threading.Event(), {}
+
+        def show():
+            d = Adw.MessageDialog(transient_for=self, heading="Search the web?",
+                                  body="Alta Chat wants to send this query to the web search:\n\n\u201c%s\u201d" % query)
+            d.add_response("no", "Don't search")
+            d.add_response("yes", "Search")
+            d.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
+
+            def resp(_d, r):
+                ans["ok"] = r == "yes"
+                ev.set()
+            d.connect("response", resp)
+            d.present()
+            return False
+        GLib.idle_add(show)
+        ev.wait(300)
+        return ans.get("ok", False)
 
     # ---------- misc
     def toast(self, t):

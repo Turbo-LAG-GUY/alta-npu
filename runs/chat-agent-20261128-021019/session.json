@@ -1,0 +1,89 @@
+{
+ "model": "SmolLM2 1.7B",
+ "backend": "npu",
+ "engine": {
+  "backend": "npu+coef",
+  "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4",
+  "layers": 24,
+  "dim": 2048,
+  "vocab": 49152,
+  "chunk": 256,
+  "ctx": 1024,
+  "slots": [
+   1024,
+   640
+  ],
+  "offset_chunks": 1,
+  "kv16": 1,
+  "head8": 1,
+  "max_s": 10800
+ },
+ "load_s": 104.6548350249941,
+ "load_mem": {
+  "min_avail_mb": 419,
+  "swap_used_mb": 2587,
+  "swap_in_pages": 1438,
+  "swap_out_pages": 45663
+ },
+ "turns": [
+  {
+   "turn": 1,
+   "question": "What does JB_HEAD8 do?",
+   "seconds": 1025.7,
+   "reply": "Based on the provided notes, JB_HEAD8 is an option that can be used when starting the float model to reduce memory usage. It drops the pages of the bf16 table and uses only 101 MB of memory instead of 201 MB for each token. This option is useful in cases where a significant amount of memory needs to be saved while still maintaining performance.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"JB_HEAD8\"}}]</tool_call>",
+     "506.38347846700344"
+    ],
+    [
+     "tool",
+     "search_files",
+     "JB_HEAD8"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "80.0 s"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 547,
+     "prefill_ms": 492110.3,
+     "path": "npu-chunk+decode",
+     "new": 547,
+     "chunks": 2,
+     "decode_steps": 35,
+     "why": "stop",
+     "generated": 35,
+     "ms_per_token": 286.9,
+     "wall_s": 502.7
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 617,
+     "prefill_ms": 325126.4,
+     "path": "npu-chunk+decode",
+     "new": 617,
+     "chunks": 3,
+     "decode_steps": 1,
+     "why": "stop",
+     "generated": 82,
+     "ms_per_token": 1026.7,
+     "wall_s": 410.24
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 389,
+    "swap_used_mb": 2922,
+    "swap_in_pages": 879539,
+    "swap_out_pages": 597971
+   }
+  }
+ ]
+}

@@ -1,0 +1,795 @@
+{
+ "model": "SmolLM2 1.7B",
+ "backend": "npu",
+ "engine": {
+  "backend": "npu+coef",
+  "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4",
+  "layers": 24,
+  "dim": 2048,
+  "vocab": 49152,
+  "chunk": 256,
+  "ctx": 1024,
+  "slots": [
+   1024,
+   640
+  ],
+  "offset_chunks": 1,
+  "kv16": 1,
+  "head8": 1,
+  "max_s": 10800,
+  "mlock_mb": 445,
+  "kv_files": 1
+ },
+ "load_s": 95.01556675899883,
+ "load_mem": {
+  "min_avail_mb": 319,
+  "swap_used_mb": 1400,
+  "swap_in_pages": 506,
+  "swap_out_pages": 854
+ },
+ "turns": [
+  {
+   "turn": 1,
+   "question": "What CPU cores does the Alta board have?",
+   "seconds": 38.5,
+   "reply": "The Alta board has four Cortex-A73 cores at 2.2 GHz each, along with two Cortex-A53 cores at 1.8 GHz each, for a total of eight processing units.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the Alta board"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 302 tokens (match 0.79)"
+    ],
+    [
+     "cache",
+     "0",
+     "new",
+     "None"
+    ],
+    [
+     "cache",
+     "0",
+     "saved",
+     "(341, 67044740, 242.6)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 384,
+     "prefill_ms": 15684.2,
+     "path": "npu-chunk+decode",
+     "new": 384,
+     "chunks": 2,
+     "decode_steps": 1,
+     "why": "stop",
+     "generated": 48,
+     "ms_per_token": 329.0,
+     "wall_s": 31.49
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 381,
+    "swap_used_mb": 1833,
+    "swap_in_pages": 7309,
+    "swap_out_pages": 46252
+   }
+  },
+  {
+   "turn": 2,
+   "question": "What clock speed do they run at?",
+   "seconds": 83.1,
+   "reply": "The Alta board runs its Cortex-A73 and A53 cores at their maximum frequencies of 2.2 GHz and 1.8 GHz respectively.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the Alta board"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 302 tokens (match 1.00)"
+    ],
+    [
+     "cache",
+     "0",
+     "held",
+     "None"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 474,
+     "prefill_ms": 64003.3,
+     "path": "npu-chunk",
+     "new": 43,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 36,
+     "ms_per_token": 417.7,
+     "wall_s": 79.13
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 370,
+    "swap_used_mb": 1704,
+    "swap_in_pages": 41038,
+    "swap_out_pages": 77983
+   }
+  },
+  {
+   "turn": 3,
+   "question": "What does JB_HEAD8 do?",
+   "seconds": 237.7,
+   "reply": "Based on the provided notes, JB_HEAD8 is an option that can be set in the engine's configuration to use an 8-bit copy of the word table for the float model. This option was only available during the 1.7B version and has since been removed. It was used to reduce memory usage by dropping the pages of the bf16 table. However, it did not provide significant performance improvements compared to using the default 32-bit word table.",
+   "events": [
+    [
+     "cache",
+     "1",
+     "new",
+     "None"
+    ],
+    [
+     "cache",
+     "1",
+     "saved",
+     "(529, 104007796, 217.9)"
+    ],
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"JB_HEAD8\"}}]</tool_call>",
+     "128.5264495169995"
+    ],
+    [
+     "tool",
+     "search_files",
+     "JB_HEAD8"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "18.0 s"
+    ],
+    [
+     "compaction",
+     "779 -> 609"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 547,
+     "prefill_ms": 111954.4,
+     "path": "npu-chunk+decode",
+     "new": 547,
+     "chunks": 2,
+     "decode_steps": 35,
+     "why": "stop",
+     "generated": 35,
+     "ms_per_token": 313.4,
+     "wall_s": 123.05
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 610,
+     "prefill_ms": 34090.1,
+     "path": "npu-chunk",
+     "new": 591,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 101,
+     "ms_per_token": 289.8,
+     "wall_s": 63.39
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 512,
+    "swap_used_mb": 1520,
+    "swap_in_pages": 133881,
+    "swap_out_pages": 153538
+   }
+  },
+  {
+   "turn": 4,
+   "question": "Why does that save memory?",
+   "seconds": 177.0,
+   "reply": "The engine's threads are pinned to the four A73 cores (`GOMP_CPU_AFFINITY=2-5`) because it helps improve performance by reducing context switching overhead and utilizing the available CPU resources more efficiently. This is done in order to reduce memory usage as well.",
+   "events": [
+    [
+     "cache",
+     "1",
+     "held",
+     "None"
+    ],
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"JB_HEAD8\"}}, {\"name\": \"search_files\", \"arguments\": {\"query\": \"Why\"}}]</tool_call>",
+     "22.34489759799908"
+    ],
+    [
+     "tool",
+     "search_files",
+     "JB_HEAD8"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "8.7 s"
+    ],
+    [
+     "tool_done",
+     "dedupe",
+     "4",
+     "already in view from the last turn"
+    ],
+    [
+     "compaction",
+     "1467 -> 606"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 554,
+     "prefill_ms": 6188.9,
+     "path": "decode",
+     "new": 22,
+     "chunks": 0,
+     "decode_steps": 22,
+     "why": "stop",
+     "generated": 53,
+     "ms_per_token": 301.5,
+     "wall_s": 22.17
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 607,
+     "prefill_ms": 113911.6,
+     "path": "npu-chunk+decode",
+     "new": 583,
+     "chunks": 2,
+     "decode_steps": 71,
+     "why": "stop",
+     "generated": 61,
+     "ms_per_token": 313.5,
+     "wall_s": 133.32
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 479,
+    "swap_used_mb": 1645,
+    "swap_in_pages": 121507,
+    "swap_out_pages": 123275
+   }
+  },
+  {
+   "turn": 5,
+   "question": "Why did the board freeze at the first NPU job?",
+   "seconds": 55.0,
+   "reply": "The board froze solid at the first NPU job due to Linux switching the NPU's power off whenever it sat idle, and then back on with no reset. This caused the NPU to enter an unknown state when it came back up after being powered down.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the NPU freeze and its fix"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 371 tokens (match 0.68)"
+    ],
+    [
+     "compaction",
+     "1966 -> 457"
+    ],
+    [
+     "cache",
+     "0",
+     "new",
+     "None"
+    ],
+    [
+     "cache",
+     "0",
+     "saved",
+     "(413, 81200804, 1802.6)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 458,
+     "prefill_ms": 27387.5,
+     "path": "npu-chunk",
+     "new": 439,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 55,
+     "ms_per_token": 298.0,
+     "wall_s": 43.87
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 602,
+    "swap_used_mb": 1670,
+    "swap_in_pages": 63989,
+    "swap_out_pages": 32489
+   }
+  },
+  {
+   "turn": 6,
+   "question": "How was it fixed?",
+   "seconds": 34.3,
+   "reply": "The bug was fixed by keeping the NPU powered as Amlogic's own driver does, and by properly resetting the NPU on any power-up. This prevented the NPU from entering an unknown state when it came back up after being powered down.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the NPU freeze and its fix"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 371 tokens (match 1.00)"
+    ],
+    [
+     "compaction",
+     "2060 -> 551"
+    ],
+    [
+     "cache",
+     "0",
+     "held",
+     "None"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 552,
+     "prefill_ms": 12912.7,
+     "path": "decode",
+     "new": 40,
+     "chunks": 0,
+     "decode_steps": 40,
+     "why": "stop",
+     "generated": 54,
+     "ms_per_token": 302.3,
+     "wall_s": 29.32
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 602,
+    "swap_used_mb": 1674,
+    "swap_in_pages": 21339,
+    "swap_out_pages": 19488
+   }
+  },
+  {
+   "turn": 7,
+   "question": "What evidence shows the fix works?",
+   "seconds": 46.1,
+   "reply": "The evidence showing the fix works comes from testing the NPU in a controlled environment where multiple runs of the same model are performed without interruptions. This results in zero freezes out of 53 program starts, compared to 3 freezes in 15 prior attempts. Additionally, a 2,000-job soak test also demonstrates the effectiveness of the fix by showing no further freezes after the initial 3 occurrences.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the NPU freeze and its fix"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 371 tokens (match 0.57)"
+    ],
+    [
+     "compaction",
+     "2155 -> 452"
+    ],
+    [
+     "cache",
+     "0",
+     "held",
+     "None"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 453,
+     "prefill_ms": 10386.6,
+     "path": "decode",
+     "new": 37,
+     "chunks": 0,
+     "decode_steps": 37,
+     "why": "stop",
+     "generated": 86,
+     "ms_per_token": 311.6,
+     "wall_s": 37.18
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 602,
+    "swap_used_mb": 1755,
+    "swap_in_pages": 29914,
+    "swap_out_pages": 26767
+   }
+  },
+  {
+   "turn": 8,
+   "question": "What GPU is on the A311D board?",
+   "seconds": 35.8,
+   "reply": "The Alta board features a Mali-G52 MP4 GPU, which is used for processing graphics and other tasks. This GPU sits in its own power domain, NNA, and runs at 800 MHz.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the Alta board"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 302 tokens (match 0.68)"
+    ],
+    [
+     "compaction",
+     "2215 -> 385"
+    ],
+    [
+     "cache",
+     "0",
+     "loaded",
+     "(341, 1713.3)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 386,
+     "prefill_ms": 13198.0,
+     "path": "decode",
+     "new": 45,
+     "chunks": 0,
+     "decode_steps": 45,
+     "why": "stop",
+     "generated": 47,
+     "ms_per_token": 295.8,
+     "wall_s": 27.11
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 749,
+    "swap_used_mb": 1784,
+    "swap_in_pages": 20390,
+    "swap_out_pages": 23115
+   }
+  },
+  {
+   "turn": 9,
+   "question": "Does Alta Chat need the NPU in CPU mode?",
+   "seconds": 41.6,
+   "reply": "Alta Chat does not require the NPU in CPU mode. In this mode, everything runs on the CPU (int16 decode) without any 8-bit activations.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "Alta Chat"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 358 tokens (match 0.89)"
+    ],
+    [
+     "compaction",
+     "2363 -> 440"
+    ],
+    [
+     "cache",
+     "0",
+     "new",
+     "None"
+    ],
+    [
+     "cache",
+     "0",
+     "saved",
+     "(396, 77858400, 177.0)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 441,
+     "prefill_ms": 26728.1,
+     "path": "npu-chunk",
+     "new": 418,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 38,
+     "ms_per_token": 293.6,
+     "wall_s": 37.89
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 653,
+    "swap_used_mb": 1648,
+    "swap_in_pages": 48482,
+    "swap_out_pages": 23074
+   }
+  },
+  {
+   "turn": 10,
+   "question": "How much memory does the 1.7B need in Alta Chat?",
+   "seconds": 38.7,
+   "reply": "The 1.7B requires approximately 2.5 GB of free memory in Alta Chat due to its architecture. This is because the engine runs on the CPU without utilizing the NPU, which means it relies on the system's RAM for processing tasks.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "Alta Chat"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 358 tokens (match 0.81)"
+    ],
+    [
+     "compaction",
+     "2451 -> 444"
+    ],
+    [
+     "cache",
+     "0",
+     "held",
+     "None"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 445,
+     "prefill_ms": 16416.4,
+     "path": "npu-chunk",
+     "new": 46,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 54,
+     "ms_per_token": 332.2,
+     "wall_s": 34.41
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 425,
+    "swap_used_mb": 1373,
+    "swap_in_pages": 68756,
+    "swap_out_pages": 12742
+   }
+  },
+  {
+   "turn": 11,
+   "question": "What's the latest Mesa release?",
+   "seconds": 207.5,
+   "reply": "Based on the provided information, the latest Mesa release as of today is 26.3.1. This release was done by the member in charge of the Mesa project using the tools and best practices mentioned in the notes.",
+   "events": [
+    [
+     "cache",
+     "1",
+     "held",
+     "None"
+    ],
+    [
+     "plan",
+     "[{'name': 'web_search', 'arguments': {'query': 'latest Mesa release'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"latest Mesa release\"}}]</tool_call>",
+     "17.066350640001474"
+    ],
+    [
+     "tool",
+     "web_search",
+     "latest Mesa release"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "55.9 s"
+    ],
+    [
+     "compaction",
+     "2687 -> 576"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 546,
+     "prefill_ms": 4486.5,
+     "path": "decode",
+     "new": 14,
+     "chunks": 0,
+     "decode_steps": 14,
+     "why": "stop",
+     "generated": 34,
+     "ms_per_token": 327.7,
+     "wall_s": 15.63
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 577,
+     "prefill_ms": 81129.7,
+     "path": "npu-chunk+decode",
+     "new": 558,
+     "chunks": 2,
+     "decode_steps": 46,
+     "why": "stop",
+     "generated": 49,
+     "ms_per_token": 311.8,
+     "wall_s": 96.79
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 425,
+    "swap_used_mb": 1846,
+    "swap_in_pages": 137494,
+    "swap_out_pages": 168391
+   }
+  },
+  {
+   "turn": 12,
+   "question": "Remember that my board has 3.7 GB of RAM.",
+   "seconds": 0.1,
+   "reply": "Noted: your board has 3.7 GB of RAM. I'll keep that in mind.",
+   "events": [],
+   "calls": [],
+   "mem": {
+    "min_avail_mb": 809,
+    "swap_used_mb": 1839,
+    "swap_in_pages": 309,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 13,
+   "question": "Which kernel version does the board run?",
+   "seconds": 41.2,
+   "reply": "The Alta board runs on a kernel version of 6.12.73.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the Alta board"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 302 tokens (match 0.67)"
+    ],
+    [
+     "compaction",
+     "3143 -> 424"
+    ],
+    [
+     "cache",
+     "0",
+     "loaded",
+     "(341, 1525.3)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 425,
+     "prefill_ms": 26783.4,
+     "path": "decode",
+     "new": 84,
+     "chunks": 0,
+     "decode_steps": 84,
+     "why": "stop",
+     "generated": 20,
+     "ms_per_token": 307.8,
+     "wall_s": 32.95
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 655,
+    "swap_used_mb": 1805,
+    "swap_in_pages": 19845,
+    "swap_out_pages": 23246
+   }
+  },
+  {
+   "turn": 14,
+   "question": "What have we talked about so far?",
+   "seconds": 1.6,
+   "reply": "Here's what we've covered so far:\n- (1 earlier turn)\n- You asked: What clock speed do they run at?\n  I said: The Alta board runs its Cortex-A73 and A53 cores at their maximum frequencies of 2.2 GHz and 1.8 GHz respectively.\n- You asked: What does JB_HEAD8 do?\n  I said: JB_HEAD8 is an option that can be set in the engine's configuration to use an 8-bit copy of the word table for the float model.\n- You asked: Why does that save memory?\n  I said: The engine's threads are pinned to the four A73 cores (`GOMP_CPU_AFFINITY=2-5`) because it helps improve performance by reducing context switching overhead and...\n- You asked: Why did the board freeze at the first NPU job?\n  I said: The board froze solid at the first NPU job due to Linux switching the NPU's power off whenever it sat idle, and then back on with no reset.\n- You asked: How was it fixed?\n  I said: The bug was fixed by keeping the NPU powered as Amlogic's own driver does, and by properly resetting the NPU on any power-up.\n- You asked: What evidence shows the fix works?\n  I said: The evidence showing the fix works comes from testing the NPU in a controlled environment where multiple runs of the same model are performed without interrupti...\n- You asked: What GPU is on the A311D board?\n  I said: The Alta board features a Mali-G52 MP4 GPU, which is used for processing graphics and other tasks.\n- You asked: Does Alta Chat need the NPU in CPU mode?\n  I said: Alta Chat does not require the NPU in CPU mode.\n- You asked: How much memory does the 1.7B need in Alta Chat?\n  I said: The 1.7B requires approximately 2.5 GB of free memory in Alta Chat due to its architecture.\n- You asked: What's the latest Mesa release?\n  I said: the latest Mesa release as of today is 26.3.1.\n- You asked me to remember: your board has 3.7 GB of RAM.\n- You asked: Which kernel version does the board run?\n  I said: The Alta board runs on a kernel version of 6.12.73.",
+   "events": [
+    [
+     "tool",
+     "recall",
+     "this chat so far"
+    ],
+    [
+     "tool_done",
+     "recall",
+     "13",
+     "the turns"
+    ]
+   ],
+   "calls": [],
+   "mem": {
+    "min_avail_mb": 813,
+    "swap_used_mb": 1807,
+    "swap_in_pages": 583,
+    "swap_out_pages": 1166
+   }
+  },
+  {
+   "turn": 15,
+   "question": "What was that 8-bit word table flag you told me about earlier?",
+   "seconds": 71.9,
+   "reply": "Based on the provided notes, JB_HEAD8 is an option that can be set in the engine's configuration to use an 8-bit copy of the word table for the float model. This option was only available during the 1.7B version and has since been removed. It was used to reduce memory usage by dropping the pages of the bf16 table. However, it did not provide significant performance improvements compared to using the default 32-bit word table. If the notes don't answer your question, I'm here to help!",
+   "events": [
+    [
+     "tool",
+     "recall",
+     "earlier in this chat"
+    ],
+    [
+     "tool_done",
+     "recall",
+     "1",
+     "turn 3"
+    ],
+    [
+     "compaction",
+     "3630 -> 245"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 246,
+     "prefill_ms": 31282.8,
+     "path": "npu-chunk",
+     "new": 227,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 116,
+     "ms_per_token": 295.9,
+     "wall_s": 65.62
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 675,
+    "swap_used_mb": 1645,
+    "swap_in_pages": 66850,
+    "swap_out_pages": 45258
+   }
+  }
+ ]
+}

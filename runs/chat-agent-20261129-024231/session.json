@@ -1,0 +1,547 @@
+{
+ "model": "SmolLM2 1.7B",
+ "backend": "npu",
+ "engine": {
+  "backend": "npu+coef",
+  "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4",
+  "layers": 24,
+  "dim": 2048,
+  "vocab": 49152,
+  "chunk": 256,
+  "ctx": 1024,
+  "slots": [
+   1024,
+   640
+  ],
+  "offset_chunks": 1,
+  "kv16": 1,
+  "head8": 1,
+  "max_s": 10800
+ },
+ "load_s": 90.0073409869999,
+ "load_mem": {
+  "min_avail_mb": 612,
+  "swap_used_mb": 1589,
+  "swap_in_pages": 419,
+  "swap_out_pages": 52778
+ },
+ "turns": [
+  {
+   "turn": 1,
+   "question": "What does JB_HEAD8 do?",
+   "seconds": 416.8,
+   "reply": "Based on the provided notes, JB_HEAD8 is an option that can be used when starting the float model to reduce memory usage. It drops the pages of the bf16 table and uses only 101 MB of memory instead of 201 MB for each token. This option is useful in cases where a significant amount of memory needs to be saved while still maintaining performance.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"JB_HEAD8\"}}]</tool_call>",
+     "207.17866049500003"
+    ],
+    [
+     "tool",
+     "search_files",
+     "JB_HEAD8"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "23.5 s"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 547,
+     "prefill_ms": 188887.1,
+     "path": "npu-chunk+decode",
+     "new": 547,
+     "chunks": 2,
+     "decode_steps": 35,
+     "why": "stop",
+     "generated": 35,
+     "ms_per_token": 415.7,
+     "wall_s": 203.56
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 617,
+     "prefill_ms": 145530.0,
+     "path": "npu-chunk+decode",
+     "new": 617,
+     "chunks": 3,
+     "decode_steps": 1,
+     "why": "stop",
+     "generated": 82,
+     "ms_per_token": 366.3,
+     "wall_s": 175.63
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 490,
+    "swap_used_mb": 1494,
+    "swap_in_pages": 384960,
+    "swap_out_pages": 569694
+   }
+  },
+  {
+   "turn": 2,
+   "question": "Why does that save memory?",
+   "seconds": 242.1,
+   "reply": "The reason why this saves memory is because it reduces the size of the word table in the NPU input and output buffers for all layers. The bf16 table's pages are dropped, which means each token reads only 101 MB of memory instead of 201 MB of disk-backed pages. This results in a significant reduction in memory usage. Additionally, the int8 head at startup drops the int8 head for the chunk and decode, further reducing memory consumption.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}, {'name': 'search_files', 'arguments': {'query': 'Why'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"JB_HEAD8\"}}, {\"name\": \"search_files\", \"arguments\": {\"query\": \"Why\"}}]</tool_call>",
+     "114.4624043199999"
+    ],
+    [
+     "tool",
+     "search_files",
+     "JB_HEAD8"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "10.0 s"
+    ],
+    [
+     "tool",
+     "search_files",
+     "Why"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "3",
+     "2.2 s"
+    ],
+    [
+     "compaction",
+     "1288 -> 613"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 554,
+     "prefill_ms": 97840.5,
+     "path": "decode",
+     "new": 22,
+     "chunks": 0,
+     "decode_steps": 22,
+     "why": "stop",
+     "generated": 53,
+     "ms_per_token": 311.4,
+     "wall_s": 114.35
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 614,
+     "prefill_ms": 74796.9,
+     "path": "npu-chunk+decode",
+     "new": 590,
+     "chunks": 2,
+     "decode_steps": 78,
+     "why": "stop",
+     "generated": 100,
+     "ms_per_token": 346.2,
+     "wall_s": 109.62
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 512,
+    "swap_used_mb": 1484,
+    "swap_in_pages": 196239,
+    "swap_out_pages": 188691
+   }
+  },
+  {
+   "turn": 3,
+   "question": "What's the latest Mesa release?",
+   "seconds": 184.9,
+   "reply": "Based on the provided information, the latest Mesa release as of today is 26.3.1. This release was done by the member in charge of the next feature release, who rotates regularly. For more detailed information about this release or future releases, please refer to the relevant documentation or contact the Mesa community.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'web_search', 'arguments': {'query': 'latest Mesa release'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"latest Mesa release\"}}]</tool_call>",
+     "106.55884630699984"
+    ],
+    [
+     "tool",
+     "web_search",
+     "latest Mesa release"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "19.8 s"
+    ],
+    [
+     "compaction",
+     "1911 -> 550"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 546,
+     "prefill_ms": 52769.5,
+     "path": "decode",
+     "new": 14,
+     "chunks": 0,
+     "decode_steps": 14,
+     "why": "stop",
+     "generated": 34,
+     "ms_per_token": 1576.6,
+     "wall_s": 106.39
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 551,
+     "prefill_ms": 32824.9,
+     "path": "npu-chunk+decode",
+     "new": 527,
+     "chunks": 2,
+     "decode_steps": 15,
+     "why": "stop",
+     "generated": 67,
+     "ms_per_token": 331.0,
+     "wall_s": 55.01
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 493,
+    "swap_used_mb": 1391,
+    "swap_in_pages": 166496,
+    "swap_out_pages": 154068
+   }
+  },
+  {
+   "turn": 4,
+   "question": "Why did the half ladder hang the NPU?",
+   "seconds": 140.6,
+   "reply": "Based on the provided notes, it seems that the half-ladder hung the NPU due to a stall caused by swapping out of memory during a job called \"jb_prefill2\". The incident occurred on November 23rd, 2026 at 15:37 UTC.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'half ladder hang NPU'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"half ladder hang NPU\"}}]</tool_call>",
+     "21.0471115979999"
+    ],
+    [
+     "tool",
+     "search_files",
+     "half ladder hang NPU"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "23.8 s"
+    ],
+    [
+     "compaction",
+     "2575 -> 616"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 548,
+     "prefill_ms": 6234.1,
+     "path": "decode",
+     "new": 16,
+     "chunks": 0,
+     "decode_steps": 16,
+     "why": "stop",
+     "generated": 35,
+     "ms_per_token": 420.1,
+     "wall_s": 20.94
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 617,
+     "prefill_ms": 67550.2,
+     "path": "npu-chunk",
+     "new": 593,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 65,
+     "ms_per_token": 315.9,
+     "wall_s": 88.14
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 461,
+    "swap_used_mb": 1460,
+    "swap_in_pages": 122915,
+    "swap_out_pages": 148204
+   }
+  },
+  {
+   "turn": 5,
+   "question": "Make this more formal: gonna be late, sorry",
+   "seconds": 135.4,
+   "reply": "Based on the provided notes, I can provide a more formal version of your message as follows:\n\n\"I apologize for being late today. Unfortunately, there were some technical issues that caused a delay in my schedule.\"\n\nPlease note that this response does not directly address the original request to make the text more formal. If you need further assistance or have additional requests, feel free to ask.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'half ladder'}}, {'name': 'search_files', 'arguments': {'query': 'NPU'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"half ladder\"}}, {\"name\": \"search_files\", \"arguments\": {\"query\": \"NPU\"}}]</tool_call>",
+     "66.54026359599993"
+    ],
+    [
+     "tool",
+     "search_files",
+     "half ladder"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "8.8 s"
+    ],
+    [
+     "tool",
+     "search_files",
+     "NPU"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "3.4 s"
+    ],
+    [
+     "compaction",
+     "3164 -> 547"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 554,
+     "prefill_ms": 50952.5,
+     "path": "decode",
+     "new": 22,
+     "chunks": 0,
+     "decode_steps": 22,
+     "why": "stop",
+     "generated": 51,
+     "ms_per_token": 303.7,
+     "wall_s": 66.44
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 548,
+     "prefill_ms": 27157.1,
+     "path": "npu-chunk+decode",
+     "new": 524,
+     "chunks": 2,
+     "decode_steps": 12,
+     "why": "stop",
+     "generated": 81,
+     "ms_per_token": 322.7,
+     "wall_s": 53.3
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 420,
+    "swap_used_mb": 1285,
+    "swap_in_pages": 114819,
+    "swap_out_pages": 62913
+   }
+  },
+  {
+   "turn": 6,
+   "question": "Remember that my board has 3.7 GB of RAM.",
+   "seconds": 0.0,
+   "reply": "Noted: my board has 3.7 GB of RAM. I'll keep that in mind.",
+   "events": [],
+   "calls": [],
+   "mem": {
+    "min_avail_mb": 433,
+    "swap_used_mb": 1285,
+    "swap_in_pages": 14,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 7,
+   "question": "How much RAM does my board have?",
+   "seconds": 111.2,
+   "reply": "Based on the provided notes, your board has 3.7 GB of RAM.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'RAM'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"RAM\"}}]</tool_call>",
+     "12.886545242000011"
+    ],
+    [
+     "tool",
+     "search_files",
+     "RAM"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "22.3 s"
+    ],
+    [
+     "compaction",
+     "3779 -> 561"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 546,
+     "prefill_ms": 3853.3,
+     "path": "decode",
+     "new": 14,
+     "chunks": 0,
+     "decode_steps": 14,
+     "why": "stop",
+     "generated": 31,
+     "ms_per_token": 289.7,
+     "wall_s": 12.84
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 562,
+     "prefill_ms": 64904.0,
+     "path": "npu-chunk+decode",
+     "new": 538,
+     "chunks": 2,
+     "decode_steps": 26,
+     "why": "stop",
+     "generated": 18,
+     "ms_per_token": 413.5,
+     "wall_s": 72.37
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 417,
+    "swap_used_mb": 1645,
+    "swap_in_pages": 68120,
+    "swap_out_pages": 125547
+   }
+  },
+  {
+   "turn": 8,
+   "question": "What was that 8-bit word table flag you told me about earlier?",
+   "seconds": 175.3,
+   "reply": "The 8-bit word table flag you mentioned earlier is set mia7_bit, 0x2 # (a7)+ bit. This flag indicates that an interrupt should be generated when the A7 register overflows. The other flags in the table are used for various purposes such as checking divbyzero exceptions, handling chk exception bits, and restoring the IRQ status after a page fault.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': '8-bit word table flag'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"8-bit word table flag\"}}]</tool_call>",
+     "58.00812689900022"
+    ],
+    [
+     "tool",
+     "search_files",
+     "8-bit word table flag"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "16.2 s"
+    ],
+    [
+     "compaction",
+     "4388 -> 622"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 554,
+     "prefill_ms": 46023.1,
+     "path": "decode",
+     "new": 22,
+     "chunks": 0,
+     "decode_steps": 22,
+     "why": "stop",
+     "generated": 36,
+     "ms_per_token": 307.1,
+     "wall_s": 57.17
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 623,
+     "prefill_ms": 44143.9,
+     "path": "npu-chunk",
+     "new": 599,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 84,
+     "ms_per_token": 295.0,
+     "wall_s": 68.93
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 586,
+    "swap_used_mb": 1427,
+    "swap_in_pages": 128274,
+    "swap_out_pages": 107065
+   }
+  },
+  {
+   "turn": 9,
+   "question": "What have we talked about so far?",
+   "seconds": 73.1,
+   "reply": "Based on the provided notes and previous conversations, JB_HEAD8 is an option to reduce memory usage by using a specific algorithm. It's based on the provided sources and information about the Mesa release. However, it doesn't directly address the user's question about why this saves memory or how much RAM their board has. If the user needs further clarification on these topics, they should ask again.",
+   "events": [
+    [
+     "tool",
+     "recall",
+     "this chat so far"
+    ],
+    [
+     "tool_done",
+     "recall",
+     "1",
+     "the notes"
+    ],
+    [
+     "compaction",
+     "4950 -> 500"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 501,
+     "prefill_ms": 5692.7,
+     "path": "npu-chunk",
+     "new": 476,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 82,
+     "ms_per_token": 816.6,
+     "wall_s": 72.66
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 551,
+    "swap_used_mb": 1697,
+    "swap_in_pages": 34735,
+    "swap_out_pages": 99101
+   }
+  }
+ ]
+}

@@ -17,19 +17,33 @@ from tokenizers import Tokenizer  # noqa: E402
 
 AI = "/home/jordan/Documents/AI_Projects"
 KIT = "/home/jordan/alta-npu"
-ENGINE = AI + "/npu-llm/bin/jb_prefill-4bfd0dc8"
+# 9e792865 (2026-11-29) = 399c19dd + SAVE / LOAD of a slot's cached prefix (--kv-dir): CPU-verified + NPU-proven.
+# 399c19dd = 5947e6ad + --serve mlocks its own hot memory (int8 head, both slots' keys + values, the offset copies:
+# ~445 MB for the 1.7B, under the 470 MiB RLIMIT_MEMLOCK) so other programs swap instead of the engine; NPU-proven
+# 2026-11-29 (9-turn agent session, rc 0, trips 0). NPU mode keeps the proven binary until a session proves the new.
+ENGINE = AI + "/npu-llm/bin/jb_prefill-9e792865"
+ENGINE_PROVEN = AI + "/npu-llm/bin/jb_prefill-399c19dd"   # proven on the NPU (see above; 5947e6ad before it)
+# 5947e6ad: offset-ladder.sh 7/7 on 2026-11-26 (Jordan's OK; runs/llm-offset-ladder-20261126-214130): default path
+# bit-identical to the share ladder (135M, 1.7B), offset chunks vs decode no worse than the first chunk (1.7B p0=256
+# KL 0.093 / top-1 89.1%, p0=700 0.112 / 90.6%; p0=0 0.124 / 91.4%), 2 slots + a shifted chunk, trips 0, no warnings
+NEW_ENGINE_NPU_PROVEN = True    # 9e792865: 15-turn cache session on the NPU 2026-11-29 (rc 0, trips 0, SAVE / LOAD)
 UNIT = "alta-chat-engine"
 RUNDIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "alta-chat")
 SOCK = os.path.join(RUNDIR, "engine.sock")
 STATUS = SOCK + ".status"
+# saved cache prefixes (planner prompt, topic packs): on the SD card with the rest of the chat data (Jordan,
+# 2026-11-29: keeps the cache writes off the system disk); private like the knowledge base
+KVDIR = AI + "/alta-chat-data/kvcache"
 
 MODELS = {
     "SmolLM2 135M": dict(packs=AI + "/npu-llm/models/jb/real-135m", aux=AI + "/npu-llm/models/jb/aux-135m/model.jba",
-                         tok=AI + "/npu-llm/models/SmolLM2-135M-Instruct/tokenizer.json", ctx=2048, label="135M",
+                         tok=AI + "/npu-llm/models/SmolLM2-135M-Instruct/tokenizer.json", ctx=2048, planner=768,
+                         label="135M", route="rules",       # too small for function calling: cue-word routing
                          env=[], mem_mb=600),
     "SmolLM2 1.7B": dict(packs=AI + "/npu-llm/models/jb/real-1p7b-split4",
                          aux=AI + "/npu-llm/models/jb/aux-1p7b/model.jba",
-                         tok=AI + "/npu-llm/models/SmolLM2-1.7B-Instruct/tokenizer.json", ctx=1024, label="1p7b",
+                         tok=AI + "/npu-llm/models/SmolLM2-1.7B-Instruct/tokenizer.json", ctx=1024, planner=640,
+                         label="1p7b", route="model",       # its own function-calling format (~27/32 on the test set)
                          # int8 head: 101 MB per token instead of 201 MB of evictable file pages (x86 PC, the float
                          # model's own hidden states: KL 5.6e-4 / 1.8e-3, ppl 2.176 -> 2.186 / 24.19 -> 24.10)
                          env=["JB_HEAD8=1"], mem_mb=2500),
@@ -48,8 +62,9 @@ SYSTEM = "You are a helpful AI assistant named SmolLM, trained by Hugging Face"
 def preflight(backend):
     """reasons not to start (empty list: OK)"""
     bad = []
-    if not os.access(ENGINE, os.X_OK):
-        bad.append("engine binary missing: " + ENGINE)
+    eng = ENGINE if backend != "npu" or NEW_ENGINE_NPU_PROVEN else ENGINE_PROVEN
+    if not os.access(eng, os.X_OK):
+        bad.append("engine binary missing: " + eng)
     if backend == "npu":
         if os.path.exists(KIT + "/runs/STOP"):
             bad.append("runs/STOP is set (an earlier NPU job hit a kernel error): Jordan reviews and clears it")
@@ -87,8 +102,13 @@ def start(model, backend):
             os.unlink(p)
         except FileNotFoundError:
             pass
-    eng = [ENGINE, "--npu" if backend == "npu" else "--ref", "--serve", SOCK, "--ctx", str(m["ctx"]),
-           "--max-s", str(SESSION_S), m["packs"], m["aux"]]
+    new = backend != "npu" or NEW_ENGINE_NPU_PROVEN
+    eng = [ENGINE if new else ENGINE_PROVEN, "--npu" if backend == "npu" else "--ref", "--serve", SOCK]
+    eng += ["--slots", "%d,%d" % (m["ctx"], m["planner"])]          # both binaries have slots (5947e6ad on)
+    if new:                                                          # 9e792865 on: SAVE / LOAD
+        os.makedirs(KVDIR, mode=0o700, exist_ok=True)
+        eng += ["--kv-dir", KVDIR]
+    eng += ["--max-s", str(SESSION_S), m["packs"], m["aux"]]
     if backend == "npu":
         cmd = ["env"] + NPU_ENV + CPU_ENV + m["env"] + ["NPU_DEADLINE=%d" % (SESSION_S + 1800),
                                                        KIT + "/scripts/npu-attempt", "CHAT-" + m["label"], "--"] + eng
@@ -139,13 +159,38 @@ class Client:
             w = ln.split()
             if w[0] == "TOK":
                 yield ("TOK", int(w[1]))
-            elif w[0] == "PREFILL":
-                yield ("PREFILL", float(w[1]), w[2], int(w[3]))
+            elif w[0] == "PREFILL":                  # 5947e6ad adds: NPU chunks, decode steps
+                yield ("PREFILL", float(w[1]), w[2], int(w[3])) + tuple(int(x) for x in w[4:6])
             elif w[0] == "END":
                 yield ("END", w[1], int(w[2]), float(w[3]), float(w[4]))
                 return
             elif w[0] == "ERR":
                 raise RuntimeError(ln[4:].strip())
+
+    def slot(self, k):
+        """the cache slot for the next GENs: 0 = chat, 1 = the agent's planner (its fixed prompt stays cached)"""
+        self.send("SLOT %d" % k)
+        ln = self.f.readline().decode().strip()
+        if not ln.startswith("OK"):
+            raise RuntimeError("engine said: " + ln)
+
+    def cmd(self, line):
+        """one request, one reply line: (True, words after OK) or RuntimeError"""
+        self.send(line)
+        ln = self.f.readline().decode().strip()
+        if not ln.startswith("OK"):
+            raise RuntimeError("engine said: " + (ln or "nothing"))
+        return ln.split()[1:]
+
+    def save(self, n, name):
+        """the current slot's first n positions -> KVDIR/name (--kv-dir); -> (n, bytes, ms)"""
+        w = self.cmd("SAVE %d %s" % (n, name))
+        return int(w[0]), int(w[1]), float(w[2])
+
+    def load(self, name):
+        """KVDIR/name -> the current slot (its prefix); -> (n, ms)"""
+        w = self.cmd("LOAD %s" % name)
+        return int(w[0]), float(w[1])
 
     def stop(self):
         self.send("STOP")

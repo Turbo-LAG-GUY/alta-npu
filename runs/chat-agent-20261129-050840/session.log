@@ -1,0 +1,124 @@
+05:08:40 start: SmolLM2 1.7B on npu (jb_prefill-9e792865), MemAvailable 2140 MB, swap used 1071 MB
+05:10:15 engine ready in 95 s; MemAvailable min 319 MB during the load, swap-ins 506 pages
+05:10:15 engine: {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 640], "offset_chunks": 1, "kv16": 1, "head8": 1, "max_s": 10800, "mlock_mb": 445, "kv_files": 1}
+05:10:54 == turn 1 (38.5 s): What CPU cores does the Alta board have?
+05:10:54    tool | notes | the Alta board
+05:10:54    tool_done | notes | 1 | topic notes, 302 tokens (match 0.79)
+05:10:54    cache | 0 | new | None
+05:10:54    cache | 0 | saved | (341, 67044740, 242.6)
+05:10:54    engine slot 0: prompt 384 tokens, 384 new via npu-chunk+decode (2 chunks, 1 decode steps) 15684 ms; 48 generated at 329 ms/token; 31.5 s
+05:10:54    memory: MemAvailable min 381 MB, swap used 1833 MB, swap-ins 7309 / outs 46252 pages
+05:10:54    reply: The Alta board has four Cortex-A73 cores at 2.2 GHz each, along with two Cortex-A53 cores at 1.8 GHz each, for a total of eight processing units.
+05:12:18 == turn 2 (83.1 s): What clock speed do they run at?
+05:12:18    tool | notes | the Alta board
+05:12:18    tool_done | notes | 1 | topic notes, 302 tokens (match 1.00)
+05:12:18    cache | 0 | held | None
+05:12:18    engine slot 0: prompt 474 tokens, 43 new via npu-chunk (1 chunks, 0 decode steps) 64003 ms; 36 generated at 418 ms/token; 79.1 s
+05:12:18    memory: MemAvailable min 370 MB, swap used 1704 MB, swap-ins 41038 / outs 77983 pages
+05:12:18    reply: The Alta board runs its Cortex-A73 and A53 cores at their maximum frequencies of 2.2 GHz and 1.8 GHz respectively.
+05:16:16 == turn 3 (237.7 s): What does JB_HEAD8 do?
+05:16:16    cache | 1 | new | None
+05:16:16    cache | 1 | saved | (529, 104007796, 217.9)
+05:16:16    plan | [{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}] | <tool_call>[{"name": "search_files", "arguments": {"query": "JB_HEAD8"}}]</tool_call> | 128.5264495169995
+05:16:16    tool | search_files | JB_HEAD8
+05:16:16    tool_done | search_files | 4 | 18.0 s
+05:16:16    compaction | 779 -> 609
+05:16:16    engine slot 1: prompt 547 tokens, 547 new via npu-chunk+decode (2 chunks, 35 decode steps) 111954 ms; 35 generated at 313 ms/token; 123.0 s
+05:16:16    engine slot 0: prompt 610 tokens, 591 new via npu-chunk (3 chunks, 0 decode steps) 34090 ms; 101 generated at 290 ms/token; 63.4 s
+05:16:16    memory: MemAvailable min 512 MB, swap used 1520 MB, swap-ins 133881 / outs 153538 pages
+05:16:16    reply: Based on the provided notes, JB_HEAD8 is an option that can be set in the engine's configuration to use an 8-bit copy of the word table for the float model. This option was only available during the 1.7B version and has since been removed. It was used to reduce memory usage by dropping the pages of the bf16 table. However, it did not provide significant performance improvements compared to using the default 32-bit word table.
+05:19:14 == turn 4 (177.0 s): Why does that save memory?
+05:19:14    cache | 1 | held | None
+05:19:14    plan | [{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}] | <tool_call>[{"name": "search_files", "arguments": {"query": "JB_HEAD8"}}, {"name": "search_files", "arguments": {"query": "Why"}}]</tool_call> | 22.34489759799908
+05:19:14    tool | search_files | JB_HEAD8
+05:19:14    tool_done | search_files | 4 | 8.7 s
+05:19:14    tool_done | dedupe | 4 | already in view from the last turn
+05:19:14    compaction | 1467 -> 606
+05:19:14    engine slot 1: prompt 554 tokens, 22 new via decode (0 chunks, 22 decode steps) 6189 ms; 53 generated at 302 ms/token; 22.2 s
+05:19:14    engine slot 0: prompt 607 tokens, 583 new via npu-chunk+decode (2 chunks, 71 decode steps) 113912 ms; 61 generated at 314 ms/token; 133.3 s
+05:19:14    memory: MemAvailable min 479 MB, swap used 1645 MB, swap-ins 121507 / outs 123275 pages
+05:19:14    reply: The engine's threads are pinned to the four A73 cores (`GOMP_CPU_AFFINITY=2-5`) because it helps improve performance by reducing context switching overhead and utilizing the available CPU resources more efficiently. This is done in order to reduce memory usage as well.
+05:20:10 == turn 5 (55.0 s): Why did the board freeze at the first NPU job?
+05:20:10    tool | notes | the NPU freeze and its fix
+05:20:10    tool_done | notes | 1 | topic notes, 371 tokens (match 0.68)
+05:20:10    compaction | 1966 -> 457
+05:20:10    cache | 0 | new | None
+05:20:10    cache | 0 | saved | (413, 81200804, 1802.6)
+05:20:10    engine slot 0: prompt 458 tokens, 439 new via npu-chunk (2 chunks, 0 decode steps) 27388 ms; 55 generated at 298 ms/token; 43.9 s
+05:20:10    memory: MemAvailable min 602 MB, swap used 1670 MB, swap-ins 63989 / outs 32489 pages
+05:20:10    reply: The board froze solid at the first NPU job due to Linux switching the NPU's power off whenever it sat idle, and then back on with no reset. This caused the NPU to enter an unknown state when it came back up after being powered down.
+05:20:45 == turn 6 (34.3 s): How was it fixed?
+05:20:45    tool | notes | the NPU freeze and its fix
+05:20:45    tool_done | notes | 1 | topic notes, 371 tokens (match 1.00)
+05:20:45    compaction | 2060 -> 551
+05:20:45    cache | 0 | held | None
+05:20:45    engine slot 0: prompt 552 tokens, 40 new via decode (0 chunks, 40 decode steps) 12913 ms; 54 generated at 302 ms/token; 29.3 s
+05:20:45    memory: MemAvailable min 602 MB, swap used 1674 MB, swap-ins 21339 / outs 19488 pages
+05:20:45    reply: The bug was fixed by keeping the NPU powered as Amlogic's own driver does, and by properly resetting the NPU on any power-up. This prevented the NPU from entering an unknown state when it came back up after being powered down.
+05:21:32 == turn 7 (46.1 s): What evidence shows the fix works?
+05:21:32    tool | notes | the NPU freeze and its fix
+05:21:32    tool_done | notes | 1 | topic notes, 371 tokens (match 0.57)
+05:21:32    compaction | 2155 -> 452
+05:21:32    cache | 0 | held | None
+05:21:32    engine slot 0: prompt 453 tokens, 37 new via decode (0 chunks, 37 decode steps) 10387 ms; 86 generated at 312 ms/token; 37.2 s
+05:21:32    memory: MemAvailable min 602 MB, swap used 1755 MB, swap-ins 29914 / outs 26767 pages
+05:21:32    reply: The evidence showing the fix works comes from testing the NPU in a controlled environment where multiple runs of the same model are performed without interruptions. This results in zero freezes out of 53 program starts, compared to 3 freezes in 15 prior attempts. Additionally, a 2,000-job soak test also demonstrates the effectiveness of the fix by showing no further freezes after the initial 3 occurrences.
+05:22:08 == turn 8 (35.8 s): What GPU is on the A311D board?
+05:22:08    tool | notes | the Alta board
+05:22:08    tool_done | notes | 1 | topic notes, 302 tokens (match 0.68)
+05:22:08    compaction | 2215 -> 385
+05:22:08    cache | 0 | loaded | (341, 1713.3)
+05:22:08    engine slot 0: prompt 386 tokens, 45 new via decode (0 chunks, 45 decode steps) 13198 ms; 47 generated at 296 ms/token; 27.1 s
+05:22:08    memory: MemAvailable min 749 MB, swap used 1784 MB, swap-ins 20390 / outs 23115 pages
+05:22:08    reply: The Alta board features a Mali-G52 MP4 GPU, which is used for processing graphics and other tasks. This GPU sits in its own power domain, NNA, and runs at 800 MHz.
+05:22:49 == turn 9 (41.6 s): Does Alta Chat need the NPU in CPU mode?
+05:22:49    tool | notes | Alta Chat
+05:22:49    tool_done | notes | 1 | topic notes, 358 tokens (match 0.89)
+05:22:49    compaction | 2363 -> 440
+05:22:49    cache | 0 | new | None
+05:22:49    cache | 0 | saved | (396, 77858400, 177.0)
+05:22:49    engine slot 0: prompt 441 tokens, 418 new via npu-chunk (2 chunks, 0 decode steps) 26728 ms; 38 generated at 294 ms/token; 37.9 s
+05:22:49    memory: MemAvailable min 653 MB, swap used 1648 MB, swap-ins 48482 / outs 23074 pages
+05:22:49    reply: Alta Chat does not require the NPU in CPU mode. In this mode, everything runs on the CPU (int16 decode) without any 8-bit activations.
+05:23:28 == turn 10 (38.7 s): How much memory does the 1.7B need in Alta Chat?
+05:23:28    tool | notes | Alta Chat
+05:23:28    tool_done | notes | 1 | topic notes, 358 tokens (match 0.81)
+05:23:28    compaction | 2451 -> 444
+05:23:28    cache | 0 | held | None
+05:23:28    engine slot 0: prompt 445 tokens, 46 new via npu-chunk (1 chunks, 0 decode steps) 16416 ms; 54 generated at 332 ms/token; 34.4 s
+05:23:28    memory: MemAvailable min 425 MB, swap used 1373 MB, swap-ins 68756 / outs 12742 pages
+05:23:28    reply: The 1.7B requires approximately 2.5 GB of free memory in Alta Chat due to its architecture. This is because the engine runs on the CPU without utilizing the NPU, which means it relies on the system's RAM for processing tasks.
+05:26:57 == turn 11 (207.5 s): What's the latest Mesa release?
+05:26:57    cache | 1 | held | None
+05:26:57    plan | [{'name': 'web_search', 'arguments': {'query': 'latest Mesa release'}}] | <tool_call>[{"name": "web_search", "arguments": {"query": "latest Mesa release"}}]</tool_call> | 17.066350640001474
+05:26:57    tool | web_search | latest Mesa release
+05:26:57    tool_done | web_search | 4 | 55.9 s
+05:26:57    compaction | 2687 -> 576
+05:26:57    engine slot 1: prompt 546 tokens, 14 new via decode (0 chunks, 14 decode steps) 4486 ms; 34 generated at 328 ms/token; 15.6 s
+05:26:57    engine slot 0: prompt 577 tokens, 558 new via npu-chunk+decode (2 chunks, 46 decode steps) 81130 ms; 49 generated at 312 ms/token; 96.8 s
+05:26:57    memory: MemAvailable min 425 MB, swap used 1846 MB, swap-ins 137494 / outs 168391 pages
+05:26:57    reply: Based on the provided information, the latest Mesa release as of today is 26.3.1. This release was done by the member in charge of the Mesa project using the tools and best practices mentioned in the notes.
+05:26:57 == turn 12 (0.1 s): Remember that my board has 3.7 GB of RAM.
+05:26:57    memory: MemAvailable min 809 MB, swap used 1839 MB, swap-ins 309 / outs 0 pages
+05:26:57    reply: Noted: your board has 3.7 GB of RAM. I'll keep that in mind.
+05:27:38 == turn 13 (41.2 s): Which kernel version does the board run?
+05:27:38    tool | notes | the Alta board
+05:27:38    tool_done | notes | 1 | topic notes, 302 tokens (match 0.67)
+05:27:38    compaction | 3143 -> 424
+05:27:38    cache | 0 | loaded | (341, 1525.3)
+05:27:38    engine slot 0: prompt 425 tokens, 84 new via decode (0 chunks, 84 decode steps) 26783 ms; 20 generated at 308 ms/token; 33.0 s
+05:27:38    memory: MemAvailable min 655 MB, swap used 1805 MB, swap-ins 19845 / outs 23246 pages
+05:27:38    reply: The Alta board runs on a kernel version of 6.12.73.
+05:27:40 == turn 14 (1.6 s): What have we talked about so far?
+05:27:40    tool | recall | this chat so far
+05:27:40    tool_done | recall | 13 | the turns
+05:27:40    memory: MemAvailable min 813 MB, swap used 1807 MB, swap-ins 583 / outs 1166 pages
+05:27:40    reply: Here's what we've covered so far: - (1 earlier turn) - You asked: What clock speed do they run at?   I said: The Alta board runs its Cortex-A73 and A53 cores at their maximum frequencies of 2.2 GHz and 1.8 GHz respectively. - You asked: What does JB_HEAD8 do?   I said: JB_HEAD8 is an option that can be set in the engine's configuration to use an 8-bit copy of the word table for the float model. - You asked: Why does that save memory?   I said: The engine's threads are pinned to the four A73 cores (`GOMP_CPU_AFFINITY=2-5`) because it helps improve performance by reducing context switching overh
+05:28:52 == turn 15 (71.9 s): What was that 8-bit word table flag you told me about earlier?
+05:28:52    tool | recall | earlier in this chat
+05:28:52    tool_done | recall | 1 | turn 3
+05:28:52    compaction | 3630 -> 245
+05:28:52    engine slot 0: prompt 246 tokens, 227 new via npu-chunk (1 chunks, 0 decode steps) 31283 ms; 116 generated at 296 ms/token; 65.6 s
+05:28:52    memory: MemAvailable min 675 MB, swap used 1645 MB, swap-ins 66850 / outs 45258 pages
+05:28:52    reply: Based on the provided notes, JB_HEAD8 is an option that can be set in the engine's configuration to use an 8-bit copy of the word table for the float model. This option was only available during the 1.7B version and has since been removed. It was used to reduce memory usage by dropping the pages of the bf16 table. However, it did not provide significant performance improvements compared to using the default 32-bit word table. If the notes don't answer your question, I'm here to help!
+05:29:07 done: engine stopped=True; /home/jordan/alta-npu/runs/chat-agent-20261129-050840

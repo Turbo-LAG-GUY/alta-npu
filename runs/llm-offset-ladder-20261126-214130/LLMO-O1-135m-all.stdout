@@ -1,0 +1,21 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 30 (0 ms, MemAvailable 1862 MB)
+loading layer 2 / 30 (399 ms, MemAvailable 1865 MB)
+loading layer 4 / 30 (887 ms, MemAvailable 1857 MB)
+loading layer 6 / 30 (1493 ms, MemAvailable 1838 MB)
+loading layer 8 / 30 (1863 ms, MemAvailable 1832 MB)
+loading layer 10 / 30 (2264 ms, MemAvailable 1846 MB)
+loading layer 12 / 30 (2685 ms, MemAvailable 1835 MB)
+loading layer 14 / 30 (3092 ms, MemAvailable 1831 MB)
+loading layer 16 / 30 (3509 ms, MemAvailable 1828 MB)
+loading layer 18 / 30 (3898 ms, MemAvailable 1718 MB)
+loading layer 20 / 30 (4300 ms, MemAvailable 1790 MB)
+loading layer 22 / 30 (4692 ms, MemAvailable 1702 MB)
+loading layer 24 / 30 (5089 ms, MemAvailable 1748 MB)
+loading layer 26 / 30 (5483 ms, MemAvailable 1772 MB)
+loading layer 28 / 30 (5886 ms, MemAvailable 1693 MB)
+loaded + compiled 120 steps in 6328 ms
+chunk: 3180.2 ms = steps 149.6 (NPU incl. submit; read-out 67.8) + glue: embed 281.1, norm+quant 11.6, qkv+rope 33.3, attention 134.2, quantize 47.0, scatter 32.9, ffn 76.9, head 2345.2 ms; last token's argmax 284
+{"rep": 0, "wall_ms": 3180.2, "steps_ms": 149.6, "readout_ms": 67.8, "glue_ms": 3030.5, "head_ms": 2345.2, "argmax": 284, "same_as_rep0": true, "total_ms": 9772.7}
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261126-214138-LLMO-O1-135m-all

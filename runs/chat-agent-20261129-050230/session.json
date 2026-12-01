@@ -1,0 +1,754 @@
+{
+ "model": "SmolLM2 135M",
+ "backend": "cpu",
+ "engine": {
+  "backend": "cpu",
+  "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-135m",
+  "layers": 30,
+  "dim": 576,
+  "vocab": 49152,
+  "chunk": 256,
+  "ctx": 2048,
+  "slots": [
+   2048,
+   768
+  ],
+  "offset_chunks": 1,
+  "kv16": 1,
+  "head8": 0,
+  "max_s": 10800,
+  "mlock_mb": 68,
+  "kv_files": 1
+ },
+ "load_s": 5.059462026998517,
+ "load_mem": {
+  "min_avail_mb": 1902,
+  "swap_used_mb": 1071,
+  "swap_in_pages": 9,
+  "swap_out_pages": 0
+ },
+ "turns": [
+  {
+   "turn": 1,
+   "question": "What CPU cores does the Alta board have?",
+   "seconds": 20.5,
+   "reply": "The Alta board has four CPU cores:\n\n1. **CPU Core 1**: The CPU core that handles the processing of data for the Alta GPU. It uses the Cortex A73 architecture to process the data.\n\n2. **CPU Core 2**: The CPU core that handles the processing of data for the Alta GPU. It uses the Cortex A53 architecture to process the data.\n\n3. **CPU Core 3**: The CPU core that handles the processing of data for the Alta GPU. It uses the Cortex A9 architecture to process the",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the Alta board"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 302 tokens (match 0.79)"
+    ],
+    [
+     "cache",
+     "0",
+     "new",
+     "None"
+    ],
+    [
+     "cache",
+     "0",
+     "saved",
+     "(341, 7858052, 12.9)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 384,
+     "prefill_ms": 10829.1,
+     "path": "decode",
+     "new": 384,
+     "chunks": 0,
+     "decode_steps": 384,
+     "why": "length",
+     "generated": 120,
+     "ms_per_token": 43.5,
+     "wall_s": 16.05
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1903,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 0,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 2,
+   "question": "What clock speed do they run at?",
+   "seconds": 4.9,
+   "reply": "The Alta board runs at a clock speed of approximately 800 MHz (already its fastest clock source). This means it can handle up to 4 GB of RAM per second and perform tasks such as image compression, video editing, and machine learning.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the Alta board"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 302 tokens (match 1.00)"
+    ],
+    [
+     "cache",
+     "0",
+     "held",
+     "None"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 547,
+     "prefill_ms": 1378.8,
+     "path": "decode",
+     "new": 43,
+     "chunks": 0,
+     "decode_steps": 43,
+     "why": "stop",
+     "generated": 53,
+     "ms_per_token": 47.7,
+     "wall_s": 3.91
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1910,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 0,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 3,
+   "question": "What does JB_HEAD8 do?",
+   "seconds": 33.0,
+   "reply": "Based on the notes provided in the document, JB_HEAD8 is a chunk decoder that decodes chunks from the float model's own hidden state using the prefill5 C1/C3 instruction. Specifically, it performs the following steps:\n\n1. Decode the chunk into a byte array.\n2. Decode the byte array into a float value.\n3. Decode the float value back into bytes.\n4. Decode the bytes back into a chunk.\n\nThe details of how this works can be found in the document. For example, the document mentions",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'What does JB_HEAD8 do'}}]",
+     "(rules)",
+     "0.0"
+    ],
+    [
+     "tool",
+     "search_files",
+     "What does JB_HEAD8 do"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "6.6 s"
+    ],
+    [
+     "compaction",
+     "1027 -> 767"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 768,
+     "prefill_ms": 19941.3,
+     "path": "decode",
+     "new": 749,
+     "chunks": 0,
+     "decode_steps": 749,
+     "why": "length",
+     "generated": 120,
+     "ms_per_token": 41.2,
+     "wall_s": 24.89
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1894,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 6,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 4,
+   "question": "Why does that save memory?",
+   "seconds": 48.6,
+   "reply": "The document mentions that JB_HEAD8 decodes chunks from the float model's own hidden state using the prefill5 C1/C3 instruction. Specifically, it states:\n\nJB_DECODE_COEF -u JB_HEAD8\n -u JB_HEAD8\n ETNA_ML_KEEP_IMAGE_CACHE=1 ETNA_ML_V7_TILE_FIT=262144 ETNA_ML_EXACT_BO=1 ETNA_ML_CACHED_COEFFS",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'Why does that save memory'}}]",
+     "(rules)",
+     "0.0"
+    ],
+    [
+     "tool",
+     "search_files",
+     "Why does that save memory"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "6.1 s"
+    ],
+    [
+     "tool",
+     "web_search",
+     "Why does that save memory"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "9.0 s"
+    ],
+    [
+     "tool_done",
+     "dedupe",
+     "1",
+     "already in view from the last turn"
+    ],
+    [
+     "compaction",
+     "1891 -> 1631"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 1632,
+     "prefill_ms": 25938.8,
+     "path": "decode",
+     "new": 744,
+     "chunks": 0,
+     "decode_steps": 744,
+     "why": "length",
+     "generated": 120,
+     "ms_per_token": 50.2,
+     "wall_s": 31.97
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1844,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 125,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 5,
+   "question": "Why did the board freeze at the first NPU job?",
+   "seconds": 21.3,
+   "reply": "The board froze at the first NPU job because it was running on a CPU that was currently idle, which caused the CPU to shut down for an extended period of time. This allowed the NPU to be powered down without any immediate restart. The CPU would have been able to boot up again if it had been turned off immediately, but since it was still powered down, it couldn't get started until the CPU was reconfigured by the firmware.\n\nThis is why the board didn't need a reboot every time it ran a new NPU job. Instead, it just went",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the NPU freeze and its fix"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 531 tokens (match 0.70)"
+    ],
+    [
+     "compaction",
+     "2610 -> 617"
+    ],
+    [
+     "cache",
+     "0",
+     "new",
+     "None"
+    ],
+    [
+     "cache",
+     "0",
+     "saved",
+     "(573, 13204260, 20.6)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 618,
+     "prefill_ms": 15689.7,
+     "path": "decode",
+     "new": 599,
+     "chunks": 0,
+     "decode_steps": 599,
+     "why": "length",
+     "generated": 120,
+     "ms_per_token": 39.6,
+     "wall_s": 20.45
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1893,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 2,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 6,
+   "question": "How was it fixed?",
+   "seconds": 2.7,
+   "reply": "A patch for mainline Linux was drafted in upstream/ and not sent yet.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the NPU freeze and its fix"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 531 tokens (match 1.00)"
+    ],
+    [
+     "compaction",
+     "2770 -> 777"
+    ],
+    [
+     "cache",
+     "0",
+     "held",
+     "None"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 778,
+     "prefill_ms": 1253.8,
+     "path": "decode",
+     "new": 40,
+     "chunks": 0,
+     "decode_steps": 40,
+     "why": "stop",
+     "generated": 17,
+     "ms_per_token": 37.6,
+     "wall_s": 1.9
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1892,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 0,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 7,
+   "question": "What evidence shows the fix works?",
+   "seconds": 4.2,
+   "reply": "The patch for mainline Linux includes a clock-gating fix for this core revision to prevent NPU freezes during NPU work. This fixes the problem of NPU freezing when the CPU is idle, preventing the worst possible scenario where an NPU freeze occurs on a fully open-source stack like the NPU.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the NPU freeze and its fix"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 531 tokens (match 0.57)"
+    ],
+    [
+     "compaction",
+     "2828 -> 612"
+    ],
+    [
+     "cache",
+     "0",
+     "held",
+     "None"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 613,
+     "prefill_ms": 1059.3,
+     "path": "decode",
+     "new": 37,
+     "chunks": 0,
+     "decode_steps": 37,
+     "why": "stop",
+     "generated": 65,
+     "ms_per_token": 39.1,
+     "wall_s": 3.61
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1889,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 0,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 8,
+   "question": "What GPU is on the A311D board?",
+   "seconds": 4.1,
+   "reply": "The A311D board has the VeriSilicon VIPNano-QI GPU, which is a high-performance CPU designed for scientific computing applications like machine learning and deep learning. It uses the NNA architecture to provide fast performance and power efficiency.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the Alta board"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 302 tokens (match 0.68)"
+    ],
+    [
+     "compaction",
+     "2707 -> 385"
+    ],
+    [
+     "cache",
+     "0",
+     "loaded",
+     "(341, 4.9)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 386,
+     "prefill_ms": 1259.7,
+     "path": "decode",
+     "new": 45,
+     "chunks": 0,
+     "decode_steps": 45,
+     "why": "stop",
+     "generated": 56,
+     "ms_per_token": 39.0,
+     "wall_s": 3.45
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1893,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 0,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 9,
+   "question": "Does Alta Chat need the NPU in CPU mode?",
+   "seconds": 26.9,
+   "reply": "Yes, the NPMU is required by the NLM engine. It runs as a 256-token chunk on the NPU, which means it needs to be loaded into the CPU before running the chat window. This ensures that the engine can handle the full 256 tokens per frame without any issues with cache misses and other performance bottlenecks.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "Alta Chat"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 785 tokens (match 0.87)"
+    ],
+    [
+     "compaction",
+     "3291 -> 867"
+    ],
+    [
+     "cache",
+     "0",
+     "new",
+     "None"
+    ],
+    [
+     "cache",
+     "0",
+     "saved",
+     "(823, 18965260, 24.5)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 868,
+     "prefill_ms": 23107.7,
+     "path": "decode",
+     "new": 845,
+     "chunks": 0,
+     "decode_steps": 845,
+     "why": "stop",
+     "generated": 74,
+     "ms_per_token": 41.0,
+     "wall_s": 26.14
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1895,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 5,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 10,
+   "question": "How much memory does the 1.7B need in Alta Chat?",
+   "seconds": 7.5,
+   "reply": "The 1.7B needs about 2.5 GB of free memory; below that, it swaps and replies slow from ~0.3 s to ~3 s per token (CHAT-1p7b, 2026-11-24). The app warns once before loading, but doesn't refuse. Two settings cut what it needs: ETNA_ML_SHARE_TENSORS=1 (mesa-llm), one set of NPU input and output buffers for all layers (llm/l3/share-l",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "Alta Chat"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 785 tokens (match 0.77)"
+    ],
+    [
+     "compaction",
+     "3415 -> 871"
+    ],
+    [
+     "cache",
+     "0",
+     "held",
+     "None"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 872,
+     "prefill_ms": 1445.9,
+     "path": "decode",
+     "new": 46,
+     "chunks": 0,
+     "decode_steps": 46,
+     "why": "length",
+     "generated": 120,
+     "ms_per_token": 42.3,
+     "wall_s": 6.52
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1925,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 1,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 11,
+   "question": "What's the latest Mesa release?",
+   "seconds": 40.4,
+   "reply": "The latest Mesa release is available at https://github.com/huggingface/mesa/releases/tag/Mesa+26.3.0.\n\nHere are the updated notes from the Mesa 26.3.0 release:\n\n1. **New features**:\n   - `load_global_ir` / `store_global_ir`: new feature to load global IR into a shader stage, separate tree, and store it in a cache.\n   - `nir_lower_kernel_io_to_scalar`: new feature to",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': \"What's the latest Mesa release\"}}]",
+     "(rules)",
+     "0.0"
+    ],
+    [
+     "tool",
+     "search_files",
+     "What's the latest Mesa release"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "6.8 s"
+    ],
+    [
+     "tool",
+     "web_search",
+     "What's the latest Mesa release"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "6.9 s"
+    ],
+    [
+     "compaction",
+     "3481 -> 766"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 767,
+     "prefill_ms": 20288.0,
+     "path": "decode",
+     "new": 748,
+     "chunks": 0,
+     "decode_steps": 748,
+     "why": "length",
+     "generated": 120,
+     "ms_per_token": 41.2,
+     "wall_s": 25.24
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1864,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 4,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 12,
+   "question": "Remember that my board has 3.7 GB of RAM.",
+   "seconds": 0.0,
+   "reply": "Noted: your board has 3.7 GB of RAM. I'll keep that in mind.",
+   "events": [],
+   "calls": [],
+   "mem": {
+    "min_avail_mb": 1929,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 0,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 13,
+   "question": "Which kernel version does the board run?",
+   "seconds": 4.6,
+   "reply": "The board runs on the VeriSilicon VIPNano-QI kernel version 8.0.0-devel.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the Alta board"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 302 tokens (match 0.67)"
+    ],
+    [
+     "compaction",
+     "4009 -> 424"
+    ],
+    [
+     "cache",
+     "0",
+     "loaded",
+     "(341, 5.0)"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 425,
+     "prefill_ms": 2242.1,
+     "path": "decode",
+     "new": 84,
+     "chunks": 0,
+     "decode_steps": 84,
+     "why": "stop",
+     "generated": 29,
+     "ms_per_token": 37.1,
+     "wall_s": 3.32
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1911,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 0,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 14,
+   "question": "What have we talked about so far?",
+   "seconds": 0.0,
+   "reply": "Here's what we've covered so far:\n- (1 earlier turns)\n- You asked: What clock speed do they run at?\n  I said: The Alta board runs at a clock speed of approximately 800 MHz (already its fastest clock source).\n- You asked: What does JB_HEAD8 do?\n  I said: Based on the notes provided in the document, JB_HEAD8 is a chunk decoder that decodes chunks from the float model's own hidden state using the prefill5 C1/C3 in...\n- You asked: Why does that save memory?\n  I said: The document mentions that JB_HEAD8 decodes chunks from the float model's own hidden state using the prefill5 C1/C3 instruction.\n- You asked: Why did the board freeze at the first NPU job?\n  I said: The board froze at the first NPU job because it was running on a CPU that was currently idle, which caused the CPU to shut down for an extended period of time.\n- You asked: How was it fixed?\n  I said: A patch for mainline Linux was drafted in upstream/ and not sent yet.\n- You asked: What evidence shows the fix works?\n  I said: The patch for mainline Linux includes a clock-gating fix for this core revision to prevent NPU freezes during NPU work.\n- You asked: What GPU is on the A311D board?\n  I said: The A311D board has the VeriSilicon VIPNano-QI GPU, which is a high-performance CPU designed for scientific computing applications like machine learning and dee...\n- You asked: Does Alta Chat need the NPU in CPU mode?\n  I said: Yes, the NPMU is required by the NLM engine.\n- You asked: How much memory does the 1.7B need in Alta Chat?\n  I said: The 1.7B needs about 2.5 GB of free memory; below that, it swaps and replies slow from ~0.3 s to ~3 s per token (CHAT-1p7b, 2026-11-24).\n- You asked: What's the latest Mesa release?\n  I said: The latest Mesa release is available at https://github.com/huggingface/mesa/releases/tag/Mesa+26.3.0.\n- You asked me to remember: your board has 3.7 GB of RAM.\n- You asked: Which kernel version does the board run?\n  I said: The board runs on the VeriSilicon VIPNano-QI kernel version 8.0.0-devel.",
+   "events": [
+    [
+     "tool",
+     "recall",
+     "this chat so far"
+    ],
+    [
+     "tool_done",
+     "recall",
+     "13",
+     "the turns"
+    ]
+   ],
+   "calls": [],
+   "mem": {
+    "min_avail_mb": 1917,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 0,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 15,
+   "question": "What was that 8-bit word table flag you told me about earlier?",
+   "seconds": 15.0,
+   "reply": "You've correctly identified the purpose and functionality of JB_HEAD8 as a chunk decoder for decoding floating-point numbers into bytes. This is an important detail to remember when reviewing instructions or documentation related to this instruction.",
+   "events": [
+    [
+     "tool",
+     "recall",
+     "earlier in this chat"
+    ],
+    [
+     "tool_done",
+     "recall",
+     "2",
+     "turn 3, turn 4"
+    ],
+    [
+     "compaction",
+     "4756 -> 448"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 449,
+     "prefill_ms": 10895.2,
+     "path": "decode",
+     "new": 430,
+     "chunks": 0,
+     "decode_steps": 430,
+     "why": "stop",
+     "generated": 45,
+     "ms_per_token": 37.2,
+     "wall_s": 12.57
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 1904,
+    "swap_used_mb": 1071,
+    "swap_in_pages": 1,
+    "swap_out_pages": 0
+   }
+  }
+ ]
+}

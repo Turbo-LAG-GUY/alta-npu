@@ -1,0 +1,17 @@
+label: CHAT-1p7b
+cmd: /home/jordan/Documents/AI_Projects/npu-llm/bin/jb_prefill-5947e6ad --npu --serve /run/user/1000/alta-chat/engine.sock --slots 1024,640 --max-s 10800 /home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4 /home/jordan/Documents/AI_Projects/npu-llm/models/jb/aux-1p7b/model.jba
+cwd: /home/jordan/alta-npu
+start: 2026-11-28T23:58:55-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 2104
+deadline_s: 12600
+journal_cursor: s=6073f73f152b4aec87e0360c7c885f8e;i=1a9fd1;b=e8d425482a4d4b7cb7168e7569d1b403;m=31492abece;t=661604b8f1e36;x=7c3ed456e994f6c5
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+ETNA_ML_EXACT_BO=1
+ETNA_ML_CACHED_COEFFS=1
+ETNA_ML_SHARE_TENSORS=1
+ETNA_ML_V7_TILE_FIT=262144
+ETNA_ML_KEEP_IMAGE_CACHE=1
+end: 2026-11-29T01:26:16-05:00  rc: 0  wall_s: 5241
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]

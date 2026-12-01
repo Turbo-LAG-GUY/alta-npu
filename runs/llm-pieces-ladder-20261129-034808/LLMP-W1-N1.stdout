@@ -1,0 +1,4 @@
+/dev/dri/renderD128: etnaviv
+screen 4.06 ms, compile 55.87 ms (8 ops, 4 outputs)
+{"pack": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/axi-pieces/W1_nhwc.jbp", "offline": false, "ctx": "persist", "wait": "spin", "invokes": 20, "batch": 1, "ops": 8, "compile_ms": 55.875, "first_ms": 14.418, "ms_median_after_first": 14.0082, "ctx_ms": 0.0017, "invoke_call_ms": 1.0880, "read_ms": 12.9158, "npu_ms": 12.8234, "spins_per_wait": 4113, "cpu_rows": 0, "cpu_ms": 0.0000, "cpu_gbs": 0.000, "flush_ms": 0.0568, "main_cpu": -1, "main_on_a73": 1.000, "readout_ms": 0.0825, "readout": "copy", "consume": false, "consume_sum": 0, "alt": false, "checked_invokes": 2, "bad_invokes": 0, "cpu_check": true, "diff_vs_expected_max": 1}
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261129-034835-LLMP-W1-N1

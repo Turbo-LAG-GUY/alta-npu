@@ -1,0 +1,973 @@
+#!/usr/bin/env python3
+"""agent.py (2026-11-26): Alta Chat's agent -- a tool planner, tools, and the answer, over a token-level LLM backend.
+
+One turn:
+  1. rules first: a readable path in the message -> read_file; a short greeting / thanks -> no tools;
+  2. otherwise the PLANNER (the 1.7B's own function-calling format, in its own cache slot) picks tools:
+     <tool_call>[{"name": ..., "arguments": {...}}]</tool_call>; any other reply = no tool (the model answers "The
+     query cannot be ..." instead of an empty list);
+  3. tools run: search_files (kb.py: keyword + meaning, reranked), web_search (ddgs -> fetch the top pages ->
+     extract -> rerank their passages against the question), read_file (the deny list applies);
+     fallbacks: no local result, or the question names something the index has never seen -> the web (if allowed);
+     the web fails -> local files;
+  4. the ANSWER (chat slot): the question + numbered sources, within the context budget; cite like [1].
+Sources stay in the latest tool turn only; older turns keep a one-line note. Over budget: sources are stripped
+first, then the oldest turns go (compaction will replace that).
+
+Backends: JbBackend (jb_prefill --serve: the NPU engine, slots via SLOT k), LlamaServerBackend (llama-server HTTP:
+development / tests on the x86 PC, or an API-like model later).
+Planner test (x86 PC, SmolLM2-1.7B Q8_0, greedy): ~27/32 correct routing with these tool descriptions.
+CLI test:  agent.py --llama http://127.0.0.1:18080 "question" ["follow-up" ...]
+"""
+import concurrent.futures as cf
+import json
+import os
+import re
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.expanduser("~/Documents/AI_Projects/.venv/lib/python3.12/site-packages"))
+import kb  # noqa: E402
+import compaction  # noqa: E402
+import memory  # noqa: E402
+import cag  # noqa: E402
+
+IM_START, IM_END = 1, 2
+AGENT_CONFIG = os.path.expanduser("~/.config/alta-chat/agent.json")
+DEFAULT_TOPICS = ("the Alta board (Amlogic A311D), its NPU (etnaviv driver, Mesa, Teflon), Alta Chat, the LLM engine, "
+                  "the game upscaler, Steam and Portal on the board, root steps, ladders, incidents and run logs")
+CHAT_SYSTEM = "You are a helpful AI assistant named SmolLM, trained by Hugging Face"   # the model's own default
+PLANNER_SYSTEM = """You are an expert in composing functions. You are given a question and a set of possible functions.
+Based on the question, you will need to make one or more function/tool calls to achieve the purpose.
+If none of the functions can be used, point it out and refuse to answer.
+If the given question lacks the parameters required by the function, also point it out.
+
+You have access to the following tools:
+<tools>{tools}</tools>
+
+The output MUST strictly adhere to the following format, and NO other text MUST be included.
+The example format is as follows. Please make sure the parameter type is correct. If no function call is needed, please make the tool calls an empty list '[]'.
+<tool_call>[
+{{"name": "func_name1", "arguments": {{"argument1": "value1", "argument2": "value2"}}}},
+... (more tool calls as required)
+]</tool_call>"""
+UA = "Mozilla/5.0 (X11; Linux aarch64) AltaChat/0.2"
+SMALLTALK = re.compile(r"^\s*(hi|hello|hey|yo|thanks?|thank you|thx|ok(ay)?|cool|great|nice|good (morning|night|"
+                       r"evening|afternoon)|bye|goodbye|see you|lol|yes|no|sure)\b[\s!.,:)]*$", re.I)
+WEB_CUES = re.compile(r"\b(latest|newest|news|today|tonight|tomorrow|yesterday|this week|current(ly)?|right now|"
+                      r"prices?|costs?|weather|forecast|scores?|released?|release date|who won|stocks?|bitcoin|"
+                      r"search the web|google|online|on the internet|population|capital of)\b", re.I)
+LOCAL_CUES = re.compile(r"\b(my|our|we|mine|i|me|this board|the board|alta|npu|etnaviv|mesa|teflon|ladders?|root "
+                        r"steps?|incidents?|upscaler|engine|jb_\w+|kernel|patch(es)?|notes?|logs?|runs?|progress|"
+                        r"handoff)\b", re.I)
+QUESTION = re.compile(r"\?\s*$|^\s*(what|which|who|whom|whose|when|where|why|how|is|are|was|were|does|do|did|can|"
+                      r"could|should|will|would|find|show|list|explain|summari[sz]e|tell me about)\b", re.I)
+FOLLOWUP = re.compile(r"\b(it|its|that|this|those|these|they|them|their|there|he|she|him|her|more|else|also|same|"
+                      r"why not|how come|instead|then)\b", re.I)
+REMEMBER = re.compile(r"^\s*(please\s+)?(remember|note|keep in mind)( that|:)?\s+(.{6,})$", re.I | re.S)
+BACKREF = re.compile(r"\b(you (said|say|told|tell|mentioned|mention|wrote|gave|answered|suggested|explained)|"
+                     r"earlier|before|"
+                     r"previously|again|last time|remind me)\b", re.I)
+META = re.compile(r"\b(what (have|did) we (talk(ed)?|discuss(ed)?|cover(ed)?)( about)?|summari[sz]e (our|this|the) "
+                  r"(conversation|chat|discussion)|what did i ask|what were we (talking|discussing))\b", re.I)
+# the message carries the text to work on ("make this more formal: gonna be late"): no tools, and its "this" is that
+# text, not the last turn (2026-11-29 NPU session: FOLLOWUP fed the planner the earlier topic -> 2 searches -> an
+# apology about "technical issues")
+TRANSFORM = re.compile(r"^\s*(please\s+)?((can|could|would) you\s+)?(make|rewrite|re-?phrase|reword|paraphrase|"
+                       r"translate|fix|correct|proofread|polish|shorten|tighten|expand|simplify|summari[sz]e|turn|"
+                       r"convert|format|edit|improve)\b[^\n:]{0,80}(:|\n)\s*\S", re.I)
+SOURCE_ECHO = re.compile(r"^\s*(sources?:?\s*)?(\[\d+\][^\n]{0,4}(~|/|https?://)\S+(:\d+)?[^\n]*)\s*$|^\s*sources?:\s*$",
+                         re.I | re.M)
+PATH_RX = re.compile(r"(?<![\w/])((?:~|/)[\w.+@-]*(?:/[\w.+@-]+)+/?)")
+
+
+def you_form(s):
+    """a fact in the user's words, for a reply: "my board has 3.7 GB" -> "your board has 3.7 GB" """
+    s = re.sub(r"\bI am\b", "you are", s, flags=re.I)
+    s = re.sub(r"\bI was\b", "you were", s, flags=re.I)
+    m = {"i'm": "you're", "i've": "you've", "i'll": "you'll", "i'd": "you'd", "i": "you", "me": "you", "my": "your",
+         "mine": "yours", "myself": "yourself"}
+    return re.sub(r"\b(i'm|i've|i'll|i'd|i|me|my|mine|myself)\b", lambda x: m[x.group(1).lower()], s, flags=re.I)
+
+
+def tools_json(topics):
+    return [
+        {"type": "function", "function": {
+            "name": "search_files",
+            "description": "Search this computer's files: the user's notes, project logs, code and settings. The "
+                           "user's projects include %s. Use it for anything about the user's own work, files or "
+                           "setup." % topics,
+            "parameters": {"type": "object", "properties": {"query": {"type": "string",
+                                                                      "description": "what to look for"}},
+                           "required": ["query"]}}},
+        {"type": "function", "function": {
+            "name": "web_search",
+            "description": "Search the internet for public information: news, current events, prices, weather, "
+                           "product and software releases, documentation, and facts about the world.",
+            "parameters": {"type": "object", "properties": {"query": {"type": "string",
+                                                                      "description": "search terms"}},
+                           "required": ["query"]}}},
+        {"type": "function", "function": {
+            "name": "read_file",
+            "description": "Read one file on this computer when the user names its path.",
+            "parameters": {"type": "object", "properties": {"path": {"type": "string", "description": "file path"}},
+                           "required": ["path"]}}},
+    ]
+
+
+def load_settings():
+    s = dict(tools=True, web="on", topics=DEFAULT_TOPICS, sources_tokens=None, k_files=4, k_web=4, fetch_pages=3,
+             recent_policy="clean", release_search_models="auto", packs="on", kv_cache="on", pack_tokens=None)
+    try:
+        s.update(json.load(open(AGENT_CONFIG)))
+    except (OSError, ValueError):
+        pass
+    return s
+
+
+# ---------------------------------------------------------------- backends
+class JbBackend:
+    """the chat engine (jb_prefill --serve, engine.py Client); slot 0 = chat, slot 1 = planner"""
+
+    def __init__(self, client):
+        self.c = client
+        self.slots = client.info.get("slots") or [client.info["ctx"]]
+        self.cur = 0
+        self.kv_files = bool(client.info.get("kv_files"))   # SAVE / LOAD (jb_prefill 18d24e48 --kv-dir)
+        self.held = {}                                      # what each slot holds, as far as this client knows
+
+    def ctx(self, slot):
+        return self.slots[min(slot, len(self.slots) - 1)]
+
+    def _select(self, slot):
+        slot = min(slot, len(self.slots) - 1)
+        if slot != self.cur:
+            self.c.slot(slot)
+            self.cur = slot
+        return slot
+
+    def holds(self, slot, prefix):
+        h = self.held.get(min(slot, len(self.slots) - 1))
+        return h is not None and len(h) >= len(prefix) and h[:len(prefix)] == list(prefix)
+
+    def load(self, slot, name, prefix):
+        slot = self._select(slot)
+        self.held[slot] = None                       # unknown if it fails half-way (the engine then holds nothing)
+        n, ms = self.c.load(name)
+        self.held[slot] = list(prefix[:n])
+        return n, ms
+
+    def save(self, slot, n, name):
+        self._select(slot)
+        return self.c.save(n, name)
+
+    def gen(self, slot, ids, max_new, temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, seed=0, on_event=None):
+        """-> (token ids, info dict); on_event(kind, *args) for PREFILL / TOK"""
+        slot = self._select(slot)
+        toks, info = [], {}
+        self.held[slot] = None
+        for ev in self.c.gen(ids, max_new, temp, top_k, top_p, rep_pen, seed):
+            if ev[0] == "TOK":
+                toks.append(ev[1])
+            elif ev[0] == "PREFILL":
+                info["prefill"] = ev
+            elif ev[0] == "END":
+                info["end"] = ev
+            if on_event:
+                on_event(*ev)
+        self.held[slot] = list(ids) + toks
+        return toks, info
+
+    def stop(self):
+        self.c.stop()
+
+
+class LlamaServerBackend:
+    """llama-server /completion with token ids (development: the same model as a GGUF); slots = id_slot"""
+
+    def __init__(self, url, ctx=1024, planner_ctx=768):
+        self.url = url.rstrip("/")
+        self.slots = [ctx, planner_ctx]
+        self._stop = False
+
+    def ctx(self, slot):
+        return self.slots[min(slot, 1)]
+
+    def gen(self, slot, ids, max_new, temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, seed=0, on_event=None):
+        self._stop = False
+        body = dict(prompt=list(ids), n_predict=max_new, temperature=temp, top_k=top_k, top_p=top_p,
+                    repeat_penalty=rep_pen, seed=seed or 1, cache_prompt=True, id_slot=slot, stream=True,
+                    return_tokens=True, stop=["<|im_end|>"])
+        r = urllib.request.Request(self.url + "/completion", json.dumps(body).encode(),
+                                   {"Content-Type": "application/json"})
+        toks, info, t0 = [], {}, time.monotonic()
+        first = None
+        with urllib.request.urlopen(r, timeout=600) as resp:
+            for raw in resp:
+                ln = raw.decode().strip()
+                if not ln.startswith("data:"):
+                    continue
+                d = json.loads(ln[5:])
+                if first is None:
+                    first = time.monotonic()
+                    info["prefill"] = ("PREFILL", (first - t0) * 1e3, "llama-server", len(ids))
+                    if on_event:
+                        on_event(*info["prefill"])
+                for t in d.get("tokens") or []:
+                    toks.append(t)
+                    if on_event:
+                        on_event("TOK", t)
+                if d.get("stop") or self._stop:
+                    break
+        n = max(len(toks), 1)
+        info["end"] = ("END", "stop", len(toks), (time.monotonic() - (first or t0)) * 1e3 / n, 0.0)
+        return toks, info
+
+    def stop(self):
+        self._stop = True
+
+
+# ---------------------------------------------------------------- web
+class Web:
+    def __init__(self):
+        # DuckDuckGo first (Jordan's choice), but it answers this board with its bot check (202); every engine is
+        # flaky (2026-11-26: each one failed some queries), so the first that returns results wins
+        self.backends = ["duckduckgo", "bing", "yahoo", "google", "yandex", "brave", "mojeek"]
+
+    def search(self, query, n=5):
+        from ddgs import DDGS
+        last = None
+        for be in self.backends:
+            try:
+                r = DDGS(timeout=10).text(query, max_results=n, backend=be)
+                if r:
+                    return [dict(title=x.get("title", ""), url=x.get("href", ""), snippet=x.get("body", ""),
+                                 backend=be) for x in r]
+            except Exception as e:  # noqa: BLE001
+                last = e
+        if last:
+            raise RuntimeError("web search failed: %s" % last)
+        return []
+
+    def fetch(self, url, max_bytes=3_000_000):
+        import httpx
+        with httpx.Client(timeout=10, follow_redirects=True, headers={"User-Agent": UA}) as c:
+            r = c.get(url)
+            r.raise_for_status()
+            ct = r.headers.get("content-type", "")
+            data = r.content[:max_bytes]
+        if "pdf" in ct or url.lower().endswith(".pdf"):
+            with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+                f.write(data)
+                f.flush()
+                return kb.read_text(f.name, max_bytes) or ""
+        text = data.decode(r.encoding or "utf-8", "replace")
+        return kb.html_to_text(text) if "html" in ct or "<html" in text[:2000].lower() else text
+
+
+# ---------------------------------------------------------------- the agent
+class Agent:
+    def __init__(self, backend, tok_path, settings=None, system=CHAT_SYSTEM, max_new=384, planner="model",
+                 store=True):
+        from tokenizers import Tokenizer
+        self.be = backend
+        self.tk = Tokenizer.from_file(tok_path)
+        self.s = settings or load_settings()
+        self.system = system
+        self.max_new = max_new
+        self.turns = []                 # dict(user, sources, note, reply_ids)
+        self.searcher = None
+        self.web = Web()
+        self.ask_web = None             # callable(query) -> bool, when settings web == "ask"
+        self.planner_prefix = None
+        self.planner = planner          # "model" (the 1.7B's function calling) or "rules" (the 135M can't plan)
+        self.lock = threading.Lock()
+        self.store = store              # False (tests): no chat files, nothing added to the knowledge base
+        self.memory = memory.ChatMemory(self, store=store)
+        # model-written notes: off. Test 2026-11-28 (scratch summary_eval.py / oneline_eval.py, PC, greedy): a rolling
+        # summary by the 1.7B kept only the first topic (copied its earlier summary), the 135M lost facts and echoed
+        # "User:" lines; one sentence per exchange kept ~9-10 of 14 facts with either model; the extractive notes
+        # (question + the answer's first sentence) ~12 of 14, for free
+        self.model_notes = False
+        # cache-augmented answers (cag.py, 2026-11-29): topic packs + saved engine prefixes (planner, packs)
+        self.cache = cag.PrefixCache(backend, os.path.basename(os.path.dirname(tok_path)), cag.KVDIR)
+        if self.s.get("kv_cache", "on") != "on":
+            self.cache.ok = False
+        self.packs = None
+        self.cache_log, self._emit = [], None
+
+    # ---- tokens
+    def enc(self, text):
+        return self.tk.encode(text, add_special_tokens=False).ids
+
+    def dec(self, ids):
+        return self.tk.decode([t for t in ids if t not in (0, IM_END)], skip_special_tokens=False)
+
+    def ntok(self, text):
+        return len(self.enc(text))
+
+    def _msg(self, role, text):
+        return [IM_START] + self.enc(role + "\n" + text) + [IM_END] + self.enc("\n")
+
+    # ---- planning
+    def _planner_ids(self, question):
+        if self.planner_prefix is None:
+            sysp = PLANNER_SYSTEM.format(tools=json.dumps(tools_json(self.s["topics"])))
+            self.planner_prefix = self._msg("system", sysp)
+        return self.planner_prefix + [IM_START] + self.enc("user\n" + question) + [IM_END] + self.enc("\n") + \
+            [IM_START] + self.enc("assistant\n")
+
+    def plan(self, question):
+        """-> (calls, raw text, seconds); calls = [] when no tool is needed"""
+        t = time.monotonic()
+        ids = self._planner_ids(question)
+        over = len(ids) + 96 - self.be.ctx(1)
+        if over > 0:                                 # a long message: its start is enough to pick a tool
+            ids = self._planner_ids(self.dec(self.enc(question)[:max(16, len(self.enc(question)) - over)]))
+        self.release_models()
+        self._cache_event(1, *self.cache.prepare(1, self.planner_prefix))
+        toks, _ = self.be.gen(1, ids, 96, temp=0, top_k=1, top_p=1, rep_pen=1)
+        self._cache_event(1, "saved", self.cache.after(1))
+        raw = self.dec(toks)
+        m = re.search(r"<tool_call>(.*?)(?:</tool_call>|$)", raw, re.S)
+        calls = []
+        if m:
+            try:
+                v = json.loads(m.group(1).strip())
+                calls = [c for c in (v if isinstance(v, list) else [v]) if isinstance(c, dict) and c.get("name")]
+            except ValueError:
+                calls = []
+        return calls, raw, time.monotonic() - t
+
+    def route_rules(self, text):
+        """the planner without a model (135M): cue words -> web / files; other questions -> files (web fallback)"""
+        web, local = bool(WEB_CUES.search(text)), bool(LOCAL_CUES.search(text))
+        q = re.sub(r"^\s*(please\s+)?(can you|could you|tell me|do you know)\s+", "", text.strip(), flags=re.I)
+        q = q.rstrip("?!. ")[:200]
+        if web and not local:
+            return [dict(name="web_search", arguments=dict(query=q))]
+        if local or QUESTION.search(text):
+            return [dict(name="search_files", arguments=dict(query=q))]
+        return []
+
+    def rules(self, text):
+        """deterministic routing before the planner: (calls or None = ask the planner)"""
+        for p in PATH_RX.findall(text):
+            fp = os.path.expanduser(p.rstrip("/.,;:"))
+            if os.path.isfile(fp):
+                return [dict(name="read_file", arguments=dict(path=fp))]
+        if SMALLTALK.match(text) or len(text.strip()) <= 2 or TRANSFORM.match(text):
+            return []
+        return None
+
+    @staticmethod
+    def useful_call(c, ncalls):
+        """False for a planner query that can't find anything: no content words ("Why", 2026-11-29 turn 2), or one
+        plain word next to other calls ("NPU" beside "half ladder"); identifiers / paths / numbers stay"""
+        if c.get("name") == "read_file":
+            return True
+        q = str((c.get("arguments") or {}).get("query", ""))
+        words = [w for w in re.findall(r"[a-z0-9_]{3,}", q.lower()) if w not in kb.STOP]
+        if not words:
+            return False
+        return not (ncalls > 1 and len(words) == 1 and not re.search(r"[_/0-9]", q))
+
+    # ---- tools
+    def _searcher(self):
+        if self.searcher is None:
+            self.searcher = kb.Searcher()
+        return self.searcher
+
+    def _unseen_names(self, query):
+        """names in the question (capitalized past the first word, inner capitals, digits / _) that no indexed chunk
+        contains: the files cannot answer it (SearXNG, Canada, ...)"""
+        s = self._searcher()
+        out = []
+        for i, raw in enumerate(re.findall(r"[A-Za-z0-9_.-]{3,}", query)):
+            name = bool(re.search(r"[_0-9]", raw)) or any(c.isupper() for c in raw[1:]) or (raw[0].isupper() and i > 0)
+            if not name:
+                continue
+            for t in re.findall(r"[a-z0-9_]{3,}", raw.lower()):
+                if t not in kb.STOP and not s.db.execute("SELECT 1 FROM fts_vocab WHERE term=?", (t,)).fetchone():
+                    out.append(raw)
+                    break
+        return out
+
+    def search_files(self, query, question):
+        # saved chats (chat://) are not knowledge: an earlier test chat's wrong answer came back as a source and the
+        # model repeated it (2026-11-28); this chat's turns come back through recall instead
+        hits = [h for h in self._searcher().search(query, k=self.s["k_files"] + 3)
+                if not h["path"].startswith("chat://")][:self.s["k_files"]]
+        return [dict(kind="file", title=h["path"].replace(kb.HOME, "~") + ":%d" % h["line"],
+                     ref=h["path"], line=h["line"], text=h["text"]) for h in hits]
+
+    def web_search(self, query, question, emit):
+        if kb.SECRET.search(query):
+            raise RuntimeError("the web query looks like it holds a secret: not sent")
+        if self.s["web"] == "off":
+            raise RuntimeError("web search is off (settings)")
+        if self.s["web"] == "ask" and not (self.ask_web and self.ask_web(query)):
+            raise RuntimeError("web search declined")
+        res = self.web.search(query, n=6)
+        if not res:
+            return []
+        emit("status", "Reading %d pages..." % min(len(res), self.s["fetch_pages"]))
+        pages = res[:self.s["fetch_pages"]]
+        texts = {}
+        # pages that don't arrive in 25 s are skipped, the snippets stay (2026-11-29 NPU session, board in swap: the
+        # timeout escaped as "3 (of 3) futures unfinished", the turn got no sources and the 1.7B said it can't browse)
+        ex = cf.ThreadPoolExecutor(len(pages))
+        futs = {ex.submit(self.web.fetch, p["url"]): p["url"] for p in pages}
+        try:
+            for f in cf.as_completed(futs, timeout=25):
+                try:
+                    texts[futs[f]] = f.result()
+                except Exception:  # noqa: BLE001
+                    pass
+        except cf.TimeoutError:
+            emit("status", "%d of %d pages too slow: using the search snippets" % (len(pages) - len(texts),
+                                                                                    len(pages)))
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+        passages = []
+        for p in res:                                # the engine's snippet always (query-specific, often the answer)
+            if p["snippet"]:
+                passages.append(dict(kind="web", title=p["title"], ref=p["url"], text=p["snippet"], pos=0))
+            t = texts.get(p["url"])
+            if t:
+                for j, (_, head, body) in enumerate(kb.chunk(t, True)[:40]):
+                    passages.append(dict(kind="web", title=p["title"], ref=p["url"], text=body, pos=j + 1))
+        threading.Thread(target=self._keep_pages, args=(texts,), daemon=True).start()
+        if len(passages) > 1:
+            try:
+                sc = kb.rerank(question, [p["text"] for p in passages])
+            except Exception:  # noqa: BLE001  - no reranker: the search engine's order, snippets first
+                return sorted(passages, key=lambda p: p.get("pos", 9))[:self.s["k_web"]]
+            # a page's top beats its bottom (release notes, news: newest first; "Mesa 6.4.2" came from the bottom of
+            # the release notes page on 2026-11-28); jina-tiny's scores are small (0.01-0.2), so the bonus is too
+            sc = [x + max(0.0, 0.03 - 0.005 * passages[i].get("pos", 9)) for i, x in enumerate(sc)]
+            order = sorted(range(len(passages)), key=lambda i: -sc[i])
+            out, used = [], set()
+            for rnd in (0, 1):                       # each page's best passage first, then second ones: one page
+                seen = {}                            # with a misleading snippet can't crowd out the others
+                for i in order:                      # (2026-11-28: "6.4.2 release notes" x2 hid "Current: 26.3.1")
+                    p = passages[i]
+                    if i in used or seen.get(p["ref"]):
+                        continue
+                    if rnd == 0 or sum(1 for j in used if passages[j]["ref"] == p["ref"]) < 2:
+                        seen[p["ref"]] = 1
+                        used.add(i)
+                        out.append(p)
+                    if len(out) >= self.s["k_web"]:
+                        return out
+            return out
+        return passages
+
+    def _keep_pages(self, texts):
+        """fetched pages go into the knowledge base (web://url, embedded later)"""
+        try:
+            db = kb.connect()
+            for url, t in texts.items():
+                if t and len(t) > 200:
+                    kb.add_text(db, "web://" + url, t, tier=0)
+            db.commit()
+            db.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def read_file(self, path, question):
+        fp = os.path.abspath(os.path.expanduser(path))
+        if kb.denied(fp):
+            raise RuntimeError("%s is on the private list: not read" % fp)
+        try:
+            st = os.stat(fp)
+        except OSError as e:
+            raise RuntimeError("cannot read %s: %s" % (fp, e.strerror))
+        t = kb.read_text(fp, 4_000_000)
+        if t is None:
+            raise RuntimeError("%s is not a text file" % fp)
+        parts = kb.chunk(t, os.path.splitext(fp)[1].lower() in kb.DOC_EXT)
+        if not parts:
+            return []
+        if len(parts) > 3:                           # long file: the parts that fit the question best, in file order
+            sc = kb.rerank(question, [b for _, _, b in parts][:200])
+            keep = sorted(sorted(range(len(sc)), key=lambda i: -sc[i])[:3])
+            parts = [parts[i] for i in keep]
+        name = fp.replace(kb.HOME, "~")
+        return [dict(kind="file", title="%s:%d" % (name, ln) + (" (%d bytes)" % st.st_size if i == 0 else ""),
+                     ref=fp, line=ln, text=body) for i, (ln, _, body) in enumerate(parts)]
+
+    def run_tools(self, calls, question, emit):
+        sources, notes, done = [], [], set()
+        for c in calls[:3]:
+            name, args = c.get("name"), c.get("arguments") or {}
+            q = str(args.get("query") or args.get("path") or question)
+            if (name, q.lower()) in done:
+                continue
+            done.add((name, q.lower()))
+            emit("tool", name, q)
+            t = time.monotonic()
+            try:
+                if name == "search_files":
+                    unseen = self._unseen_names(question)
+                    local_style = [u for u in unseen if "_" in u or "/" in u]   # JB_HEAD8, a path: the web won't know
+                    got = [] if unseen and not local_style else self.search_files(q, question)
+                    if not got and local_style:
+                        emit("tool_done", name, 0, "nothing found locally (%s)" % ", ".join(local_style[:3]))
+                        notes.append("files: nothing found for %s" % ", ".join(local_style[:3]))
+                        continue
+                    if not got and self.s["web"] != "off":
+                        why = ("never seen here: %s" % ", ".join(unseen[:3])) if unseen else "nothing found locally"
+                        emit("tool_done", name, 0, why)
+                        notes.append("files: %s" % why)
+                        name = "web_search"
+                        done.add((name, q.lower()))
+                        emit("tool", name, q)
+                        got = self.web_search(q, question, emit)
+                elif name == "web_search":
+                    try:
+                        got = self.web_search(q, question, emit)
+                    except RuntimeError as e:
+                        emit("tool_done", name, 0, str(e))
+                        notes.append("web: %s" % e)
+                        name = "search_files"
+                        emit("tool", name, q)
+                        got = self.search_files(q, question)
+                elif name == "read_file":
+                    got = self.read_file(q, question)
+                else:
+                    emit("tool_done", name, 0, "unknown tool")
+                    continue
+            except Exception as e:  # noqa: BLE001
+                emit("tool_done", name, 0, str(e))
+                notes.append("%s failed: %s" % (name, e))
+                continue
+            emit("tool_done", name, len(got), "%.1f s" % (time.monotonic() - t))
+            sources += got
+            if name == "search_files" and got and self.s["web"] != "off" and \
+                    not any(c.get("name") == "web_search" for c in calls) and self._coverage(q, got[:2]) < 0.6:
+                # the best local hits lack some of the query's words: they mention it in passing at most (SearXNG
+                # in my own notes): the web too, listed after the local sources
+                emit("tool", "web_search", q)
+                t = time.monotonic()
+                try:
+                    w = self.web_search(q, question, emit)
+                    emit("tool_done", "web_search", len(w), "%.1f s" % (time.monotonic() - t))
+                    sources = sources[:-len(got)] + w + got   # the weak local hits after the web's
+                except Exception as e:  # noqa: BLE001
+                    emit("tool_done", "web_search", 0, str(e))
+        return sources, notes
+
+    @staticmethod
+    def _coverage(query, hits):
+        """the share of the query's content words (>= 3 letters) found in the hits (stems: the first 4+ letters)"""
+        words = [w for w in re.findall(r"[a-z0-9_]{3,}", query.lower()) if w not in kb.STOP]
+        if len(words) < 2:
+            return 1.0
+        toks = set(re.findall(r"[a-z0-9_]{3,}", " ".join(h["text"].lower() for h in hits)))
+        found = sum(1 for w in words if w in toks or any(t.startswith(w[:max(4, len(w) - 2)]) for t in toks))
+        return found / len(words)
+
+    # ---- the answer's context
+    _query_words = ()
+    _follow = True
+    _pinned_now = None
+
+    @staticmethod
+    def _first_hit(text, words):
+        """where the first word of the priority list (the tool queries' words, then the question's) occurs"""
+        low = text.lower()
+        for w in words:
+            if len(w) >= 3 and low.find(w) >= 0:
+                return low.find(w)
+        return -1
+
+    def _sources_block(self, sources, budget):
+        out, used = [], 0
+        # ~4 sources share the budget; the best one (they come best-first) gets a double share: 2026-11-29 turn 4,
+        # the right incident note was [1] but its ~100 tokens stopped before the analysis, and the 1.7B answered from
+        # [3] (another incident) instead
+        k = max(1, min(len(sources), 4))
+        shares = [2 if j == 0 and k > 1 else 1 for j in range(k)]
+        for i, s in enumerate(sources, 1):
+            per = max(80, budget * (shares[i - 1] if i <= k else 1) // sum(shares))
+            head = "[%d] (from %s)" % (i, s["title"])
+            body = re.sub(r"[ \t]+", " ", s["text"]).strip()
+            room = min(per, budget - used) - self.ntok(head) - 4
+            if room < 40:
+                break
+            ids = self.enc(body)
+            if len(ids) > room:                       # cut around the first query word, not from the start
+                at = self._first_hit(body, self._query_words)
+                start = 0
+                if at > 0:
+                    start = max(0, len(self.enc(body[:at])) - room // 4)
+                body = ("... " if start else "") + self.dec(ids[start:start + room]) + " ..."
+            piece = head + "\n" + body
+            out.append(piece)
+            used += self.ntok(piece) + 2
+            s["n"] = i
+        return "\n\n".join(out)
+
+    def release_models(self):
+        """stop the search models (embed + rerank, ~165 MB) before the engine generates, when memory is short: every
+        1.7B token reads its ~1.5 GB of weights, so any of them in swap costs seconds per token (agent session
+        2026-11-28: 1027 ms per token at 1.6 GB free). The next search starts them again (~1-2 s each)."""
+        mode = self.s.get("release_search_models", "auto")
+        if mode == "never":
+            return
+        if mode == "auto":
+            avail = -1
+            for ln in open("/proc/meminfo"):
+                if ln.startswith("MemAvailable:"):
+                    avail = int(ln.split()[1]) // 1024
+            if avail >= 2600:
+                return
+        for kind in ("embed", "rerank"):
+            kb.stop_server(kind)
+
+    def reply_text(self, t):
+        return self.clean(self.dec(t["reply_ids"])) if t.get("reply_ids") else ""
+
+    # ---- the view sent to the model (compaction.py; the transcript self.turns is never changed)
+    def messages(self):
+        """the transcript in compaction.py's shape"""
+        last = len(self.turns) - 1
+        pack = self._packs().get(self.turns[-1]["pack"]) if self.turns and self.turns[-1].get("pack") else None
+        msgs = [dict(role="system", content=pack.system(self.system) if pack else self.system)]
+        for i, t in enumerate(self.turns):
+            msgs.append(dict(role="user", content=t["user"], sources=t["sources"],
+                             notes=t["notes"] if i == last else [], turn=i, pack=t.get("pack"),
+                             above=t.get("above"), prev_q=t.get("prev_q")))
+            if t["reply_ids"] is not None:
+                txt = self.reply_text(t)
+                msgs.append(dict(role="assistant", content=txt, orig=txt, ids=t["reply_ids"], turn=i))
+        return msgs
+
+    def _render_user(self, m):
+        if m.get("prev_q"):                          # a follow-up whose last exchange is out of view: what "that" is
+            m = dict(m)
+            own = self.turns[m["turn"]]["user"] if isinstance(m.get("turn"), int) else ""
+            c = m["content"]
+            pre = "(This follows my earlier question: %s)\n" % m["prev_q"]
+            m["content"] = c[:len(c) - len(own)] + pre + own if own and c.endswith(own) else pre + c
+        if m.get("pack") and not m.get("sources"):   # cag.py: the notes are in the system message
+            return "%s\n\nAnswer in two or three sentences from the notes above. If they do not answer the question, " \
+                   "say so." % m["content"]
+        if m.get("above") and not m.get("sources"):  # a follow-up whose sources are the last turn's (in view)
+            return "%s\n\nUse the notes above to answer in two or three sentences." % m["content"]
+        if m.get("sources"):
+            # format B of the answer test (scratch answer_eval.py, 1.7B greedy, real sources): question first, then
+            # "use these notes ... two or three sentences"; A ("cite like [1]") made it list the sources one by one
+            return ("%s\n\nUse these notes to answer in two or three sentences:\n\n%s\n\nIf the notes do not answer the "
+                    "question, say so." % (m["content"], self._sources_block(m["sources"], self._src_budget)))
+        if m.get("notes"):
+            return "%s\n\n(%s)" % (m["content"], "; ".join(m["notes"]))
+        return m["content"]
+
+    @staticmethod
+    def _sig(m):
+        return (m.get("content"), m.get("pack"), m.get("above"), m.get("prev_q"), tuple(m.get("notes") or []),
+                tuple((x.get("title"), x.get("text")) for x in m.get("sources") or []))
+
+    def render(self, msgs):
+        """earlier user messages are re-sent exactly as they were rendered when they were new (their source excerpts
+        depend on that turn's query words): the engine's cached prefix then covers the whole earlier exchange
+        (2026-11-29 NPU session, follow-up turn 2: 583 of 607 tokens recomputed). Changed by compaction -> rendered
+        afresh."""
+        ids = []
+        cur = len(self.turns) - 1
+        for m in msgs:
+            if m["role"] == "system":
+                ids += self._msg("system", m["content"])
+            elif m["role"] == "user":
+                i = m.get("turn")
+                t = self.turns[i] if isinstance(i, int) and 0 <= i < len(self.turns) else None
+                sig = self._sig(m)
+                if t is not None and i != cur and t.get("rendered") and t["rendered"][0] == sig:
+                    ids += t["rendered"][1]
+                    continue
+                r = self._msg("user", self._render_user(m))
+                if t is not None and i == cur:
+                    t["_render_now"] = (sig, r)
+                ids += r
+            else:                                     # the reply's own tokens while untouched: the engine's cache
+                r = [x for x in m["ids"] if x != IM_END] if m.get("ids") and m["content"] == m.get("orig") else \
+                    self.enc(m["content"])
+                # with its role header, as the model generated it after "<|im_start|>assistant\n" (missing until
+                # 2026-11-29: every follow-up showed the earlier reply unlabelled, and the cached prefix broke there)
+                ids += [IM_START] + self.enc("assistant\n") + r + [IM_END] + self.enc("\n")
+        return ids
+
+    def build(self, ctx):
+        """the chat slot's ids for the latest turn, through compaction.compact(): reply_room tokens are kept for the
+        answer. recent_policy "clean" (default): a new topic gets only its own question and sources, a follow-up the
+        last turn too, and older turns stay archived but out of view (the 1.7B copies any earlier text it sees into
+        unrelated answers); "framework": recent turns by budget + the digest + the window index in view"""
+        reply_room = min(self.max_new, max(160, ctx // 4))
+        self._src_budget = self.s["sources_tokens"] or max(240, min(700, (ctx - reply_room) * 2 // 3))
+        clean = self.s.get("recent_policy", "clean") == "clean"
+        res = compaction.compact(
+            self.messages(), lambda ms: len(self.render(ms)) + 3, self.ntok, ctx, reply_room,
+            preserve=self.memory.preserve_text(self.turns[-1]["user"] if self.turns else None),
+            archive=self.memory.archive,
+            max_recent=(2 if self._follow else 1) if clean else None, digest=not clean, show_index=not clean,
+            # a follow-up keeps the last exchange even when it is big (a 550-token RAG turn missed the 55% window
+            # and "How was it fixed?" got answered with nothing in view, 2026-11-29): shrunk / clamped if it must
+            recent_fraction=0.85 if clean and self._follow else 0.55)
+        self.last_compaction = res
+        return self.render(res.messages) + [IM_START] + self.enc("assistant\n"), res
+
+    # ---- one turn
+    def turn(self, text, emit=lambda *a: None, gen_args=None):
+        """runs the whole turn; emit(kind, ...) for the UI; returns the reply text"""
+        self.memory.cancel_bg()                     # a summary in idle time yields to the user
+        with self.lock:
+            self._emit = emit                       # cache events (planner + answer) go to this turn's listener
+            ga = dict(temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, seed=int(time.time() * 1000) & 0x7FFFFFFF)
+            ga.update(gen_args or {})
+            t = dict(user=text.strip(), sources=[], notes=[], reply_ids=None)
+            self._query_words = tuple(w for w in re.findall(r"[a-z0-9_]{3,}", text.lower()) if w not in kb.STOP)
+            n = len(self.turns)
+            meta, back = bool(n and META.search(text)), bool(n and BACKREF.search(text))
+            # a follow-up ("why does that...") keeps the last turn verbatim; a back-reference ("you said earlier")
+            # and a question about the chat get the recalled turn / the notes as a source instead
+            self._follow = bool(n and FOLLOWUP.search(text)) and not (meta or back or TRANSFORM.match(text))
+            mrem = REMEMBER.match(text)               # a pinned fact: compaction's PRESERVED FACTS (tools on or off)
+            self._pinned_now = mrem.group(4).strip().rstrip(".") if mrem else None
+            if self._pinned_now:
+                self.memory.pin(self._pinned_now)
+            calls = self.rules(text) if self.s["tools"] and not self._pinned_now else []
+            if self._pinned_now:                      # "remember that ...": a fixed acknowledgement, no model call
+                return self._fixed_reply(t, "Noted: %s. I'll keep that in mind." % you_form(self._pinned_now), emit)
+            if meta and self.s.get("meta_answer", "list") == "list":
+                # "what have we talked about?": the turns themselves, no model (2026-11-29 NPU session: the 1.7B's
+                # summary of the notes was muddled and took 73 s)
+                t["kind"] = "meta"
+                emit("tool", "recall", "this chat so far")
+                emit("tool_done", "recall", n, "the turns")
+                return self._fixed_reply(t, self.overview(), emit)
+            if meta:
+                t["kind"] = "meta"
+                t["sources"] = self.memory.notes_source()
+                emit("tool", "recall", "this chat so far")
+                emit("tool_done", "recall", len(t["sources"]), "the notes")
+                calls = []
+            elif back and calls is None:
+                # two turns on one topic (a question + its follow-up) score alike, so the lead test refused both and
+                # the question went to file search (2026-11-29 turn 8: 0.640 vs 0.618): then both come back
+                rec = self.memory.recall(text, n, min_sim=0.5, lead=0.03) or \
+                    self.memory.recall(text, n, k=2, min_sim=0.55, lead=0.0)
+                if rec:
+                    rec.sort(key=lambda r: int(r["ref"].rsplit("/", 1)[1]))   # in chat order: the question first
+                    emit("tool", "recall", "earlier in this chat")
+                    emit("tool_done", "recall", len(rec), ", ".join(r["title"].split("(")[-1].rstrip(")")
+                                                                    for r in rec))
+                    t["sources"], calls = rec, []
+            pack = None
+            if calls is None and self.s.get("packs", "on") == "on":
+                # cag.py: a question one topic pack clearly covers is answered from it (no planner, no search); a
+                # follow-up stays with its turn's pack
+                prev = self.turns[-1] if self.turns else None
+                if self._follow and prev and prev.get("pack"):
+                    pack, score = self._packs().get(prev["pack"]), 1.0
+                else:
+                    pack, score = self._packs().match(text, prefer=prev.get("pack") if prev else None)
+                if pack:
+                    t["pack"] = pack.id
+                    emit("tool", "notes", pack.title)
+                    emit("tool_done", "notes", 1, "topic notes, %d tokens (match %.2f)" % (pack.tokens, score))
+                    calls = []
+            if calls is None:
+                emit("status", "Choosing tools...")
+                q, follow = text, False
+                if self._follow and len(text.split()) <= 12:   # "why does that ...?": give the planner the topic
+                    q, follow = "Earlier question: %s\nQuestion: %s" % (self.turns[-1]["user"][:200], text), True
+                if self.planner == "rules":
+                    calls, raw, secs = self.route_rules(text), "(rules)", 0.0
+                else:
+                    calls, raw, secs = self.plan(q)
+                seen, uniq = set(), []
+                for c in calls:                       # duplicates, and a follow-up's literal text as a query
+                    key = (c.get("name"), json.dumps(c.get("arguments"), sort_keys=True))
+                    lit = follow and str((c.get("arguments") or {}).get("query", "")).strip().lower() == \
+                        text.strip().lower()
+                    if key not in seen and not (lit and len(calls) > 1) and self.useful_call(c, len(calls)):
+                        seen.add(key)
+                        uniq.append(c)
+                calls = uniq
+                emit("plan", calls, raw, secs)
+            if n and calls and not (meta or back) and not SMALLTALK.match(text):
+                # a new question very close to an earlier turn: that turn as an extra source (strict: it bleeds)
+                rec = self.memory.recall(text, n - 1 if self._follow else n, min_sim=0.75, lead=0.08)
+                if rec:
+                    emit("tool", "recall", "earlier in this chat")
+                    emit("tool_done", "recall", len(rec), "turn %s" % ", ".join(r["title"].split()[-1].rstrip(")")
+                                                                               for r in rec))
+                    t["sources"] += rec
+            if calls:
+                qw = [w for c in calls for w in re.findall(r"[a-z0-9_]{3,}", str((c.get("arguments") or {}).get(
+                    "query", "")).lower()) if w not in kb.STOP]
+                self._query_words = tuple(dict.fromkeys(qw + list(self._query_words)))
+                got, t["notes"] = self.run_tools(calls, text, emit)
+                if self._follow and self.turns and got:
+                    # the same passages as the last turn's (in view above): not again; the cached prefix covers them
+                    prev = {(x.get("ref"), x.get("line"), x.get("text")) for x in self.turns[-1]["sources"]}
+                    keep = [x for x in got if (x.get("ref"), x.get("line"), x.get("text")) not in prev]
+                    if len(keep) < len(got):
+                        emit("tool_done", "dedupe", len(got) - len(keep), "already in view from the last turn")
+                        t["above"] = not keep
+                        t["_deduped"] = [x for x in got if x not in keep]
+                        got = keep
+                t["sources"] += got
+            self.turns.append(t)
+            ids, res = self.build(self.be.ctx(0))
+            if self._follow and len(self.turns) >= 2 and not any(
+                    m["role"] == "user" and m.get("turn") == len(self.turns) - 2 for m in res.messages):
+                # the last exchange did not fit in view (a 600-token RAG turn + its reply, 1.7B 2026-11-29 turn 4:
+                # "Why does that save memory?" drifted to thread pinning): its sources back in, and the question
+                # this one follows named in it
+                if t.get("_deduped"):
+                    t["sources"] = t["_deduped"] + t["sources"]
+                    t["above"] = False
+                t["prev_q"] = re.sub(r"\s+", " ", self.turns[-2]["user"]).strip()[:200]
+                ids, res = self.build(self.be.ctx(0))
+            t.pop("_deduped", None)
+            if res.compacted:
+                emit("compaction", res)
+            emit("sources", ([pack.source()] if pack else []) + t["sources"])
+            reply = []
+
+            def on(kind, *a):
+                if kind == "TOK":
+                    reply.append(a[0])
+                    emit("token", self.clean(self.dec(reply)))
+                elif kind == "PREFILL":
+                    emit("prefill", *a)
+            try:
+                max_new = min(ga.pop("max_new", self.max_new), self.be.ctx(0) - len(ids) - 1)
+                self.release_models()
+                if pack:                              # the pack's system message: saved once, swapped back in
+                    self._cache_event(0, *self.cache.prepare(0, self._msg("system", pack.system(self.system))))
+                toks, info = self.be.gen(0, ids, max_new, on_event=on, **ga)
+            except Exception as e:  # noqa: BLE001
+                t["reply_ids"] = list(reply)
+                t.pop("_render_now", None)
+                emit("error", str(e))
+                return self.dec(reply)
+            t["reply_ids"] = toks
+            if "_render_now" in t:
+                t["rendered"] = t.pop("_render_now")
+            if pack:
+                self._cache_event(0, "saved", self.cache.after(0))
+            emit("end", info, len(ids))
+            self.memory.turn_done(len(self.turns) - 1)
+            if self.model_notes:
+                self.memory.start_summary(ids, toks)  # waits for the lock: runs once this turn has returned
+            return self.clean(self.dec(toks))
+
+    def _packs(self):
+        if self.packs is None:
+            ctx = self.be.ctx(0)
+            reply_room = min(self.max_new, max(160, ctx // 4))
+            budget = self.s.get("pack_tokens") or max(200, min(1200, (ctx - reply_room) // 2))
+            self.packs = cag.Packs(self.ntok, budget)
+        return self.packs
+
+    def _cache_event(self, slot, status, info=None):
+        if status and (status != "saved" or info):
+            self.cache_log.append((slot, status, info))
+            if self._emit:
+                self._emit("cache", slot, status, info)
+
+    def _fixed_reply(self, t, text, emit):
+        """a reply written without the model (an acknowledgement, the chat overview)"""
+        t["reply_ids"] = self.enc(text) + [IM_END]
+        self.turns.append(t)
+        emit("token", text)
+        emit("end", {"end": ("END", "stop", 0, 0.0, 0.0)}, 0)
+        self.memory.turn_done(len(self.turns) - 1)
+        return text
+
+    def overview(self, limit=12):
+        """one line per earlier turn: the question and the first sentence of the reply (what was said, right or not)"""
+        lines = []
+        for t in self.turns:
+            u = re.sub(r"\s+", " ", t["user"]).strip()
+            if t.get("kind") == "meta":
+                continue
+            m = REMEMBER.match(u)
+            if m:
+                lines.append("- You asked me to remember: %s." % you_form(m.group(4).strip().rstrip(".")))
+                continue
+            said = memory.first_sentence(self.reply_text(t), 160)
+            lines.append("- You asked: %s%s" % (u[:140] + ("..." if len(u) > 140 else ""),
+                                                ("\n  I said: " + said) if said else ""))
+        if not lines:
+            return "We haven't talked about anything yet in this chat."
+        more = len(lines) - limit
+        more_line = "- (%d earlier turn%s)\n" % (more, "" if more == 1 else "s") if more > 0 else ""
+        return "Here's what we've covered so far:\n" + more_line + \
+            "\n".join(lines[-limit:])
+
+    @staticmethod
+    def clean(text):
+        """drop lines that only repeat a source's path / a "Sources:" list (the UI lists the sources itself)"""
+        out = SOURCE_ECHO.sub("", text)
+        return re.sub(r"\n{3,}", "\n\n", out).strip()
+
+    def reset(self):
+        self.memory.cancel_bg()
+        self.turns = []
+        hook = self.memory.on_bg
+        self.memory = memory.ChatMemory(self, store=self.store)
+        self.memory.on_bg = hook
+
+
+def main(argv):
+    import argparse
+    ap = argparse.ArgumentParser(prog="agent.py")
+    ap.add_argument("--llama", default="http://127.0.0.1:18080", help="llama-server URL (development backend)")
+    ap.add_argument("--tok", default=os.path.expanduser(
+        "~/Documents/AI_Projects/npu-llm/models/SmolLM2-1.7B-Instruct/tokenizer.json"))
+    ap.add_argument("--ctx", type=int, default=1024)
+    ap.add_argument("--greedy", action="store_true")
+    ap.add_argument("--idle", action="store_true", help="let the background notes finish between messages")
+    ap.add_argument("--policy", choices=["clean", "framework"], default="clean")
+    ap.add_argument("messages", nargs="+")
+    a = ap.parse_args(argv)
+    ag = Agent(LlamaServerBackend(a.llama, a.ctx), a.tok, store=False)   # tests: nothing kept
+    ag.s["recent_policy"] = a.policy
+    for m in a.messages:
+        print("\n>>> " + m)
+
+        def emit(kind, *x):
+            if kind == "token":
+                return
+            if kind == "sources":
+                for s in x[0]:
+                    print("    [%s] %s" % (s.get("n", "-"), s["title"][:100]))
+                return
+            if kind == "end":
+                print("  .. prompt %d tokens" % x[1])
+                return
+            if kind == "compaction":
+                r = x[0]
+                print("  .. compaction: %d -> %d tokens (path %s, %d messages out of view, archived %s)" % (
+                    r.original_tokens, r.model_tokens, r.path, r.summarized, r.archived or "-"))
+                return
+            print("  .. %s %s" % (kind, " | ".join(str(v)[:160] for v in x)))
+        r = ag.turn(m, emit, dict(temp=0) if a.greedy else None)
+        print("<<< " + r)
+        if a.idle and ag.memory.job:
+            t0 = time.monotonic()
+            ag.memory.job.join()
+            print("  .. notes (%.0f s): %s" % (time.monotonic() - t0, ag.memory.model_summary or "(none)"))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

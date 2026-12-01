@@ -19,8 +19,24 @@
  *     same bits as the kept-weights int16 decode. --coef-check: decode every job's buffer and compare it with the
  *     pack's weights, each pack right after its compile (no extra memory)
  * Build: llm/l3/build_jb_run.sh jb_prefill (adds -fopenmp for the glue)
+ *
+ * 2026-11-26 (Alta Chat agent): OFFSET CHUNKS + CACHE SLOTS. chunk() takes p0: its rows 1..T are positions p0+1..p0+T
+ * (RoPE from p0+1, causal attention over the cache's positions 0..p0 + the chunk's own), and writes their K / V at
+ * p0+1..; p0 = 0 is the old path, unchanged. --serve now runs every T new tokens as an NPU chunk wherever they fall
+ * (was: only positions 0..T on the NPU, everything after as CPU decode steps, ~250 ms per token on the 1.7B). Near a
+ * slot's end the chunk starts earlier (p0 = cap - T - 1) and recomputes a few cached positions, so no padding rows.
+ *   --slots N0,N1,..: several caches (serve: "SLOT k" picks one for the connection's next GENs; default one slot of
+ *     --ctx); e.g. the chat and the agent's tool planner each keep their own prefix.
+ *   --offset-test P --tokens FILE (int32 ids, >= P+T+1): positions 0..P+T teacher-forced through decode, then the
+ *     chunk at p0 = P and at p0 = 0, each chunk's T logits compared with decode's (KL, top-1, max |diff|).
+ *   JB_SERVE_REF_CHUNK=1: --serve --ref uses (CPU reference) chunks too, to test the serving loop without the NPU.
  */
 #include <stdarg.h>
+#include <ctype.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #define main jb_engine_main
 #include "jb_engine.c"
@@ -302,12 +318,36 @@ kv_get(const struct bufs *b, void *c, int l, int pos, int kh, int i, int KV, int
    return b->kv16 ? (float)((const __fp16 *)base)[o] : ((const float *)base)[o];
 }
 
+/* rows pos0 .. pos0+n-1 of a cache layer (base) -> dst [n, KV, hd] float: jbg_kv_store's inverse */
+static void
+kv_load(const struct bufs *b, const void *base, int pos0, int n, int KV, int hd, float *dst)
+{
+#pragma omp parallel for schedule(static) collapse(2)
+   for (int h = 0; h < KV; h++)
+      for (int t = 0; t < n; t++) {
+         size_t o = ((size_t)h * b->cap + pos0 + t) * hd;
+         float *d = dst + ((size_t)t * KV + h) * hd;
+         if (!b->kv16) {
+            memcpy(d, (const float *)base + o, (size_t)hd * sizeof(float));
+            continue;
+         }
+         const __fp16 *src = (const __fp16 *)base + o;
+         int i = 0;
+         for (; i + 4 <= hd; i += 4)
+            vst1q_f32(d + i, vcvt_f32_f16(vld1_f16((const float16_t *)(src + i))));
+         for (; i < hd; i++)
+            d[i] = (float)src[i];
+      }
+}
+
 /* tokens ids[1..T] (position 0's K / V from the prompt file pr, or with pr NULL from the decode cache: --serve);
- * logits of nl tokens from position r0 (r0 <= 0: the last nl) into b->lg; tp[8] +=
- * embed, norm+quant, qkv+rope, attention, quantize, scatter, ffn, head (ms); returns 0 or a step's error */
+ * logits of nl tokens from row r0 (r0 <= 0: the last nl) into b->lg; tp[8] +=
+ * embed, norm+quant, qkv+rope, attention, quantize, scatter, ffn, head (ms); returns 0 or a step's error.
+ * p0 > 0 (offset chunk, needs the cache, pr NULL): rows 1..T are positions p0+1..p0+T, ids[j] = the token at p0+j,
+ * keys / values 0..p0 come from the cache (b->kk / b->vv need p0+T+1 rows), and rows p0+1.. are stored back */
 static int
 chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, const int32_t *ids, int nl, int r0,
-      const char *dump, double tp[8])
+      int p0, const char *dump, double tp[8])
 {
    const int L = m->L, D = m->D, H = m->H, KV = m->KV, hd = m->hd, I = m->I, V = m->V, T = m->T;
    const int qpow2 = m->qpow2, bdown = m->bdown;
@@ -362,9 +402,12 @@ chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, cons
       if (run_step(c, Sq, in))
          return 3;
       t = now_ms();
-      jbg_qkv_rope(Sq->nj, Sq->lv, Sq->ts, Sq->js, Sq->n, Sq->rows, Sq->sy, Sq->zy, T, H, KV, hd, 0, inv_freq,
-                   rope[l], q, kk, vv);
-      if (pr) {
+      jbg_qkv_rope(Sq->nj, Sq->lv, Sq->ts, Sq->js, Sq->n, Sq->rows, Sq->sy, Sq->zy, T, H, KV, hd, p0, inv_freq,
+                   rope[l], q, kk + (size_t)p0 * KV * hd, vv + (size_t)p0 * KV * hd);   /* rows p0+1 .. p0+T */
+      if (p0 > 0) {                               /* offset chunk: the cached prefix 0..p0 */
+         kv_load(b, kv_layer(b, b->kc, l, KV, hd), 0, p0 + 1, KV, hd, kk);
+         kv_load(b, kv_layer(b, b->vc, l, KV, hd), 0, p0 + 1, KV, hd, vv);
+      } else if (pr) {
          snprintf(nm, sizeof(nm), "k0.%d", l);
          memcpy(kk, need(pr, nm, 0), (size_t)KV * hd * sizeof(float));
          snprintf(nm, sizeof(nm), "v0.%d", l);
@@ -377,10 +420,15 @@ chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, cons
       }
       tp[2] += now_ms() - t;
       t = now_ms();
-      jbg_attention(q + (size_t)H * hd, kk, vv, att, T, T + 1, 1, H, KV, hd);   /* queries 1..T over keys 0..T */
-      if (b->kc) {                                /* keys / values 0..T of this layer into the decode cache */
-         jbg_kv_store(kv_layer(b, b->kc, l, KV, hd), kk, 0, T + 1, KV, hd, b->cap, b->kv16);
-         jbg_kv_store(kv_layer(b, b->vc, l, KV, hd), vv, 0, T + 1, KV, hd, b->cap, b->kv16);
+      /* queries p0+1..p0+T over keys 0..p0+T (p0 = 0: 1..T over 0..T) */
+      jbg_attention(q + (size_t)H * hd, kk, vv, att, T, p0 + T + 1, p0 + 1, H, KV, hd);
+      if (b->kc) {                                /* this layer's new keys / values into the decode cache (p0 = 0: rows
+                                                   * 0..T, as before; offset: p0+1..p0+T) */
+         int s0 = p0 > 0 ? p0 + 1 : 0;
+         jbg_kv_store(kv_layer(b, b->kc, l, KV, hd), kk + (size_t)s0 * KV * hd, s0, p0 + T + 1 - s0, KV, hd, b->cap,
+                      b->kv16);
+         jbg_kv_store(kv_layer(b, b->vc, l, KV, hd), vv + (size_t)s0 * KV * hd, s0, p0 + T + 1 - s0, KV, hd, b->cap,
+                      b->kv16);
       }
       tp[3] += now_ms() - t;
       t = now_ms();
@@ -704,18 +752,191 @@ sample(float *lg, int V, const int32_t *hist, int nh, float temp, int top_k, flo
    return idx[m - 1];
 }
 
+/* one decode cache: the chat, the agent's planner, ... (--slots) */
+struct slot {
+   void *kc, *vc;
+   int cap, ncached;
+   int32_t *cid;                                   /* the cached positions' token ids */
+};
+
+/* --serve keeps its own hot memory out of swap (2026-11-29): the first whole agent session on the NPU (9 turns, three
+ * other Claude sessions open) had ~100 MB of the engine swapped out: decode 290-420 ms per token vs 253, prompt chunks
+ * 11-22 s vs ~2.5. Locked in the order every token reads them: the int8 head, each slot's keys + values, the offset
+ * chunks' float copies. What doesn't fit under RLIMIT_MEMLOCK stays swappable and is reported; a failed mlock changes
+ * nothing else. The NPU's buffers are pinned by the driver already (not counted here). JB_MLOCK=0: off. */
+static double mlock_mb;
+
+static void
+lock_hot(const char *what, const void *p, size_t n, size_t *left)
+{
+   if (!p || !n)
+      return;
+   long pg = sysconf(_SC_PAGESIZE);
+   uintptr_t a0 = (uintptr_t)p & ~(uintptr_t)(pg - 1);
+   uintptr_t a1 = ((uintptr_t)p + n + pg - 1) & ~(uintptr_t)(pg - 1);
+   size_t span = a1 - a0;
+   if (span > *left) {
+      printf("mlock: %s (%.1f MB) left swappable: over the memlock limit\n", what, n / 1e6);
+      return;
+   }
+   if (mlock(p, n)) {
+      printf("mlock: %s (%.1f MB) left swappable: %s\n", what, n / 1e6, strerror(errno));
+      return;
+   }
+   *left -= span;
+   mlock_mb += span / 1e6;
+}
+
+static void
+lock_serve_memory(const struct slot *slots, int nslots, size_t kvbytes_per_pos, int V, int D, const void *kk,
+      const void *vv, size_t kkbytes)
+{
+   const char *e = getenv("JB_MLOCK");
+   if (e && atoi(e) == 0)
+      return;
+   struct rlimit rl;
+   size_t left = 0;
+   if (getrlimit(RLIMIT_MEMLOCK, &rl) == 0)
+      left = rl.rlim_cur == RLIM_INFINITY ? SIZE_MAX : (size_t)rl.rlim_cur;
+   double t0 = now_ms(), lim = left == SIZE_MAX ? -1 : left / 1e6;
+   char w[48];
+   lock_hot("int8 head", head_e8, head_e8 ? (size_t)V * D : 0, &left);
+   lock_hot("int8 head scales", head_sv, head_e8 ? (size_t)V * sizeof(float) : 0, &left);
+   for (int i = 0; i < nslots; i++) {
+      snprintf(w, sizeof(w), "slot %d keys", i);
+      lock_hot(w, slots[i].kc, kvbytes_per_pos * slots[i].cap, &left);
+      snprintf(w, sizeof(w), "slot %d values", i);
+      lock_hot(w, slots[i].vc, kvbytes_per_pos * slots[i].cap, &left);
+   }
+   lock_hot("offset keys", kk, kkbytes, &left);
+   lock_hot("offset values", vv, kkbytes, &left);
+   printf("mlock: %.1f MB of the engine's own memory locked (limit %.0f MB) in %.0f ms\n", mlock_mb, lim,
+          now_ms() - t0);
+}
+
+/* --kv-dir DIR (2026-11-29): SAVE / LOAD a slot's cached prefix as a file, so a fixed prompt (the planner's tool list,
+ * a topic pack for cache-augmented answers) is computed once and swapped back in later instead of recomputed. Exact:
+ * the same rows the slot held. Names are bare file names inside DIR (letters, digits, . _ -; no leading dot), nothing
+ * else is ever opened. File: header, the n token ids, then keys and values per layer and head (rows 0..n-1, the
+ * slot's own fp16 / float format), independent of the slot's size. */
+static char kv_dir[512];
+static uint64_t kv_fp;                              /* the model's identity: FNV-1a of the packs path + shape */
+
+struct kvhdr {
+   char magic[8];
+   int32_t L, KV, hd, esz, n, D, V, zero;
+   uint64_t fp;
+};
+
+static int
+kv_file(const char *name, char *path, size_t len)
+{
+   if (!kv_dir[0] || !name[0] || name[0] == '.' || strlen(name) > 128)
+      return -1;
+   for (const char *s = name; *s; s++)
+      if (!isalnum((unsigned char)*s) && *s != '-' && *s != '_' && *s != '.')
+         return -1;
+   snprintf(path, len, "%s/%s", kv_dir, name);
+   return 0;
+}
+
+static const char *
+kv_save(const struct slot *sl, int n, const struct model *m, int esz, const char *name, size_t *bytes)
+{
+   char path[700], tmp[760];
+   if (kv_file(name, path, sizeof(path)))
+      return "bad name or no --kv-dir";
+   if (n < 1 || n > sl->ncached)
+      return "the slot does not hold that many positions";
+   snprintf(tmp, sizeof(tmp), "%s.tmp%d", path, (int)getpid());
+   int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);   /* the user's own prompts: private */
+   FILE *f = fd >= 0 ? fdopen(fd, "wb") : NULL;
+   if (!f) {
+      if (fd >= 0)
+         close(fd);
+      return strerror(errno);
+   }
+   struct kvhdr h = {"JBKV0001", m->L, m->KV, m->hd, esz, n, m->D, m->V, 0, kv_fp};
+   const size_t row = (size_t)m->hd * esz;
+   int ok = fwrite(&h, sizeof(h), 1, f) == 1 && fwrite(sl->cid, sizeof(int32_t), n, f) == (size_t)n;
+   for (int w = 0; w < 2 && ok; w++) {
+      const char *base = w ? sl->vc : sl->kc;
+      for (int lh = 0; lh < m->L * m->KV && ok; lh++)
+         ok = fwrite(base + (size_t)lh * sl->cap * row, row, n, f) == (size_t)n;
+   }
+   if (fclose(f) || !ok) {
+      unlink(tmp);
+      return "write failed";
+   }
+   if (rename(tmp, path)) {
+      unlink(tmp);
+      return strerror(errno);
+   }
+   *bytes = sizeof(h) + (size_t)n * 4 + 2 * (size_t)m->L * m->KV * n * row;
+   return NULL;
+}
+
+static const char *
+kv_load_file(struct slot *sl, const struct model *m, int esz, const char *name, int *nout)
+{
+   char path[700];
+   if (kv_file(name, path, sizeof(path)))
+      return "bad name or no --kv-dir";
+   FILE *f = fopen(path, "rb");
+   if (!f)
+      return strerror(errno);
+   struct kvhdr h;
+   struct stat st;
+   const size_t row = (size_t)m->hd * esz;
+   int ok = fread(&h, sizeof(h), 1, f) == 1 && !memcmp(h.magic, "JBKV0001", 8) && h.L == m->L && h.KV == m->KV &&
+            h.hd == m->hd && h.esz == esz && h.D == m->D && h.V == m->V && h.fp == kv_fp;
+   if (!ok) {
+      fclose(f);
+      return "not a cache of this model / format";
+   }
+   if (h.n < 1 || h.n >= sl->cap || fstat(fileno(f), &st) ||
+       (size_t)st.st_size != sizeof(h) + (size_t)h.n * 4 + 2 * (size_t)m->L * m->KV * h.n * row) {
+      fclose(f);
+      return "wrong size for this slot or truncated";
+   }
+   sl->ncached = 0;                                /* on any failure below the slot holds nothing */
+   ok = fread(sl->cid, sizeof(int32_t), h.n, f) == (size_t)h.n;
+   for (int i = 0; ok && i < h.n; i++)
+      ok = sl->cid[i] >= 0 && sl->cid[i] < m->V;
+   for (int w = 0; w < 2 && ok; w++) {
+      char *base = w ? sl->vc : sl->kc;
+      for (int lh = 0; lh < m->L * m->KV && ok; lh++)
+         ok = fread(base + (size_t)lh * sl->cap * row, row, h.n, f) == (size_t)h.n;
+   }
+   fclose(f);
+   if (!ok)
+      return "read failed";
+   sl->ncached = h.n;
+   *nout = h.n;
+   return NULL;
+}
+
 static int
 chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m, struct bufs *b, const char *backend,
-      const char *pd)
+      const char *pd, struct slot *slots, int nslots)
 {
-   const int T = m->T, V = m->V, cap = b->cap;
+   const int T = m->T, V = m->V;
+   kv_fp = 1469598103934665603ULL;
+   for (const char *s = pd; s && *s; s++)
+      kv_fp = (kv_fp ^ (unsigned char)*s) * 1099511628211ULL;
+   kv_fp ^= ((uint64_t)m->L << 40) ^ ((uint64_t)m->D << 20) ^ (uint64_t)V;
    struct dbufs d = dbufs_new(m);
    float *lg = malloc((size_t)V * sizeof(float));
-   int32_t *cid = malloc((size_t)cap * sizeof(int32_t)), *req = malloc((size_t)cap * sizeof(int32_t));
+   int maxcap = 0;
+   for (int i = 0; i < nslots; i++)
+      maxcap = slots[i].cap > maxcap ? slots[i].cap : maxcap;
+   int32_t *req = malloc((size_t)maxcap * sizeof(int32_t));
    int32_t *ids = malloc((size_t)(T + 1) * sizeof(int32_t));
-   int ncached = 0;
    double chunk_est = 0, dec_est = 0;               /* running estimates (ms): one chunk, one decode step */
    double t_start = now_ms();
+   /* --ref never chunks (the CPU reference emulates the NPU's 8-bit arithmetic: slower and less exact than decode),
+    * unless JB_SERVE_REF_CHUNK=1 (tests the serving loop's chunk path without the NPU) */
+   int ref_chunk = getenv("JB_SERVE_REF_CHUNK") && atoi(getenv("JB_SERVE_REF_CHUNK")) > 0;
 
    if (strlen(sock) >= sizeof(((struct sockaddr_un *)0)->sun_path)) {
       fprintf(stderr, "serve: socket path too long (%zu bytes): %s\n", strlen(sock), sock);
@@ -730,10 +951,13 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
       perror("serve: socket");
       return 2;
    }
-   char info[512];
+   char sl_list[256] = "", info[768];
+   for (int i = 0, o = 0; i < nslots && o < (int)sizeof(sl_list) - 16; i++)
+      o += snprintf(sl_list + o, sizeof(sl_list) - o, "%s%d", i ? ", " : "", slots[i].cap);
    snprintf(info, sizeof(info), "{\"backend\": \"%s\", \"packs\": \"%s\", \"layers\": %d, \"dim\": %d, \"vocab\": %d, "
-            "\"chunk\": %d, \"ctx\": %d, \"kv16\": %d, \"head8\": %d, \"max_s\": %.0f}", backend, pd, m->L, m->D, V, T,
-            cap, b->kv16, head_e8 != NULL, max_s);
+            "\"chunk\": %d, \"ctx\": %d, \"slots\": [%s], \"offset_chunks\": 1, \"kv16\": %d, \"head8\": %d, "
+            "\"max_s\": %.0f, \"mlock_mb\": %.0f, \"kv_files\": %d}", backend, pd, m->L, m->D, V, T, slots[0].cap,
+            sl_list, b->kv16, head_e8 != NULL, max_s, mlock_mb, kv_dir[0] != 0);
    status_write("ready %s", info);
    printf("serve: listening on %s %s\n", sock, info);
    fflush(stdout);
@@ -756,6 +980,7 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
       fflush(stdout);
       if (conn_send(k, "READY %s\n", info))
          goto drop;
+      int cur = 0;                                 /* this connection's slot (SLOT k) */
       for (;;) {
          char *ln;
          int r = conn_line(k, &ln, 1000);
@@ -769,20 +994,56 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
             }
             continue;
          }
+         struct slot *sl = &slots[cur];
          if (!strcmp(ln, "QUIT")) {
             quit = 1;
             break;
          }
          if (!strcmp(ln, "INFO")) {
-            conn_send(k, "INFO {\"cached\": %d, \"chunk_ms\": %.1f, \"decode_ms\": %.1f, \"uptime_s\": %.0f}\n",
-                      ncached, chunk_est, dec_est, (now_ms() - t_start) / 1e3);
+            conn_send(k, "INFO {\"slot\": %d, \"cached\": %d, \"cap\": %d, \"chunk_ms\": %.1f, \"decode_ms\": %.1f, "
+                      "\"uptime_s\": %.0f}\n", cur, sl->ncached, sl->cap, chunk_est, dec_est,
+                      (now_ms() - t_start) / 1e3);
             continue;
          }
          if (!strcmp(ln, "STOP"))
             continue;                              /* nothing running */
          if (!strcmp(ln, "RESET")) {
-            ncached = 0;
+            sl->ncached = 0;
             conn_send(k, "OK\n");
+            continue;
+         }
+         if (!strncmp(ln, "SAVE ", 5) || !strncmp(ln, "LOAD ", 5)) {   /* SAVE n name / LOAD name (--kv-dir) */
+            const int esz = b->kv16 ? 2 : 4;
+            double t0 = now_ms();
+            const char *err;
+            if (ln[0] == 'S') {
+               int cnt = 0, o = 0;
+               size_t bytes = 0;
+               err = sscanf(ln + 5, "%d %n", &cnt, &o) == 1 ? kv_save(sl, cnt, m, esz, ln + 5 + o, &bytes) : "usage";
+               if (!err)
+                  conn_send(k, "OK %d %zu %.1f\n", cnt, bytes, now_ms() - t0);
+            } else {
+               int cnt = 0;
+               err = kv_load_file(sl, m, esz, ln + 5, &cnt);
+               if (!err)
+                  conn_send(k, "OK %d %.1f\n", cnt, now_ms() - t0);
+            }
+            if (err)
+               conn_send(k, "ERR %s\n", err);
+            else {
+               printf("serve: slot %d %s %.0f ms\n", cur, ln, now_ms() - t0);
+               fflush(stdout);
+            }
+            continue;
+         }
+         if (!strncmp(ln, "SLOT ", 5)) {
+            int want = atoi(ln + 5);
+            if (want < 0 || want >= nslots) {
+               conn_send(k, "ERR no slot %d (the engine has %d)\n", want, nslots);
+               continue;
+            }
+            cur = want;
+            conn_send(k, "OK %d %d %d\n", cur, slots[cur].cap, slots[cur].ncached);
             continue;
          }
          int max_new, top_k, n;
@@ -794,6 +1055,8 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
             conn_send(k, "ERR bad request\n");
             continue;
          }
+         const int cap = sl->cap;
+         int32_t *cid = sl->cid;
          if (n < 1 || n >= cap) {
             conn_send(k, "ERR context full: %d tokens, the cache holds %d\n", n, cap);
             continue;
@@ -815,59 +1078,84 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
             continue;
          }
          rng_s = seed ? seed : 0x9E3779B97F4A7C15ULL;
+         b->kc = sl->kc;                           /* this slot's cache */
+         b->vc = sl->vc;
+         b->cap = cap;
 
-         /* prompt: reuse the cached prefix, then the cheaper of (decode steps) and (a chunk + decode steps) */
+         /* prompt: reuse the cached prefix; then, segment by segment, the cheaper of an NPU chunk (T positions
+          * wherever they fall: offset chunks) and CPU decode steps */
          int pfx = 0;
-         while (pfx < ncached && pfx < n && cid[pfx] == req[pfx])
+         while (pfx < sl->ncached && pfx < n && cid[pfx] == req[pfx])
             pfx++;
          if (pfx >= n)
             pfx = n - 1;                           /* the last token again: its logits */
+         sl->ncached = pfx;                        /* from here on the cache past pfx is being rewritten */
          double tq = now_ms(), tp[4] = {0}, tc[8] = {0};
-         int newt = n - pfx, mch = n < T + 1 ? n : T + 1;
-         double cost_dec = dec_est > 0 ? newt * dec_est : newt * 1e9;
-         double cost_chunk = chunk_est > 0 ? chunk_est + (n - mch) * dec_est : (newt >= 16 ? 0 : 2e9 * newt);
-         const char *path = "decode";
-         int from = pfx;
-         /* --ref: never the chunk (it emulates the NPU's 8-bit arithmetic: slower and less exact than decode) */
-         if (!c->ref && n >= 2 && newt > 1 && cost_chunk < cost_dec) {
-            if (pfx < 1)                           /* position 0 (the template token) on the CPU */
-               decode_step(m, b, &d, 0, req[0], NULL, tp);
-            for (int i = 0; i <= T; i++)
-               ids[i] = i < mch ? req[i] : 2;     /* padding after the prompt (causal: never seen by it) */
+         int newt = n - pfx, pos = pfx, nchunk = 0, ndec = 0, failed = 0;
+         int can_chunk = (!c->ref || ref_chunk) && cap >= T + 1;
+         if (pos == 0) {                           /* position 0 (the template token) always on the CPU */
             double t0 = now_ms();
-            int rc = chunk(c, m, b, NULL, ids, 1, mch - 1, NULL, tc);
+            decode_step(m, b, &d, 0, req[0], n == 1 ? lg : NULL, tp);
+            double dm = now_ms() - t0;
+            dec_est = dec_est > 0 ? 0.8 * dec_est + 0.2 * dm : dm;
+            pos = 1;
+            ndec++;
+         }
+         while (pos < n) {
+            int seg = n - pos < T ? n - pos : T;
+            int use = can_chunk && seg > 1 && (chunk_est > 0 && dec_est > 0 ? chunk_est < seg * dec_est : seg >= 16);
+            if (!use) {
+               for (; pos < n; pos++) {
+                  double t0 = now_ms();
+                  decode_step(m, b, &d, pos, req[pos], pos == n - 1 ? lg : NULL, tp);
+                  double dm = now_ms() - t0;
+                  dec_est = dec_est > 0 ? 0.8 * dec_est + 0.2 * dm : dm;
+                  ndec++;
+               }
+               break;
+            }
+            int p0 = pos - 1;
+            if (p0 + T + 1 > cap)                  /* near the slot's end: start earlier, recompute a few rows */
+               p0 = cap - T - 1;
+            int end = p0 + T + 1 < n ? p0 + T + 1 : n;   /* this chunk completes positions pos .. end-1 */
+            for (int i = 0; i <= T; i++)
+               ids[i] = p0 + i < n ? req[p0 + i] : 2;     /* padding after the prompt (causal: never seen by it) */
+            double t0 = now_ms();
+            int rc = chunk(c, m, b, NULL, ids, 1, end - 1 - p0, p0, NULL, tc);
             if (rc) {
                conn_send(k, "ERR chunk failed (%d)\n", rc);
-               quit = 1;
+               failed = 1;
                break;
             }
             double cm = now_ms() - t0;
             chunk_est = chunk_est > 0 ? 0.5 * chunk_est + 0.5 * cm : cm;
-            memcpy(lg, b->lg, (size_t)V * sizeof(float));
-            path = "npu-chunk";
-            if (c->ref)
-               path = "cpu-chunk";
-            from = mch;
+            if (end == n)
+               memcpy(lg, b->lg, (size_t)V * sizeof(float));
+            pos = end;
+            nchunk++;
          }
-         for (int pos = from; pos < n; pos++) {
-            double t0 = now_ms();
-            decode_step(m, b, &d, pos, req[pos], pos == n - 1 ? lg : NULL, tp);
-            double dm = now_ms() - t0;
-            dec_est = dec_est > 0 ? 0.8 * dec_est + 0.2 * dm : dm;
+         if (failed) {
+            quit = 1;
+            break;
          }
-         memcpy(cid, req, (size_t)n * sizeof(int32_t));
-         ncached = n;
+         memcpy(cid + pfx, req + pfx, (size_t)(n - pfx) * sizeof(int32_t));
+         sl->ncached = n;
          double pms = now_ms() - tq;
-         if (conn_send(k, "PREFILL %.1f %s %d\n", pms, path, newt))
+         char path[48];
+         if (nchunk)
+            snprintf(path, sizeof(path), "%s%s", c->ref ? "cpu-chunk" : "npu-chunk", ndec ? "+decode" : "");
+         else
+            snprintf(path, sizeof(path), "decode");
+         if (conn_send(k, "PREFILL %.1f %s %d %d %d\n", pms, path, newt, nchunk, ndec))
             break;
 
          /* generate */
-         int pos = n, gen = 0;
+         int gpos = n, gen = 0;
          const char *why = "length";
          double tg = now_ms();
          int dropped = 0;
          while (gen < max_new) {
-            int tok = sample(lg, V, cid, pos, temp, top_k, top_p, rep_pen);
+            int tok = sample(lg, V, cid, gpos, temp, top_k, top_p, rep_pen);
             gen++;
             if (conn_send(k, "TOK %d\n", tok)) {
                dropped = 1;
@@ -877,33 +1165,33 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
                why = "stop";
                break;
             }
-            if (pos >= cap) {
+            if (gpos >= cap) {
                why = "context";
                break;
             }
-            char *sl;
-            int r2 = conn_line(k, &sl, 0);
+            char *stl;
+            int r2 = conn_line(k, &stl, 0);
             if (r2 < 0) {
                dropped = 1;
                break;
             }
-            if (r2 == 1 && !strcmp(sl, "STOP")) {
+            if (r2 == 1 && !strcmp(stl, "STOP")) {
                why = "user";
                break;
             }
             double t0 = now_ms();
-            decode_step(m, b, &d, pos, tok, lg, tp);
+            decode_step(m, b, &d, gpos, tok, lg, tp);
             double dm = now_ms() - t0;
             dec_est = 0.8 * dec_est + 0.2 * dm;
-            cid[pos++] = tok;
-            ncached = pos;
+            cid[gpos++] = tok;
+            sl->ncached = gpos;
          }
          if (dropped)
             break;
          double gms = now_ms() - tg;
          conn_send(k, "END %s %d %.1f %.1f\n", why, gen, gen ? gms / gen : 0.0, pms);
-         printf("serve: prompt %d tokens (%d new, %s) %.0f ms; %d generated, %.1f ms per token (%s)\n", n, newt, path,
-                pms, gen, gen ? gms / gen : 0.0, why);
+         printf("serve: slot %d prompt %d tokens (%d new: %d chunks, %d decode steps, %s) %.0f ms; %d generated, %.1f "
+                "ms per token (%s)\n", cur, n, newt, nchunk, ndec, path, pms, gen, gen ? gms / gen : 0.0, why);
          fflush(stdout);
       }
    drop:
@@ -918,13 +1206,52 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
    return 0;
 }
 
+/* --offset-test: n positions' logits a vs the decode path's ref [n, V] */
+static void
+cmp_logits(const char *what, const float *a, const float *ref, int n, int V)
+{
+   double kl_sum = 0, kl_max = 0, dmax = 0;
+   int top = 0;
+   for (int i = 0; i < n; i++) {
+      const float *x = a + (size_t)i * V, *r = ref + (size_t)i * V;
+      double mx = -1e30, mr = -1e30, zx = 0, zr = 0, kl = 0;
+      int ax = 0, ar = 0;
+      for (int v = 0; v < V; v++) {
+         if (x[v] > mx) {
+            mx = x[v];
+            ax = v;
+         }
+         if (r[v] > mr) {
+            mr = r[v];
+            ar = v;
+         }
+         dmax = fmax(dmax, fabs((double)x[v] - r[v]));
+      }
+      for (int v = 0; v < V; v++) {
+         zx += exp(x[v] - mx);
+         zr += exp(r[v] - mr);
+      }
+      double lzx = log(zx) + mx, lzr = log(zr) + mr;
+      for (int v = 0; v < V; v++)
+         kl += exp(r[v] - lzr) * ((r[v] - lzr) - (x[v] - lzx));
+      kl_sum += kl;
+      kl_max = fmax(kl_max, kl);
+      top += ax == ar;
+   }
+   printf("%s: %d positions, KL(decode || chunk) mean %.3g max %.3g, top-1 agree %.1f%%, max |logit diff| %.3g\n",
+          what, n, kl_sum / n, kl_max, 100.0 * top / n, dmax);
+   printf("{\"test\": \"%s\", \"kl_mean\": %.4g, \"kl_max\": %.4g, \"top1\": %.4f, \"max_diff\": %.4g}\n", what,
+          kl_sum / n, kl_max, (double)top / n, dmax);
+   fflush(stdout);
+}
+
 int
 main(int argc, char **argv)
 {
    bool ref = true, offline = false, all = false;
-   int repeat = 1, generate = 0, coef_check = 0, ctxn = 1024;
+   int repeat = 1, generate = 0, coef_check = 0, ctxn = 1024, offset_test = -1;
    double max_s = 0;
-   const char *teacher = NULL, *serve_sock = NULL;
+   const char *teacher = NULL, *serve_sock = NULL, *slots_arg = NULL, *tokp = NULL;
    const char *pd = NULL, *auxp = NULL, *promptp = NULL, *outp = NULL, *dump = NULL;
    for (int i = 1; i < argc; i++) {
       if (!strcmp(argv[i], "--npu"))
@@ -943,6 +1270,14 @@ main(int argc, char **argv)
          serve_sock = argv[++i];
       else if (!strcmp(argv[i], "--ctx") && i + 1 < argc)
          ctxn = atoi(argv[++i]);
+      else if (!strcmp(argv[i], "--slots") && i + 1 < argc)
+         slots_arg = argv[++i];
+      else if (!strcmp(argv[i], "--kv-dir") && i + 1 < argc)
+         snprintf(kv_dir, sizeof(kv_dir), "%s", argv[++i]);
+      else if (!strcmp(argv[i], "--offset-test") && i + 1 < argc)
+         offset_test = atoi(argv[++i]);
+      else if (!strcmp(argv[i], "--tokens") && i + 1 < argc)
+         tokp = argv[++i];
       else if (!strcmp(argv[i], "--max-s") && i + 1 < argc)
          max_s = atof(argv[++i]);
       else if (!strcmp(argv[i], "--teacher") && i + 1 < argc)
@@ -960,10 +1295,12 @@ main(int argc, char **argv)
       else
          promptp = argv[i];
    }
-   if (!pd || !auxp || (!promptp && !serve_sock)) {
+   if (!pd || !auxp || (!promptp && !serve_sock && offset_test < 0) || (offset_test >= 0 && !tokp)) {
       fprintf(stderr, "usage: jb_prefill [--npu|--ref] [--offline] [--all] [--repeat N] [--generate N] [--teacher LOGITS] "
                       "[--dump DIR] [--out LOGITS] PACK_DIR AUX PROMPT\n"
-                      "       jb_prefill [--npu|--ref] --serve SOCKET [--ctx N] [--max-s S] PACK_DIR AUX  (chat engine)\n");
+                      "       jb_prefill [--npu|--ref] --serve SOCKET [--ctx N | --slots N0,N1,..] [--max-s S] PACK_DIR AUX"
+                      "  (chat engine)\n"
+                      "       jb_prefill [--npu|--ref] --offset-test P --tokens IDS.i32 PACK_DIR AUX  (offset chunk check)\n");
       return 2;
    }
    static char stp[600];
@@ -1005,6 +1342,29 @@ main(int argc, char **argv)
       return 2;
    }
    const int32_t *ids = idsr ? idsr->data : NULL;
+   int32_t *tok = NULL;
+   int ntok = 0;
+   if (offset_test >= 0) {
+      FILE *f = fopen(tokp, "rb");
+      if (!f) {
+         perror(tokp);
+         return 2;
+      }
+      fseek(f, 0, SEEK_END);
+      ntok = (int)(ftell(f) / 4);
+      fseek(f, 0, SEEK_SET);
+      tok = malloc((size_t)ntok * 4);
+      if (fread(tok, 4, ntok, f) != (size_t)ntok) {
+         fprintf(stderr, "%s: short read\n", tokp);
+         return 2;
+      }
+      fclose(f);
+      if (ntok < offset_test + T + 1) {
+         fprintf(stderr, "--offset-test %d: needs %d token ids, %s has %d\n", offset_test, offset_test + T + 1, tokp,
+                 ntok);
+         return 2;
+      }
+   }
    printf("jb_prefill: %d layers, D %d, H %d / KV %d x %d, I %d, vocab %d, %d tokens after position 0, backend %s\n",
           L, D, H, KV, hd, I, V, T, ref ? "ref (CPU int8)" : offline ? "npu (fake)" : "npu");
 
@@ -1115,7 +1475,8 @@ main(int argc, char **argv)
             free(k->expected[k->out_idx[o]]);
             k->expected[k->out_idx[o]] = NULL;
          }
-         if (!ref && ((!generate && !teacher && !serve_sock) || decode_coef))   /* decode from kept weights: keep them */
+         if (!ref && ((!generate && !teacher && !serve_sock && offset_test < 0) || decode_coef))   /* decode from kept
+                                                                                                  * weights: keep them */
             for (unsigned i = 0; i < k->n_t; i++)
                if (k->T[i].is_constant) {
                   free(k->T[i].data);
@@ -1142,7 +1503,7 @@ main(int argc, char **argv)
 
    /* buffers: x [T+1, D] (row 0 unused: position 0 lives in the .jbp0 file), q / k / v [T+1, heads, hd] */
    size_t imax = (size_t)(I > D ? I : D) * T;
-   int nl = all ? T : 1;
+   int nl = all || offset_test >= 0 ? T : 1;
    struct bufs b = {
       .x = calloc((size_t)(T + 1) * D, sizeof(float)),
       .a0 = malloc((size_t)(I > D ? I : D) * sizeof(float)),
@@ -1156,7 +1517,7 @@ main(int argc, char **argv)
    };
    /* decode's GEMVs: int16 activations by default (135M: 56.9 -> 39.8 ms per token; teacher-forced logits vs float
     * activations KL 3e-8, top-1 100%, ppl 15.482 vs 15.481); JB_DECODE_Q16=0: float activations */
-   int dec = generate || teacher || serve_sock;
+   int dec = generate || teacher || serve_sock || offset_test >= 0;
    if (dec && !(getenv("JB_DECODE_Q16") && !strcmp(getenv("JB_DECODE_Q16"), "0")))
       gemv_xq = malloc((size_t)(I > D ? I : D) * sizeof(int16_t));
    if (dec && decode_coef) {
@@ -1164,13 +1525,56 @@ main(int argc, char **argv)
       if (!gemv_xq)
          gemv_xq = malloc((size_t)(I > D ? I : D) * sizeof(int16_t));
    }
+   /* --serve: one cache per slot (--slots N0,N1,..; default one of --ctx) */
+   struct slot slots[8];
+   int nslots = 0;
+   if (serve_sock) {
+      char tmp[128];
+      snprintf(tmp, sizeof(tmp), "%s", slots_arg ? slots_arg : "");
+      for (char *t = strtok(tmp, ","); t && nslots < 8; t = strtok(NULL, ","))
+         slots[nslots++].cap = atoi(t);
+      if (!nslots)
+         slots[nslots++].cap = ctxn;
+      for (int i = 0; i < nslots; i++)
+         if (slots[i].cap < T + 1)
+            slots[i].cap = T + 1;
+   }
    if (dec) {
-      b.cap = serve_sock ? (ctxn > T + 1 ? ctxn : T + 1) : T + 1 + generate;
+      b.cap = serve_sock ? slots[0].cap : offset_test >= 0 ? offset_test + T + 1 : T + 1 + generate;
       /* JB_KV16=1: half-precision cache (half the attention's memory traffic; 135M teacher logits vs float KL 5e-7,
        * top-1 100%); default float (bit-identical), --serve: half unless JB_KV16=0 */
       b.kv16 = getenv("JB_KV16") ? atoi(getenv("JB_KV16")) > 0 : serve_sock != NULL;
-      b.kc = malloc((size_t)L * b.cap * KV * hd * (b.kv16 ? 2 : 4));
-      b.vc = malloc((size_t)L * b.cap * KV * hd * (b.kv16 ? 2 : 4));
+      if (serve_sock) {
+         int maxcap = 0;
+         for (int i = 0; i < nslots; i++) {
+            size_t bytes = (size_t)L * slots[i].cap * KV * hd * (b.kv16 ? 2 : 4);
+            slots[i].kc = malloc(bytes);
+            slots[i].vc = malloc(bytes);
+            slots[i].cid = malloc((size_t)slots[i].cap * sizeof(int32_t));
+            slots[i].ncached = 0;
+            if (!slots[i].kc || !slots[i].vc || !slots[i].cid) {
+               fprintf(stderr, "slot %d: out of memory (%d positions)\n", i, slots[i].cap);
+               return 2;
+            }
+            maxcap = slots[i].cap > maxcap ? slots[i].cap : maxcap;
+            printf("slot %d: %d positions, %.1f MB of keys + values\n", i, slots[i].cap, 2.0 * bytes / 1e6);
+         }
+         b.kc = slots[0].kc;
+         b.vc = slots[0].vc;
+         b.cap = maxcap;                          /* for the scratch sizes below; chat_serve sets each slot's */
+      } else {
+         b.kc = malloc((size_t)L * b.cap * KV * hd * (b.kv16 ? 2 : 4));
+         b.vc = malloc((size_t)L * b.cap * KV * hd * (b.kv16 ? 2 : 4));
+      }
+      if (b.cap > T + 1) {                        /* offset chunks: keys / values of positions 0 .. p0+T */
+         b.kk = realloc(b.kk, (size_t)b.cap * KV * hd * sizeof(float));
+         b.vv = realloc(b.vv, (size_t)b.cap * KV * hd * sizeof(float));
+      }
+      if (serve_sock)
+         lock_serve_memory(slots, nslots, (size_t)L * KV * hd * (b.kv16 ? 2 : 4), V, D, b.cap > T + 1 ? b.kk : NULL,
+                           b.cap > T + 1 ? b.vv : NULL, (size_t)b.cap * KV * hd * sizeof(float));
+      if (serve_sock)
+         b.cap = slots[0].cap;
    }
    struct model mdl = {
       .L = L, .D = D, .H = H, .KV = KV, .hd = hd, .I = I, .V = V, .qpow2 = qpow2, .bdown = bdown, .T = T, .eps = eps,
@@ -1179,7 +1583,42 @@ main(int argc, char **argv)
    if (serve_sock) {
       char be[64];
       snprintf(be, sizeof(be), "%s%s", ref ? "cpu" : offline ? "npu-fake" : "npu", gemv_coef ? "+coef" : "");
-      return chat_serve(serve_sock, max_s, &c, &mdl, &b, be, pd);
+      return chat_serve(serve_sock, max_s, &c, &mdl, &b, be, pd, slots, nslots);
+   }
+   /* --offset-test P: decode positions 0..P+T (the reference), then the chunk at p0 = P (positions P+1..P+T, prefix
+    * from decode's cache) and at p0 = 0 (positions 1..T), each chunk's T logits against decode's */
+   if (offset_test >= 0) {
+      int P = offset_test, S = P + T + 1;
+      struct dbufs d = dbufs_new(&mdl);
+      float *ref0 = malloc((size_t)T * V * sizeof(float)), *refP = malloc((size_t)T * V * sizeof(float));
+      double tp[4] = {0}, g0 = now_ms();
+      gemv_ms = 0;
+      for (int pos = 0; pos < S; pos++) {
+         float *o0 = pos >= 1 && pos <= T ? ref0 + (size_t)(pos - 1) * V : NULL;
+         float *oP = pos >= P + 1 ? refP + (size_t)(pos - P - 1) * V : NULL;
+         decode_step(&mdl, &b, &d, pos, tok[pos], oP ? oP : o0, tp);
+         if (oP && o0)
+            memcpy(o0, oP, (size_t)V * sizeof(float));
+      }
+      printf("offset-test: positions 0..%d decoded in %.0f ms (%.1f ms per token, kv16 %d)\n", S - 1, now_ms() - g0,
+             (now_ms() - g0) / S, b.kv16);
+      fflush(stdout);
+      double tc8[8] = {0}, t1 = now_ms();
+      int rc = chunk(&c, &mdl, &b, NULL, tok + P, T, 1, P, NULL, tc8);   /* first: it needs decode's rows 0..P */
+      if (rc)
+         return rc;
+      char what[64];
+      printf("offset-test: chunk at p0 = %d in %.0f ms (attention %.1f ms)\n", P, now_ms() - t1, tc8[3]);
+      snprintf(what, sizeof(what), "chunk p0=%d", P);
+      cmp_logits(what, b.lg, refP, T, V);
+      memset(tc8, 0, sizeof(tc8));
+      t1 = now_ms();
+      rc = chunk(&c, &mdl, &b, NULL, tok, T, 1, 0, NULL, tc8);
+      if (rc)
+         return rc;
+      printf("offset-test: chunk at p0 = 0 in %.0f ms (attention %.1f ms)\n", now_ms() - t1, tc8[3]);
+      cmp_logits("chunk p0=0", b.lg, ref0, T, V);
+      return 0;
    }
    /* --repeat N: the same chunk N times in this process (steady state: the first pays page-ins of the mapped
     * embeddings and first touches of the NPU buffers); every repeat's logits must equal the first's */
@@ -1189,7 +1628,7 @@ main(int argc, char **argv)
       for (int p = 0; p < 4 * L; p++)
          steps[p].t_npu = steps[p].t_ro = 0;
       double t0 = now_ms();
-      int rc = chunk(&c, &mdl, &b, &pr, ids, nl, 0, rep == 0 ? dump : NULL, tp);
+      int rc = chunk(&c, &mdl, &b, &pr, ids, nl, 0, 0, rep == 0 ? dump : NULL, tp);
       if (rc)
          return rc;
       double wall = now_ms() - t0;

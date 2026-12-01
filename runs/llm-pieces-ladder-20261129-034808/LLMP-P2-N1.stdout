@@ -1,0 +1,4 @@
+/dev/dri/renderD128: etnaviv
+screen 2.92 ms, compile 98.41 ms (16 ops, 8 outputs)
+{"pack": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/axi-pieces/P2_nhwc.jbp", "offline": false, "ctx": "persist", "wait": "spin", "invokes": 20, "batch": 1, "ops": 16, "compile_ms": 98.415, "first_ms": 14.814, "ms_median_after_first": 14.5372, "ctx_ms": 0.0017, "invoke_call_ms": 1.0884, "read_ms": 13.4171, "npu_ms": 13.3186, "spins_per_wait": 4245, "cpu_rows": 0, "cpu_ms": 0.0000, "cpu_gbs": 0.000, "flush_ms": 0.0817, "main_cpu": -1, "main_on_a73": 1.000, "readout_ms": 0.0978, "readout": "copy", "consume": false, "consume_sum": 0, "alt": false, "checked_invokes": 2, "bad_invokes": 0, "cpu_check": true, "diff_vs_expected_max": 1}
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261129-034932-LLMP-P2-N1

@@ -1,0 +1,21 @@
+int8 head: 100.7 MB built in 4407 ms (bf16 table pages dropped)
+jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 24 (0 ms, MemAvailable 2487 MB)
+loading layer 2 / 24 (6092 ms, MemAvailable 2294 MB)
+loading layer 4 / 24 (12188 ms, MemAvailable 2107 MB)
+loading layer 6 / 24 (18250 ms, MemAvailable 2004 MB)
+loading layer 8 / 24 (24307 ms, MemAvailable 1832 MB)
+loading layer 10 / 24 (30330 ms, MemAvailable 1684 MB)
+loading layer 12 / 24 (36443 ms, MemAvailable 1579 MB)
+loading layer 14 / 24 (42523 ms, MemAvailable 1481 MB)
+loading layer 16 / 24 (48683 ms, MemAvailable 1329 MB)
+loading layer 18 / 24 (54763 ms, MemAvailable 1197 MB)
+loading layer 20 / 24 (60927 ms, MemAvailable 1081 MB)
+loading layer 22 / 24 (67111 ms, MemAvailable 988 MB)
+loaded + compiled 96 steps in 73174 ms
+serve: listening on /run/user/1000/alta-chat/engine.sock {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 256, "ctx": 1024, "kv16": 1, "head8": 1, "max_s": 10800}
+serve: client connected
+serve: prompt 31 tokens (31 new, npu-chunk) 4710 ms; 10 generated, 238.9 ms per token (stop)
+serve: prompt 55 tokens (15 new, decode) 3646 ms; 114 generated, 266.9 ms per token (stop)
+serve: client gone

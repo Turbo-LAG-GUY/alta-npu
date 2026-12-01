@@ -1,0 +1,3 @@
+/dev/dri/renderD128: etnaviv
+screen 233.80 ms, compile 50.20 ms (9 ops, 4 outputs)
+{"pack": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/axi-pieces/W1_planar.jbp", "offline": false, "ctx": "persist", "wait": "spin", "invokes": 20, "batch": 1, "ops": 9, "compile_ms": 50.202, "first_ms": 5.138, "ms_median_after_first": 4.4910, "ctx_ms": 0.0020, "invoke_call_ms": 1.1379, "read_ms": 3.3452, "npu_ms": 3.2663, "spins_per_wait": 1015, "cpu_rows": 0, "cpu_ms": 0.0000, "cpu_gbs": 0.000, "flush_ms": 0.0560, "main_cpu": -1, "main_on_a73": 1.000, "readout_ms": 0.0781, "readout": "copy", "consume": false, "consume_sum": 0, "alt": false, "checked_invokes": 2, "bad_invokes": 0, "cpu_check": true, "diff_vs_expected_max": 1}

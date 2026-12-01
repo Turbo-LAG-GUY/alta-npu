@@ -1,0 +1,13 @@
+label: LLMP-P4-N1
+cmd: /home/jordan/Documents/AI_Projects/npu-llm/bin/jb_run-21b8ac1f -n 20 --wait spin /home/jordan/Documents/AI_Projects/npu-llm/models/jb/axi-pieces/P4_nhwc.jbp
+cwd: /home/jordan/alta-npu
+start: 2026-11-29T03:48:53-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 2375
+deadline_s: 120
+journal_cursor: s=45d2c58c43d54ff9b41c83fa9ae99dc0;i=1abbda;b=52a00d16595940b9bfb763342bd62145;m=1368358be;t=661665493e782;x=d6dca9c0a66f96c5
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+ETNA_ML_SHARE_INPUT_TRANSPOSE=1
+end: 2026-11-29T03:48:55-05:00  rc: 0  wall_s: 2
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]

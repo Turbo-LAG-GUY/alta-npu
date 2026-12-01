@@ -1,0 +1,44 @@
+int8 head: 100.7 MB built in 5297 ms (bf16 table pages dropped)
+jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 24 (0 ms, MemAvailable 2034 MB)
+loading layer 2 / 24 (6529 ms, MemAvailable 1840 MB)
+loading layer 4 / 24 (13163 ms, MemAvailable 1648 MB)
+loading layer 6 / 24 (19855 ms, MemAvailable 1524 MB)
+loading layer 8 / 24 (26750 ms, MemAvailable 1376 MB)
+loading layer 10 / 24 (33449 ms, MemAvailable 1283 MB)
+loading layer 12 / 24 (40217 ms, MemAvailable 1129 MB)
+loading layer 14 / 24 (46865 ms, MemAvailable 996 MB)
+loading layer 16 / 24 (53627 ms, MemAvailable 893 MB)
+loading layer 18 / 24 (60520 ms, MemAvailable 779 MB)
+loading layer 20 / 24 (67196 ms, MemAvailable 655 MB)
+loading layer 22 / 24 (73694 ms, MemAvailable 518 MB)
+loaded + compiled 96 steps in 80422 ms
+slot 0: 1024 positions, 201.3 MB of keys + values
+slot 1: 640 positions, 125.8 MB of keys + values
+mlock: 444.8 MB of the engine's own memory locked (limit 494 MB) in 662 ms
+serve: listening on /run/user/1000/alta-chat/engine.sock {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 640], "offset_chunks": 1, "kv16": 1, "head8": 1, "max_s": 10800, "mlock_mb": 445, "kv_files": 1}
+serve: client connected
+serve: slot 0 prompt 384 tokens (384 new: 2 chunks, 1 decode steps, npu-chunk+decode) 15684 ms; 48 generated, 329.0 ms per token (stop)
+serve: slot 0 SAVE 341 SmolLM217BInstruct-c7285e3230a66ab52b5b.kv 243 ms
+serve: slot 0 prompt 474 tokens (43 new: 1 chunks, 0 decode steps, npu-chunk) 64003 ms; 36 generated, 417.7 ms per token (stop)
+serve: slot 1 prompt 547 tokens (547 new: 2 chunks, 35 decode steps, npu-chunk+decode) 111954 ms; 35 generated, 313.4 ms per token (stop)
+serve: slot 1 SAVE 529 SmolLM217BInstruct-b7a7a78f76cfdd78b8fd.kv 218 ms
+serve: slot 0 prompt 610 tokens (591 new: 3 chunks, 0 decode steps, npu-chunk) 34090 ms; 101 generated, 289.8 ms per token (stop)
+serve: slot 1 prompt 554 tokens (22 new: 0 chunks, 22 decode steps, decode) 6189 ms; 53 generated, 301.5 ms per token (stop)
+serve: slot 0 prompt 607 tokens (583 new: 2 chunks, 71 decode steps, npu-chunk+decode) 113912 ms; 61 generated, 313.5 ms per token (stop)
+serve: slot 0 prompt 458 tokens (439 new: 2 chunks, 0 decode steps, npu-chunk) 27387 ms; 55 generated, 298.0 ms per token (stop)
+serve: slot 0 SAVE 413 SmolLM217BInstruct-f68b9f455882204a1fec.kv 1803 ms
+serve: slot 0 prompt 552 tokens (40 new: 0 chunks, 40 decode steps, decode) 12913 ms; 54 generated, 302.3 ms per token (stop)
+serve: slot 0 prompt 453 tokens (37 new: 0 chunks, 37 decode steps, decode) 10387 ms; 86 generated, 311.6 ms per token (stop)
+serve: slot 0 LOAD SmolLM217BInstruct-c7285e3230a66ab52b5b.kv 1713 ms
+serve: slot 0 prompt 386 tokens (45 new: 0 chunks, 45 decode steps, decode) 13198 ms; 47 generated, 295.8 ms per token (stop)
+serve: slot 0 prompt 441 tokens (418 new: 2 chunks, 0 decode steps, npu-chunk) 26728 ms; 38 generated, 293.6 ms per token (stop)
+serve: slot 0 SAVE 396 SmolLM217BInstruct-ed6a2857c3c474fdc21f.kv 177 ms
+serve: slot 0 prompt 445 tokens (46 new: 1 chunks, 0 decode steps, npu-chunk) 16416 ms; 54 generated, 332.2 ms per token (stop)
+serve: slot 1 prompt 546 tokens (14 new: 0 chunks, 14 decode steps, decode) 4486 ms; 34 generated, 327.7 ms per token (stop)
+serve: slot 0 prompt 577 tokens (558 new: 2 chunks, 46 decode steps, npu-chunk+decode) 81130 ms; 49 generated, 311.8 ms per token (stop)
+serve: slot 0 LOAD SmolLM217BInstruct-c7285e3230a66ab52b5b.kv 1525 ms
+serve: slot 0 prompt 425 tokens (84 new: 0 chunks, 84 decode steps, decode) 26783 ms; 20 generated, 307.8 ms per token (stop)
+serve: slot 0 prompt 246 tokens (227 new: 1 chunks, 0 decode steps, npu-chunk) 31283 ms; 116 generated, 295.9 ms per token (stop)
+serve: client gone

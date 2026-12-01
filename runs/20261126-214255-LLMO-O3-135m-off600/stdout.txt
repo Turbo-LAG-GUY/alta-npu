@@ -1,0 +1,25 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 30 (0 ms, MemAvailable 1815 MB)
+loading layer 2 / 30 (592 ms, MemAvailable 1802 MB)
+loading layer 4 / 30 (1178 ms, MemAvailable 1797 MB)
+loading layer 6 / 30 (1635 ms, MemAvailable 1788 MB)
+loading layer 8 / 30 (2309 ms, MemAvailable 1783 MB)
+loading layer 10 / 30 (2868 ms, MemAvailable 1780 MB)
+loading layer 12 / 30 (3352 ms, MemAvailable 1787 MB)
+loading layer 14 / 30 (4073 ms, MemAvailable 1778 MB)
+loading layer 16 / 30 (4623 ms, MemAvailable 1770 MB)
+loading layer 18 / 30 (5158 ms, MemAvailable 1762 MB)
+loading layer 20 / 30 (5686 ms, MemAvailable 1656 MB)
+loading layer 22 / 30 (6225 ms, MemAvailable 1645 MB)
+loading layer 24 / 30 (6698 ms, MemAvailable 1640 MB)
+loading layer 26 / 30 (7312 ms, MemAvailable 1647 MB)
+loading layer 28 / 30 (7817 ms, MemAvailable 1645 MB)
+loaded + compiled 120 steps in 8285 ms
+offset-test: positions 0..856 decoded in 26450 ms (30.9 ms per token, kv16 1)
+offset-test: chunk at p0 = 600 in 1952 ms (attention 603.3 ms)
+chunk p0=600: 256 positions, KL(decode || chunk) mean 0.01 max 0.151, top-1 agree 93.0%, max |logit diff| 3.67
+{"test": "chunk p0=600", "kl_mean": 0.01, "kl_max": 0.1508, "top1": 0.9297, "max_diff": 3.67}
+offset-test: chunk at p0 = 0 in 1370 ms (attention 111.2 ms)
+chunk p0=0: 256 positions, KL(decode || chunk) mean 0.0254 max 0.577, top-1 agree 91.4%, max |logit diff| 6.89
+{"test": "chunk p0=0", "kl_mean": 0.02545, "kl_max": 0.5775, "top1": 0.9141, "max_diff": 6.889}

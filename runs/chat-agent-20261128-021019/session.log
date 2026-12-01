@@ -1,0 +1,11 @@
+02:10:19 start: SmolLM2 1.7B on npu, MemAvailable 1600 MB, swap used 1634 MB
+02:12:04 engine ready in 105 s; MemAvailable min 419 MB during the load, swap-ins 1438 pages
+02:12:05 engine: {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 640], "offset_chunks": 1, "kv16": 1, "head8": 1, "max_s": 10800}
+02:29:12 == turn 1 (1025.7 s): What does JB_HEAD8 do?
+02:29:12    plan | [{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}] | <tool_call>[{"name": "search_files", "arguments": {"query": "JB_HEAD8"}}]</tool_call> | 506.38347846700344
+02:29:12    tool | search_files | JB_HEAD8
+02:29:13    tool_done | search_files | 4 | 80.0 s
+02:29:13    engine slot 1: prompt 547 tokens, 547 new via npu-chunk+decode (2 chunks, 35 decode steps) 492110 ms; 35 generated at 287 ms/token; 502.7 s
+02:29:13    engine slot 0: prompt 617 tokens, 617 new via npu-chunk+decode (3 chunks, 1 decode steps) 325126 ms; 82 generated at 1027 ms/token; 410.2 s
+02:29:13    memory: MemAvailable min 389 MB, swap used 2922 MB, swap-ins 879539 / outs 597971 pages
+02:29:13    reply: Based on the provided notes, JB_HEAD8 is an option that can be used when starting the float model to reduce memory usage. It drops the pages of the bf16 table and uses only 101 MB of memory instead of 201 MB for each token. This option is useful in cases where a significant amount of memory needs to be saved while still maintaining performance.

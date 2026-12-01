@@ -1,0 +1,34 @@
+int8 head: 100.7 MB built in 5327 ms (bf16 table pages dropped)
+jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 24 (0 ms, MemAvailable 2033 MB)
+loading layer 2 / 24 (6776 ms, MemAvailable 1923 MB)
+loading layer 4 / 24 (13448 ms, MemAvailable 1852 MB)
+loading layer 6 / 24 (20071 ms, MemAvailable 1725 MB)
+loading layer 8 / 24 (26747 ms, MemAvailable 1569 MB)
+loading layer 10 / 24 (33534 ms, MemAvailable 1362 MB)
+loading layer 12 / 24 (40310 ms, MemAvailable 1225 MB)
+loading layer 14 / 24 (46794 ms, MemAvailable 1118 MB)
+loading layer 16 / 24 (53534 ms, MemAvailable 1021 MB)
+loading layer 18 / 24 (60233 ms, MemAvailable 942 MB)
+loading layer 20 / 24 (67029 ms, MemAvailable 828 MB)
+loading layer 22 / 24 (73752 ms, MemAvailable 740 MB)
+loaded + compiled 96 steps in 80530 ms
+slot 0: 1024 positions, 201.3 MB of keys + values
+slot 1: 640 positions, 125.8 MB of keys + values
+mlock: 444.8 MB of the engine's own memory locked (limit 494 MB) in 521 ms
+serve: listening on /run/user/1000/alta-chat/engine.sock {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 640], "offset_chunks": 1, "kv16": 1, "head8": 1, "max_s": 10800, "mlock_mb": 445}
+serve: client connected
+serve: slot 1 prompt 547 tokens (547 new: 3 chunks, 1 decode steps, npu-chunk+decode) 11129 ms; 35 generated, 366.9 ms per token (stop)
+serve: slot 0 prompt 610 tokens (610 new: 3 chunks, 1 decode steps, npu-chunk+decode) 163995 ms; 101 generated, 310.3 ms per token (stop)
+serve: slot 1 prompt 554 tokens (22 new: 0 chunks, 22 decode steps, decode) 6631 ms; 53 generated, 347.6 ms per token (stop)
+serve: slot 0 prompt 607 tokens (583 new: 2 chunks, 71 decode steps, npu-chunk+decode) 130294 ms; 82 generated, 309.2 ms per token (stop)
+serve: slot 1 prompt 546 tokens (14 new: 0 chunks, 14 decode steps, decode) 5145 ms; 34 generated, 344.4 ms per token (stop)
+serve: slot 0 prompt 56 tokens (32 new: 0 chunks, 32 decode steps, decode) 12138 ms; 69 generated, 319.6 ms per token (stop)
+serve: slot 1 prompt 548 tokens (16 new: 0 chunks, 16 decode steps, decode) 5184 ms; 35 generated, 287.0 ms per token (stop)
+serve: slot 0 prompt 617 tokens (593 new: 2 chunks, 81 decode steps, npu-chunk+decode) 178798 ms; 193 generated, 317.0 ms per token (stop)
+serve: slot 0 prompt 40 tokens (16 new: 0 chunks, 16 decode steps, decode) 6289 ms; 21 generated, 263.7 ms per token (stop)
+serve: slot 1 prompt 546 tokens (14 new: 0 chunks, 14 decode steps, decode) 4105 ms; 31 generated, 287.0 ms per token (stop)
+serve: slot 0 prompt 439 tokens (415 new: 2 chunks, 0 decode steps, npu-chunk) 32426 ms; 18 generated, 283.3 ms per token (stop)
+serve: slot 0 prompt 390 tokens (366 new: 2 chunks, 0 decode steps, npu-chunk) 5640 ms; 101 generated, 319.7 ms per token (stop)
+serve: client gone

@@ -1,0 +1,5 @@
+/dev/dri/renderD128: etnaviv
+screen 3.55 ms, compile 164.00 ms (32 ops, 16 outputs)
+{"pack": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/axi-pieces/P4_nhwc.jbp", "offline": false, "ctx": "persist", "wait": "spin", "invokes": 20, "batch": 1, "ops": 32, "compile_ms": 163.998, "first_ms": 17.293, "ms_median_after_first": 16.3518, "ctx_ms": 0.0018, "invoke_call_ms": 1.0895, "read_ms": 15.2609, "npu_ms": 15.1197, "spins_per_wait": 4848, "cpu_rows": 0, "cpu_ms": 0.0000, "cpu_gbs": 0.000, "flush_ms": 0.1015, "main_cpu": -1, "main_on_a73": 1.000, "readout_ms": 0.1386, "readout": "copy", "consume": false, "consume_sum": 0, "alt": false, "checked_invokes": 2, "bad_invokes": 0, "cpu_check": true, "diff_vs_expected_max": 1}
+etnaviv/ml: AXI SRAM: placed 4 of 4 intermediate tensors, using 512 of 1024 KiB
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261129-034912-LLMP-P4-N2
