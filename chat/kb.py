@@ -224,10 +224,34 @@ def html_to_text(h):
     return re.sub(r"[ \t]+", " ", re.sub(r"(?s)<[^>]+>", " ", h))
 
 
-def chunk(text, doc):
+# tier-0 documents (your own notes) since 2026-12-01: ~400-700 chars (~100-175 tokens). BM25's length penalty ranked
+# the 1300-char chunk that explains ETNA_ML_KEEP_IMAGE_CACHE in llm/DESIGN.md 68th of 142 matches (after the run
+# demotion; only 40 become candidates); simulated at 400/700 + bullet boundaries: 16th. Also about the size the
+# 1.7B's source budget shows of one source (~100-200 tokens)
+SMALL_CHUNK = (400, 700)
+
+
+def split_long(ln, cap):
+    """a line longer than cap -> pieces <= cap: after a sentence end, else at a space, else hard"""
+    out = []
+    while len(ln) > cap:
+        cut = max(ln.rfind(". ", 0, cap), ln.rfind("; ", 0, cap))
+        if cut < cap // 2:
+            cut = ln.rfind(" ", 0, cap)
+        if cut < cap // 2:
+            cut = cap - 1
+        out.append(ln[:cut + 1].rstrip())
+        ln = ln[cut + 1:].lstrip()
+    out.append(ln)
+    return out
+
+
+def chunk(text, doc, small=False):
     """text -> [(line, heading, chunk)], ~900 chars for prose (~220 tokens), ~1100 for code; bge-small takes 512
-    tokens, the reranker gets the first 800 chars"""
-    target, cap = (900, 1300) if doc else (1100, 1400)
+    tokens, the reranker gets the first 800 chars. small (tier-0 documents): SMALL_CHUNK, a new top-level list item
+    is a boundary too (notes are bullet lists without blank lines), and a line longer than the cap is split, not
+    cut off (otherwise 463 note lines would lose 136 KB at 700; at 1300 today 25 lose 20 KB)"""
+    target, cap = SMALL_CHUNK if small else (900, 1300) if doc else (1100, 1400)
     out, cur, n, start, head = [], [], 0, 1, ""
 
     def flush():
@@ -236,21 +260,21 @@ def chunk(text, doc):
         if len(s) >= 40:
             out.append((start, head, s))
         cur, n = [], 0
-    for i, ln in enumerate(text.splitlines(), 1):
-        if len(ln) > cap:
-            ln = ln[:cap]
-        m = re.match(r"(#{1,6})\s+(\S.*)", ln) if doc else None
-        if m:
-            flush()
-            head = m.group(2).strip()[:120]
-        if (not ln.strip() and n >= target) or (n + len(ln) > cap and cur):
-            flush()
-            if not ln.strip():
-                continue
-        if not cur:
-            start = i
-        cur.append(ln)
-        n += len(ln) + 1
+    for i, raw in enumerate(text.splitlines(), 1):
+        for k, ln in enumerate(split_long(raw, cap) if small else [raw[:cap]]):
+            m = re.match(r"(#{1,6})\s+(\S.*)", ln) if doc and k == 0 else None
+            if m:
+                flush()
+                head = m.group(2).strip()[:120]
+            item = small and doc and k == 0 and re.match(r"(- |\* |\d+\. )", ln)
+            if (not ln.strip() and n >= target) or (n + len(ln) > cap and cur) or (item and n >= target):
+                flush()
+                if not ln.strip():
+                    continue
+            if not cur:
+                start = i
+            cur.append(ln)
+            n += len(ln) + 1
     flush()
     return out
 
@@ -436,17 +460,66 @@ def add_text(db, path, text, mtime=None, tier=None):
         if tier > row[0]:                            # a copy in a higher tier (e.g. an upstream tree) wins
             db.execute("UPDATE docs SET tier=? WHERE hash=?", (tier, h))
         return h
-    name = "/".join(path.rstrip("/").split("/")[-2:])
     doc = os.path.splitext(path)[1].lower() in DOC_EXT or "://" in path
+    n = _insert_chunks(db, h, path, text, doc, small=doc and tier == 0)
+    db.execute("INSERT INTO docs(hash, tier, nchunk, prio) VALUES(?,?,?,?)", (h, tier, n, _prio(path, mtime)))
+    return h
+
+
+def _insert_chunks(db, h, path, text, doc, small):
+    """a document's chunks into chunks + fts; returns how many (chunks holding a secret are left out)"""
+    name = "/".join(path.rstrip("/").split("/")[-2:])
     n = 0
-    for ord_, (line, head, body) in enumerate(chunk(text, doc)):
+    for ord_, (line, head, body) in enumerate(chunk(text, doc, small)):
         if SECRET.search(body):
             continue
         cid = db.execute("INSERT INTO chunks(hash, ord, line) VALUES(?,?,?)", (h, ord_, line)).lastrowid
         db.execute("INSERT INTO fts(rowid, name, heading, body) VALUES(?,?,?,?)", (cid, name, head, body))
         n += 1
-    db.execute("INSERT INTO docs(hash, tier, nchunk, prio) VALUES(?,?,?,?)", (h, tier, n, _prio(path, mtime)))
-    return h
+    return n
+
+
+def rechunk_tier0(log=print, dry_run=False):
+    """re-chunk every tier-0 document from its file with the small tier-0 chunks (SMALL_CHUNK, 2026-12-01). A
+    document whose chunks already match is left alone (it keeps its vectors), so this is safe to run again; one whose
+    file changed since it was indexed is left to the next index run; virtual documents (chat://, web://) keep their
+    chunks. A re-chunked document loses its vectors and is embedded again by the next pass (kb.py index
+    --embed-only, or the nightly index)."""
+    db = connect()
+    c = cfg()
+    n_new = n_same = n_skip = old_chunks = new_chunks = 0
+    t0 = time.monotonic()
+    for (h,) in db.execute("SELECT hash FROM docs WHERE tier=0").fetchall():
+        paths = [p for (p,) in db.execute("SELECT path FROM files WHERE hash=? ORDER BY length(path)", (h,))]
+        real = [p for p in paths if "://" not in p and os.path.isfile(p)]
+        text = read_text(real[0], c["max_bytes"]) if real else None
+        if text is None or hashlib.blake2b(text.encode("utf-8", "replace"), digest_size=16).hexdigest() != h:
+            n_skip += 1
+            continue
+        path = real[0]
+        doc = os.path.splitext(path)[1].lower() in DOC_EXT
+        new = [(line, head, body) for line, head, body in chunk(text, doc, small=doc) if not SECRET.search(body)]
+        old = db.execute("SELECT c.line, f.heading, f.body FROM chunks c JOIN fts f ON f.rowid=c.id WHERE c.hash=? "
+                         "ORDER BY c.ord", (h,)).fetchall()
+        if [tuple(x) for x in old] == new:
+            n_same += 1
+            continue
+        n_new += 1
+        old_chunks += len(old)
+        new_chunks += len(new)
+        if dry_run:
+            continue
+        prio = db.execute("SELECT prio FROM docs WHERE hash=?", (h,)).fetchone()[0]
+        _drop_doc(db, h)
+        n = _insert_chunks(db, h, path, text, doc, small=doc)
+        db.execute("INSERT INTO docs(hash, tier, nchunk, prio) VALUES(?,?,?,?)", (h, 0, n, prio))
+    if not dry_run:
+        db.commit()
+        save_vectors(db)
+    log("rechunk tier 0%s: %d documents re-chunked (%d -> %d chunks, to embed again), %d already small, %d left "
+        "(file changed / virtual), %.0f s" % (" (dry run)" if dry_run else "", n_new, old_chunks, new_chunks, n_same,
+                                            n_skip, time.monotonic() - t0))
+    return n_new
 
 
 def remove_path(db, path):
@@ -717,27 +790,58 @@ class Searcher:
                 out[cid] = t
         return out
 
-    def search(self, query, k=5, use_rerank=True, n_cand=40, n_rerank=10, path_filter=None, per_doc=2):
-        """-> [dict(path, line, heading, text, score, via, copies)] best first"""
-        cand, via = {}, {}
+    def search(self, query, k=5, use_rerank=True, n_cand=40, n_rerank=10, path_filter=None, per_doc=2, exclude=(),
+               demote=(), demote_factor=0.5):
+        """-> [dict(path, line, heading, text, score, via, copies)] best first.
+        exclude: fnmatch patterns; a chunk whose every path matches is dropped from the candidate lists (3x
+        over-fetched, then cut to n_cand), so it takes no candidate slot (2026-12-01: 36 of the 74 chunks naming
+        JB_HEAD8 were old agent session logs and kept llm/DESIGN.md, ranks 72-73, out of the keyword top 40).
+        demote: fnmatch patterns; a chunk whose every path matches counts demote_factor x in each candidate list
+        (re-sorted before the cut, so it gives up its slot to a note further down) and in the final blend: ranked
+        below the notes, not removed (2026-12-01: "What does ETNA_ML_KEEP_IMAGE_CACHE do?" got only run artifacts
+        that set the variable - env.txt, summary.json, meta.txt). Limit: a note must be a candidate first. BM25's
+        length penalty ranked long note chunks last among many short files (140 chunks name ETNA_ML_KEEP_IMAGE_CACHE,
+        127 tier 1, llm/DESIGN.md's explanation at 136-139); a tier-0-only keyword list did not lift it either (still
+        last within tier 0) and cost up to 4 s a search, so it was not kept. Small tier-0 chunks (SMALL_CHUNK) fixed
+        it: keyword rank ~30, meaning rank 8, top 2 overall (2026-12-01)"""
+        cand, via, kind = {}, {}, {}
 
-        def add(ids, w, how):
-            for rank, cid in enumerate(ids):
-                cand[cid] = cand.get(cid, 0) + w / (60 + rank)
+        def classify(cid):
+            """-> "gone" (all paths excluded), "low" (all remaining paths demoted) or "ok" """
+            if cid not in kind:
+                r = self.db.execute("SELECT hash FROM chunks WHERE id=?", (cid,)).fetchone()
+                ps = [p for (p,) in self.db.execute("SELECT path FROM files WHERE hash=?", (r[0],))] if r else []
+                ps = [p for p in ps if not any(fnmatch.fnmatch(p, x) for x in exclude)]
+                kind[cid] = "gone" if not ps else \
+                    "low" if demote and all(any(fnmatch.fnmatch(p, x) for x in demote) for p in ps) else "ok"
+            return kind[cid]
+        over = 3 if exclude or demote else 1
+
+        def cut(ids, w):
+            """[(cid, contribution)]: excluded out, demoted at demote_factor, the best n_cand"""
+            if not (exclude or demote):
+                return [(c, w / (60 + r)) for r, c in enumerate(ids[:n_cand])]
+            live = [c for c in ids if classify(c) != "gone"]
+            out = [(c, w / (60 + r) * (demote_factor if kind[c] == "low" else 1.0)) for r, c in enumerate(live)]
+            return sorted(out, key=lambda x: -x[1])[:n_cand]
+
+        def add(scored, how):
+            for cid, s in scored:
+                cand[cid] = cand.get(cid, 0) + s
                 via[cid] = how if via.get(cid) in (None, how) else "both"
-        lists, specific = self._keyword(query, n_cand)
+        lists, specific = self._keyword(query, n_cand * over)
         if not specific:                             # plain question: your own files only (tiers 0 and 1)
             tiers = self._tiers({c for _, ids in lists for c in ids})
-            lists = [(w, [c for c in ids if tiers.get(c, 2) <= 1][:n_cand]) for w, ids in lists]
+            lists = [(w, [c for c in ids if tiers.get(c, 2) <= 1]) for w, ids in lists]
         for w, ids in lists:
-            add(ids, w, "keyword")
+            add(cut(ids, w), "keyword")
         V, ids = self._vectors()
         if V is not None and len(ids):
             q = embed([query], query=True)[0].astype(np.float32)
             sc = np.empty(len(ids), dtype=np.float32)
             for i in range(0, len(ids), 65536):
                 sc[i:i + 65536] = np.asarray(V[i:i + 65536], dtype=np.float32) @ q
-            add([int(ids[j]) for j in np.argsort(-sc)[:n_cand]], 1.5, "meaning")
+            add(cut([int(ids[j]) for j in np.argsort(-sc)[:n_cand * over]], 1.5), "meaning")
         hits, per = [], {}
         for cid in sorted(cand, key=lambda c: -cand[c]):
             r = self.db.execute("SELECT c.hash, c.line, f.heading, f.body FROM chunks c JOIN fts f ON f.rowid=c.id "
@@ -749,6 +853,8 @@ class Searcher:
             paths = [p for p in paths if "://" in p or (os.path.exists(p) and not denied(p))]
             if path_filter:
                 paths = [p for p in paths if fnmatch.fnmatch(p, path_filter) or p.startswith(path_filter)]
+            if exclude:
+                paths = [p for p in paths if not any(fnmatch.fnmatch(p, x) for x in exclude)]
             if not paths:
                 continue
             per[r[0]] = per.get(r[0], 0) + 1
@@ -764,6 +870,8 @@ class Searcher:
             for rank, i in enumerate(order):         # blend: the tiny reranker alone over-trusts surface words
                 hits[i]["rerank"] = rs[i]
                 hits[i]["score"] = 1 / (10 + rank) + 1 / (10 + i) + (0.03 if tiers.get(hits[i]["id"]) == 0 else 0)
+                if demote and classify(hits[i]["id"]) == "low":
+                    hits[i]["score"] *= demote_factor
             hits.sort(key=lambda h: -h["score"])
         return hits[:k]
 
@@ -812,6 +920,8 @@ def main(argv):
     a.add_argument("--path")
     sp.add_parser("stats")
     sp.add_parser("retier")
+    a = sp.add_parser("rechunk", help="tier-0 documents -> the small chunks (then: index --embed-only)")
+    a.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "index":
         index(embed_after=not a.no_embed, keywords=not a.embed_only, limit_s=a.limit_s,
@@ -827,6 +937,8 @@ def main(argv):
         print("%.2f s" % (time.monotonic() - t))
     elif a.cmd == "retier":
         retier()
+    elif a.cmd == "rechunk":
+        rechunk_tier0(dry_run=a.dry_run)
     else:
         print(json.dumps(stats(), indent=1))
 

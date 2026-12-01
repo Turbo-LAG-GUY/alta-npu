@@ -306,3 +306,83 @@ stopped after turn 1 because of swap thrash:
   7 of 11 model turns + the ack, overview and recall; wrong bits are the 1.7B's ("8 processing units", "has since
   been removed"). On a quiet board a LOAD (~1.7 s for a 340-token pack) + one chunk (~2.5 s) vs two chunks (~5 s)
   saves ~1 s; the bigger win is skipping planner + search and keeping the pack held across follow-ups.
+
+## 2026-12-01: extractive selection as combinatorial optimization (Jordan: "build both and test on the PC")
+- **`compaction.select()`**: budgeted maximum coverage (Hirao, Suzuki & Isozaki's "Automatic Summarization as a
+  Combinatorial Optimization Problem"; McDonald 2007; Gillick & Favre 2009). Value = concept weights covered once
+  (or w, w d, w d^2 ... with a decay d: saturating coverage, Lin & Bilmes 2011) + unit bonuses + adjacency x link
+  for kept neighbours. Exact branch and bound (fractional-knapsack bound over standalone values), greedy + best
+  single unit as the first incumbent, 20000-node cap (then best found, `exact` False). Matches brute force on
+  random cases incl. decay and links (test_select.py, 10 tests; all 40 chat tests pass).
+- **`salient_excerpt` (digest lines)** now uses it: each important term worth 3 once, not per match. Found on the
+  way: **IMPORTANT matched every 3+ letter word** (its capitals branch ran under re.I), so the "salient" score was a
+  word count; fixed with `(?-i:...)`. memory_lines re-picks sentences at a smaller line size instead of cutting.
+  Offline, 38 real replies, distinct important terms kept at 220 chars: 78 as shipped -> 116 regex fix alone ->
+  125 with select() (literals 23 -> 48 -> 48); at 74 chars 58 -> 64 -> 64. Only the `framework` policy and
+  `notes_source` reach the digest, so the default `clean` chat does not see this.
+- **Source block, `source_select: "optimize"` (opt-in, default stays `"window"`)**: sentences chosen across all
+  sources; query words are per-source concepts with decay 0.5, content words / literals weighted by how often they
+  sit in query-hit units, bare numbers less, adjacency only next to a query hit. Memoized per turn.
+- **PC A/B** (1.7B Q8_0 llama-server, greedy; tool results of the window arm replayed in the other, so both answer
+  from the same sources): 11 single questions with a gold fact + the 9-turn session, 2 runs. Run 1 (first
+  objective): in view 7 vs 8 of 9, in the reply 4 vs 3 of 11; run 2 (objective above): in view 7 vs 7, reply 4 vs 5.
+  **A tie.** Better: follow-ups (turns 2 / 8 "101 MB instead of 201 MB" both runs), "53 clean starts". Worse in
+  run 1: the Mesa release list and JSON number lines took the budget (fixed by the decay / query weighting).
+  The 1.7B misreads facts that are in view either way (L3 hang, Teflon cache). Selection 3-750 ms on the board
+  (with the nightly index refresh running); about half the source blocks hit the node cap.
+- **Session logs out of search_files (Jordan's yes, same day):** kb returned old `runs/chat-agent-*/session.json`
+  files, so earlier model answers came back as sources (turn 1's wrong "chunk decoder" answer was copied from one),
+  the same loop as chat://. `agent.SEARCH_EXCLUDE = ("chat://*", "*/runs/chat-agent-*/*")`, passed as
+  `kb.Searcher.search(exclude=...)`; the kb.py CLI is unchanged (Claude's lookups still see them). The exclusion
+  has to act BEFORE the candidate cut: 36 of the 74 chunks naming JB_HEAD8 are session logs, and filtering after
+  the top 40 left llm/DESIGN.md (BM25 ranks 72-73) out; now 3x over-fetch, drop, cut. "JB_HEAD8" now finds
+  chat/README.md, PROGRESS.md:2755 (101 vs 201 MB), llm/DESIGN.md:185 (int8 head); PC answers are grounded in them
+  (8-bit word table, ~50% less memory) but the 1.7B still adds "32-bit floats" and "Mesa-LLM". Other queries same.
+- **The two "misses", traced:** neither is ingestion. AXI SRAM CPU speed: the numbers (59 ns) live in PROGRESS.md,
+  the alta_sram.c header and Claude's memory note npu-axi-sram.md (search hit 3 for the plain question); the README
+  the search ranks first has no ns figures, and the planner's query missed the memory note. ETNA_ML_KEEP_IMAGE_CACHE:
+  explained in llm/DESIGN.md:99-109, but an identifier query's keyword candidates (240) are filled by short run
+  artifacts that merely set the variable (env.txt, summary.json, meta.txt, ladder scripts); no DESIGN.md chunk in
+  the top 40. Ranking: /runs/ files (LOW_VALUE_DIRS) are keyword-only but not down-weighted.
+- **Run captures ranked below the notes (Jordan's yes, same day):** `agent.SEARCH_DEMOTE = ("*/runs/*",)` ->
+  `kb.Searcher.search(demote=...)`: a chunk whose every path is a run capture counts 0.5x in each candidate list
+  (re-sorted before the cut) and in the final blend; ranked lower, never removed. Identifier questions no longer
+  lead with env.txt / summary.json / meta.txt (ETNA_ML_KEEP_IMAGE_CACHE: incident README first, then the ladder
+  scripts); the other 11 eval queries unchanged; no extra search time. **Gap left:** llm/DESIGN.md:99-109 (the
+  real explanation) is never a candidate: BM25's length penalty ranks its long chunk 136th of 140 (127 of them
+  tier-1 scripts / runs), last even among tier 0. Tried and dropped: a tier-0-only keyword list (DESIGN.md still
+  last within tier 0, +0.5-4 s a search). Next idea if wanted: shorter note chunks or a per-term "defines it"
+  signal; not built.
+- **Tests:** chat/test_search.py: a temp index (exclude everywhere, demote = note above 30 runs without removing
+  them, a run-only term still returns its run) + live search_files checks (no session logs, no run capture first
+  for the identifier questions, DESIGN.md found for JB_HEAD8; the KEEP_IMAGE_CACHE gap is an expectedFailure that
+  reports when fixed). 48 chat tests pass.
+- Data (private, includes memory-file text): ~/Documents/AI_Projects/alta-chat-data/eval/select-ab-20261201/
+  (ab_eval.py, excerpt_eval.py, ab1/ab2 json + logs, tool_rec.json to replay the same sources).
+- **Small tier-0 chunks (Jordan: "let's try smaller chunks", then "go ahead" after the backup, same night):**
+  `kb.SMALL_CHUNK = (400, 700)` (target, cap chars) for tier-0 documents only: a new chunk also starts at a top-level
+  list item once past the target, and a line longer than the cap is split at ". " / "; " / a space (`split_long`)
+  instead of cut. Tiers 1-2 keep 900/1300 and 1100/1400. Predicted first with a temp FTS5 copy (scratch
+  chunk_sim.py): DESIGN.md's FIX 1 keyword rank 136 -> ~24. `kb.py rechunk [--dry-run]` (`rechunk_tier0`) re-chunks
+  tier 0 from the files and is safe to rerun (matching chunks keep their vectors; changed files are left to the next
+  index; chat:// / web:// keep theirs): 325 documents, 6486 -> 11822 chunks, 63 already small, 13 left, 63 s.
+  Backup first: ~/Documents/AI_Projects/alta-chat-data/backup-20261201-before-rechunk/ (kb.sqlite + vecs.npy +
+  vec_ids.npy, online backup API, 283 s). Re-embedding: user unit `alta-kb-embed-rechunk` (`kb.py index
+  --embed-only`, nice 10), ~1.35 chunks/s, about 2 h; it stops if the chat engine or an NPU job starts, and the
+  nightly alta-kb-index finishes what is left. Search reads vecs.npy, saved every 10 min, so a note embedded a
+  moment ago is not in the meaning list yet.
+- **Result:** "ETNA_ML_KEEP_IMAGE_CACHE" -> llm/DESIGN.md:114 (FIX 1) first; "What does ... do?" -> second (keyword
+  rank ~30, meaning rank 8; never a candidate before). "JB_HEAD8" -> DESIGN.md:179 first (was 4th). The other 12
+  eval queries keep their notes, except the ones whose best hit is a Claude memory note (Teflon disk cache, clock,
+  freeze after power-up, AXI SRAM latency): those notes (prio 2.18) are embedded last, so until the pass ends they
+  are keyword-only and drop out of the top 4. Embedding finished 05:32 (14171 vectors, 2.6 h at 1.52 chunks/s):
+  the 16 queries then had their memory notes back (Teflon cache 1st, clock 2nd, conv 2nd, swap stall 1st, freeze
+  notes in the top 4; the AXI SRAM latency answer is README.md:140's table), KEEP_IMAGE_CACHE 1st for both
+  phrasings; 52 tests pass.
+- **This app's own tests out of search_files:** the nightly index (03:48) took chat/test_search.py in, and it holds
+  the eval questions verbatim (2 of the top 4 for the KEEP_IMAGE_CACHE question). SEARCH_EXCLUDE adds
+  `*/alta-npu/chat/test_*.py`. test_search.py: the KEEP_IMAGE_CACHE check is a normal test now (both phrasings) and
+  "own answers" also checks the test files. 52 chat tests pass.
+- **Rollback:** `systemctl --user stop alta-kb-embed-rechunk`; restore the three backup files into alta-chat-data
+  (delete kb.sqlite-wal / -shm first); in kb.py `add_text` pass `small=False` (or set SMALL_CHUNK to (900, 1300)).
+  Files indexed since the backup are picked up again by the next index run.

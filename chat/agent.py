@@ -20,6 +20,7 @@ Planner test (x86 PC, SmolLM2-1.7B Q8_0, greedy): ~27/32 correct routing with th
 CLI test:  agent.py --llama http://127.0.0.1:18080 "question" ["follow-up" ...]
 """
 import concurrent.futures as cf
+from collections import Counter
 import json
 import os
 import re
@@ -121,7 +122,8 @@ def tools_json(topics):
 
 def load_settings():
     s = dict(tools=True, web="on", topics=DEFAULT_TOPICS, sources_tokens=None, k_files=4, k_web=4, fetch_pages=3,
-             recent_policy="clean", release_search_models="auto", packs="on", kv_cache="on", pack_tokens=None)
+             recent_policy="clean", release_search_models="auto", packs="on", kv_cache="on", pack_tokens=None,
+             source_select="window")
     try:
         s.update(json.load(open(AGENT_CONFIG)))
     except (OSError, ValueError):
@@ -397,11 +399,21 @@ class Agent:
                     break
         return out
 
+    # not knowledge, the model's own earlier answers: saved chats (chat://; an earlier test chat's wrong answer came
+    # back as a source and the model repeated it, 2026-11-28; this chat's turns come back through recall instead) and
+    # agent session logs (runs/chat-agent-*: 2026-12-01 PC A/B, "What does JB_HEAD8 do?" got 4 old session.json
+    # files as its sources and the 1.7B repeated their wrong "chunk decoder" answer) and this app's own tests (they
+    # hold the eval questions verbatim: after the nightly index took test_search.py in, it took 2 of the top 4 for
+    # "What does ETNA_ML_KEEP_IMAGE_CACHE do?" and 1 for "What does JB_HEAD8 do?", 2026-12-01)
+    SEARCH_EXCLUDE = ("chat://*", "*/runs/chat-agent-*/*", "*/alta-npu/chat/test_*.py")
+    # run captures (env.txt, summary.json, meta.txt, stdout ...) rank below the notes, not out: an identifier query's
+    # keyword slots went to files that merely set the variable (2026-12-01, ETNA_ML_KEEP_IMAGE_CACHE), but a question
+    # only a run answers still gets its run
+    SEARCH_DEMOTE = ("*/runs/*",)
+
     def search_files(self, query, question):
-        # saved chats (chat://) are not knowledge: an earlier test chat's wrong answer came back as a source and the
-        # model repeated it (2026-11-28); this chat's turns come back through recall instead
-        hits = [h for h in self._searcher().search(query, k=self.s["k_files"] + 3)
-                if not h["path"].startswith("chat://")][:self.s["k_files"]]
+        hits = self._searcher().search(query, k=self.s["k_files"], exclude=self.SEARCH_EXCLUDE,
+                                       demote=self.SEARCH_DEMOTE)
         return [dict(kind="file", title=h["path"].replace(kb.HOME, "~") + ":%d" % h["line"],
                      ref=h["path"], line=h["line"], text=h["text"]) for h in hits]
 
@@ -587,6 +599,150 @@ class Agent:
         return -1
 
     def _sources_block(self, sources, budget):
+        """the numbered sources within budget tokens. source_select "window" (default): one stretch per source, cut
+        around the first query word; "optimize" (2026-12-01, opt-in): the sentences chosen across all sources by
+        compaction.select(). PC A/B 2026-12-01 (1.7B Q8_0 greedy, same sources both arms, 2 runs): a tie overall
+        (answer in view 15 vs 14 of 18, right fact in the reply 8 vs 8 of 22), better on follow-ups, worse on some
+        lists. Memoized: compaction renders the same turn many times."""
+        mode = self.s.get("source_select", "window")
+        key = (mode, budget, self._query_words, tuple((s.get("title"), s.get("text")) for s in sources))
+        memo = self.__dict__.setdefault("_block_memo", {})
+        if key not in memo:
+            text = (self._sources_block_select if mode == "optimize" else self._sources_block_window)(sources, budget)
+            if len(memo) >= 16:
+                memo.pop(next(iter(memo)))
+            memo[key] = (text, [s.get("n") for s in sources])
+        text, nums = memo[key]
+        for s, n in zip(sources, nums):
+            if n is None:
+                s.pop("n", None)
+            else:
+                s["n"] = n
+        return text
+
+    # source_select "optimize": units = sentences / lines (long ones split, tiny ones merged). Concepts, all scaled by
+    # the source's rank prior (1, 0.74, 0.59, ...):
+    #  - each query word, per source, with diminishing returns (1, 1/2, 1/4 ... for its 1st, 2nd, 3rd unit): the
+    #    best passages of each source get the pull, a list repeating the word does not take the budget (first PC
+    #    A/B 2026-12-01: 45 lines of "26.x.y release notes" pushed out "Current release: 26.3.1");
+    #  - content words and literals (paths, identifiers, versions; bare numbers less), counted once across the block,
+    #    weighted by how often they appear in units that hit the query (first A/B: JSON number lines of a run log
+    #    won over the line that answered);
+    # +0.5 for a source's first unit (its title / heading); neighbours kept together earn ADJ (fewer "..." gaps)
+    UNIT_WORDS, UNIT_MIN_TOK, ADJ, Q_DECAY = 40, 6, 0.4, 0.5
+    Q_WEIGHT, Q_IDENT_WEIGHT, LEAD_BONUS, WORD_WEIGHT, LITERAL_WEIGHT, NUMBER_WEIGHT = 2.0, 3.0, 0.5, 0.15, 0.6, 0.25
+
+    def _units(self, body):
+        """text -> [[text, ends_line]] in order"""
+        raw = []
+        for line in body.split("\n"):
+            parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", line) if p.strip()]
+            for j, p in enumerate(parts):
+                ws = p.split(" ")
+                pieces = [" ".join(ws[a:a + self.UNIT_WORDS]) for a in range(0, len(ws), self.UNIT_WORDS)]
+                for k, piece in enumerate(pieces):
+                    raw.append([piece, j == len(parts) - 1 and k == len(pieces) - 1])
+        out = []
+        for txt, eol in raw:                          # a tiny unit (a heading, a code line) joins the next one
+            if out and self.ntok(out[-1][0]) < self.UNIT_MIN_TOK:
+                out[-1][0] += ("\n" if out[-1][1] else " ") + txt
+                out[-1][1] = eol
+            else:
+                out.append([txt, eol])
+        return out
+
+    def _sources_block_select(self, sources, budget):
+        heads, bodies = [], []
+        for i, s in enumerate(sources, 1):
+            heads.append("[%d] (from %s)" % (i, s["title"]))
+            bodies.append(re.sub(r"[ \t]+", " ", s["text"]).strip())
+        whole = "\n\n".join(h + "\n" + b for h, b in zip(heads, bodies))
+        if self.ntok(whole) <= budget:                # everything fits: nothing to choose
+            for i, s in enumerate(sources, 1):
+                s["n"] = i
+            return whole
+        qstem = [(w, w[:max(4, len(w) - 2)], self.Q_IDENT_WEIGHT if re.search(r"[_\d]", w) else self.Q_WEIGHT)
+                 for w in self._query_words if len(w) >= 3]
+        stop = kb.STOP | compaction.STOP
+        units, texts, weights, decay = [], [], {}, {}
+        for r, b in enumerate(bodies):
+            prior = 1.0 / (1.0 + 0.35 * r)
+            for pos, (txt, eol) in enumerate(self._units(b)):
+                toks = set(re.findall(r"[a-z0-9_]{3,}", txt.lower()))
+                qs = {"Q%d:%s" % (r, w): wq * prior for w, st, wq in qstem if any(t.startswith(st) for t in toks)}
+                weights.update(qs)
+                decay.update(dict.fromkeys(qs, self.Q_DECAY))
+                lits = {"L:" + x.lower() for x in compaction.literals(txt)} | \
+                       {"L:" + m.group(0).lower() for m in re.finditer(r"\b[A-Z][A-Z0-9_]{2,}\b|\b\w+_\w+\b", txt)}
+                words = {"W:" + t for t in toks if t not in stop and not t.isdigit()}
+                units.append(dict(cost=self.ntok(txt) + 1, group=r, pos=pos, prior=prior, hit=bool(qs),
+                                  link=prior * bool(qs), concepts=set(qs) | lits | words,
+                                  bonus=prior * (self.LEAD_BONUS if pos == 0 else 0) + 0.05))
+                texts.append((txt, eol))
+        seen, hits, top = Counter(), Counter(), {}
+        for u in units:
+            for c in u["concepts"]:
+                if c[0] != "Q":
+                    seen[c] += 1
+                    hits[c] += u["hit"]
+                    top[c] = max(top.get(c, 0.0), u["prior"])
+        for c, n in seen.items():
+            base = self.WORD_WEIGHT if c[0] == "W" else \
+                self.NUMBER_WEIGHT if re.fullmatch(r"L:[\d.,:/%-]+", c) else self.LITERAL_WEIGHT
+            weights[c] = base * top[c] * (0.25 + 0.75 * hits[c] / n)
+        last = {}
+        for u in units:
+            last[u["group"]] = u["pos"]
+
+        def render(picked):
+            by = {}
+            for i in picked:
+                by.setdefault(units[i]["group"], []).append(i)
+            out, k = [], 0
+            for r, idx in sorted(by.items()):
+                k += 1
+                sources[r]["n"] = k
+                parts = ["... "] if units[idx[0]]["pos"] > 0 else []
+                for a, i in enumerate(idx):
+                    if a:
+                        p = idx[a - 1]
+                        if units[i]["pos"] == units[p]["pos"] + 1:
+                            parts.append("\n" if texts[p][1] else " ")
+                        else:
+                            parts.append("\n... " if texts[p][1] else " ... ")
+                    parts.append(texts[i][0])
+                if units[idx[-1]]["pos"] < last[r]:
+                    parts.append(" ...")
+                out.append("[%d] (from %s)\n%s" % (k, sources[r]["title"], "".join(parts)))
+            for r, s in enumerate(sources):
+                if r not in by:
+                    s.pop("n", None)
+            return "\n\n".join(out)
+
+        groups = sorted(set(u["group"] for u in units))
+        room, text = budget, ""
+        for _ in range(6):
+            fixed = sum(self.ntok(heads[r]) + 6 for r in groups)       # header, separators, "..." markers
+            cand = [i for i, u in enumerate(units) if u["group"] in groups]
+            sel = compaction.select([units[i] for i in cand], max(0, room - fixed), weights=weights,
+                                    adjacency=self.ADJ, decay=decay)
+            self._last_selection = sel
+            picked = [cand[j] for j in sel.picked]
+            got = {}
+            for i in picked:
+                got[units[i]["group"]] = got.get(units[i]["group"], 0) + units[i]["cost"]
+            thin = [r for r in groups if got.get(r, 0) < 20]           # a source with a scrap: not worth its header
+            if thin and len(thin) < len(groups):
+                groups = [r for r in groups if r not in thin]
+                continue
+            text = render(picked)
+            over = self.ntok(text) - budget
+            if over <= 0:
+                return text
+            room -= over + 2
+        return text or render(picked)
+
+    def _sources_block_window(self, sources, budget):
         out, used = [], 0
         # ~4 sources share the budget; the best one (they come best-first) gets a double share: 2026-11-29 turn 4,
         # the right incident note was [1] but its ~100 tokens stopped before the analysis, and the 1.7B answered from

@@ -27,6 +27,7 @@ to a 1024-token context and a 1.7B model:
 Messages: dicts {"role": "system" | "user" | "assistant", "content": str, "sources": [ {title, text, ...} ]
 (user only, optional), any other keys are carried along}. Sources are this app's tool output.
 """
+import bisect
 import copy
 import json
 import os
@@ -41,7 +42,9 @@ SHRINK_MARK = " ...[older source text compacted]... "
 IMPORTANT = re.compile(r"\b(must|never|always|error|errors|fail|failed|failure|decided|decision|warning|hang|hung|"
                        r"crash|stop|stopped|pass|passed|because|version|release|price|cost|caused?|fixed?|broke|"
                        r"don't|do not|remember|prefer|allerg\w*|password|deadline)\b|[~/][\w.-]+/[\w./-]+|"
-                       r"\b\d[\d.,:/-]*\w*|\b[A-Z][A-Z0-9_]{2,}\b|\b\w+_\w+\b", re.I)
+                       r"\b\d[\d.,:/-]*\w*|(?-i:\b[A-Z][A-Z0-9_]{2,}\b)|\b\w+_\w+\b", re.I)
+# (?-i:...): capitals only. Under re.I alone that branch matched every word of 3+ letters (fixed 2026-12-01), so the
+# salient score had been a word count
 CRITICAL = re.compile(r"\b(fail|failed|error|http|test|token|port|blocked|must|never|hang|hung|stop|crash)\b", re.I)
 LITERAL = re.compile(r"https?://\S+|(?:[~.]?/)?[\w.-]+(?:/[\w.-]+){2,}|\b[0-9a-f]{12,}\b|\b\d[\w.,:/%-]*")
 STOP = set("a an the and or but if of to in on at by for with from as is are was were be been it its this that "
@@ -71,27 +74,140 @@ def sentences(text):
     return out
 
 
+class Selection:
+    def __init__(self, picked, value, exact, nodes):
+        self.picked, self.value, self.exact, self.nodes = picked, value, exact, nodes
+
+    def __repr__(self):
+        return "Selection(%s, value %.2f, %s, %d nodes)" % (self.picked, self.value,
+                                                            "exact" if self.exact else "best found", self.nodes)
+
+
+def select(units, budget, weights=None, default_weight=1.0, adjacency=0.0, decay=None, max_nodes=20000):
+    """extractive summarization as a combinatorial optimization problem (Hirao, Suzuki & Isozaki, "Automatic
+    Summarization as a Combinatorial Optimization Problem"; McDonald 2007; Gillick & Favre 2009): the subset of units
+    whose total cost fits the budget and whose value is largest, where
+        value = the weights of the concepts covered, each concept counted ONCE (saying a fact twice earns nothing)
+                or, with decay d for that concept, w + w d + w d^2 ... for its 1st, 2nd, 3rd unit (saturating
+                coverage, as in Lin & Bilmes 2011: a query word in many units keeps some pull, but a list repeating
+                it cannot take the whole budget)
+              + the units' own bonuses
+              + adjacency x max(link) for every kept pair of neighbours (same group, pos and pos + 1: "it" keeps its
+                referent; link 0 on both = no reward, so a run of filler earns nothing for being contiguous)
+    units: [dict(cost=int > 0, bonus=float >= 0, concepts=iterable, group=any, pos=int or None, link=0..1 (1))];
+    weights: {concept: weight >= 0}, default_weight for concepts not in it; decay: {concept: 0 <= d < 1} (default 0).
+    Exact depth-first branch and bound: units in order of standalone value per cost, bound = value so far + the
+    fractional knapsack of the undecided units' standalone values (each over-estimates its marginal gain, so the
+    bound never cuts off the optimum); the first incumbent is the greedy solution (best marginal gain per cost) or
+    the best single unit, whichever is worth more. max_nodes caps the search: the best solution found so far then
+    comes back with exact False. Deterministic (ties: the earlier unit)."""
+    n = len(units)
+    wt = weights or {}
+    cons = [tuple(dict.fromkeys(u.get("concepts") or ())) for u in units]
+    cw = [[wt.get(c, default_weight) for c in cs] for cs in cons]
+    dk = [[(decay or {}).get(c, 0.0) for c in cs] for cs in cons]
+    cost = [max(1, int(u["cost"])) for u in units]
+    bonus = [float(u.get("bonus", 0.0)) for u in units]
+    nbrs = [[] for _ in range(n)]
+    if adjacency:
+        at = {(u.get("group"), u["pos"]): i for i, u in enumerate(units) if u.get("pos") is not None}
+        for i, u in enumerate(units):
+            j = at.get((u.get("group"), u["pos"] + 1)) if u.get("pos") is not None else None
+            if j is not None:
+                pw = adjacency * max(units[i].get("link", 1.0), units[j].get("link", 1.0))
+                nbrs[i].append((j, pw))
+                nbrs[j].append((i, pw))
+    alone = [bonus[i] + sum(cw[i]) + sum(pw for _, pw in nbrs[i]) for i in range(n)]
+    covered, chosen = Counter(), set()
+
+    def gain(i):
+        return bonus[i] + sum(w * d ** covered[c] for c, w, d in zip(cons[i], cw[i], dk[i])) + \
+            sum(pw for j, pw in nbrs[i] if j in chosen)                 # (0.0 ** 0 == 1: plain coverage)
+
+    def take(i):
+        chosen.add(i)
+        covered.update(cons[i])
+
+    def drop(i):
+        chosen.discard(i)
+        covered.subtract(cons[i])
+
+    # the first incumbent: greedy by marginal gain per cost, against the best single unit
+    used, val = 0, 0.0
+    while True:
+        best, bi = 0.0, -1
+        for i in range(n):
+            if i not in chosen and used + cost[i] <= budget:
+                g = gain(i) / cost[i]
+                if g > best + 1e-12:
+                    best, bi = g, i
+        if bi < 0:
+            break
+        val += gain(bi)
+        used += cost[bi]
+        take(bi)
+    inc_val, inc = val, sorted(chosen)
+    for i in list(chosen):
+        drop(i)
+    single = max((i for i in range(n) if cost[i] <= budget), key=lambda i: (bonus[i] + sum(cw[i]), -i), default=None)
+    if single is not None and bonus[single] + sum(cw[single]) > inc_val + 1e-9:
+        inc_val, inc = bonus[single] + sum(cw[single]), [single]
+
+    order = sorted(range(n), key=lambda i: (-alone[i] / cost[i], i))
+    pc, pv = [0], [0.0]
+    for i in order:
+        pc.append(pc[-1] + cost[i])
+        pv.append(pv[-1] + alone[i])
+    state = dict(nodes=0, exact=True, val=inc_val, sel=inc)
+
+    def dfs(k, value, used):
+        state["nodes"] += 1
+        if value > state["val"] + 1e-9:
+            state["val"], state["sel"] = value, sorted(chosen)
+        if k == n or not state["exact"]:
+            return
+        if state["nodes"] > max_nodes:
+            state["exact"] = False
+            return
+        room = budget - used
+        m = bisect.bisect_right(pc, pc[k] + room) - 1          # the undecided units that fit whole, in ratio order
+        bound = pv[m] - pv[k]
+        if m < n:
+            j = order[m]
+            bound += (pc[k] + room - pc[m]) * alone[j] / cost[j]
+        if value + bound <= state["val"] + 1e-9:
+            return
+        i = order[k]
+        if cost[i] <= room:
+            g = gain(i)
+            take(i)
+            dfs(k + 1, value + g, used + cost[i])
+            drop(i)
+        dfs(k + 1, value, used)
+
+    dfs(0, 0.0, 0)
+    return Selection(state["sel"], state["val"], state["exact"], state["nodes"])
+
+
 def salient_excerpt(text, max_chars):
-    """the sentences that matter, within max_chars, in their original order: +3 per important match, +2 for the first
-    and the last sentence, +1 for a question"""
+    """the sentences that matter, within max_chars, in their original order, chosen by select(): every distinct
+    important term (IMPORTANT: numbers, paths, identifiers, failure / decision words) is worth 3 ONCE however many
+    sentences repeat it, +2 for the first and the last sentence, +1 for a question. (Until 2026-12-01 a greedy pass
+    added up the matches per sentence: long sentences won by length, and a fact said twice counted twice.)"""
     text = re.sub(r"[ \t]+", " ", text).strip()
     if len(text) <= max_chars:
         return text
     ss = sentences(text)
     if not ss:
         return text[:max_chars]
-    scored = []
-    for i, s in enumerate(ss):
-        sc = 3 * len(IMPORTANT.findall(s)) + (2 if i in (0, len(ss) - 1) else 0) + (1 if s.endswith("?") else 0)
-        scored.append((sc, -i, i, s))
-    keep, used = [], 0
-    for sc, _, i, s in sorted(scored, reverse=True):
-        if used + len(s) + 1 <= max_chars:
-            keep.append(i)
-            used += len(s) + 1
+    # +0.05 a sentence: room left over still takes the plain sentences, as the greedy pass did
+    units = [dict(cost=len(s) + 1, concepts=[m.group(0).lower() for m in IMPORTANT.finditer(s)],
+                  bonus=(2 if i in (0, len(ss) - 1) else 0) + (1 if s.endswith("?") else 0) + 0.05)
+             for i, s in enumerate(ss)]
+    keep = select(units, max_chars + 1, default_weight=3.0).picked   # n sentences + (n - 1) spaces <= max_chars
     if not keep:                                      # one huge sentence: its start
         return ss[0][:max(20, max_chars - 3)] + "..."
-    return " ".join(ss[i] for i in sorted(keep))
+    return " ".join(ss[i] for i in keep)
 
 
 def shrink(text, max_chars):
@@ -123,22 +239,26 @@ def split_groups(msgs):
 
 def memory_lines(older, budget, count_text, max_line_chars=220):
     """the deterministic digest of older groups: one '- Label: excerpt' line per message (+ a sources line), the
-    newest half kept, the earlier span sampled evenly when they don't fit"""
-    lines = []
-    for g in older:
-        for m in g:
-            label = {"user": "User", "assistant": "Agent"}.get(m["role"], m["role"].title())
-            body = salient_excerpt(m.get("content", ""), max_line_chars)
-            if body:
-                lines.append("- %s: %s" % (label, body))
-            if m.get("sources"):
-                names = sorted({s.get("title", "?").split(":")[0] for s in m["sources"]})[:4]
-                lines.append("- Sources read: %s" % "; ".join(names))
+    newest half kept, the earlier span sampled evenly when they don't fit. A smaller line size picks the sentences
+    again (salient_excerpt at that size; until 2026-12-01 the lines were cut off at the new size)."""
+    def build(size):
+        out = []
+        for g in older:
+            for m in g:
+                label = {"user": "User", "assistant": "Agent"}.get(m["role"], m["role"].title())
+                body = salient_excerpt(m.get("content", ""), size)
+                if body:
+                    out.append("- %s: %s" % (label, body))
+                if m.get("sources"):
+                    names = sorted({s.get("title", "?").split(":")[0] for s in m["sources"]})[:4]
+                    out.append("- Sources read: %s" % "; ".join(names))
+        return out
+    lines = build(max_line_chars)
     if not lines:
         return []
     while max_line_chars > 60 and count_text("\n".join(lines)) > budget:
         max_line_chars = int(max_line_chars * 0.7)
-        lines = [ln if len(ln) <= max_line_chars + 12 else ln[:max_line_chars + 9] + "..." for ln in lines]
+        lines = build(max_line_chars)
     if count_text("\n".join(lines)) <= budget:
         return lines
     n = len(lines)
