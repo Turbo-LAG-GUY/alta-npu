@@ -1,0 +1,13 @@
+[Unit]
+Description=Alta memwatch: warns about swap stalls before they happen (~/alta-npu/memwatch/README.md)
+Documentation=file://%h/alta-npu/memwatch/README.md
+
+[Service]
+Environment=MEMWATCH_DATA=%h/Documents/AI_Projects/memwatch-data
+ExecStart=%h/alta-npu/memwatch/bin/memwatchd --data ${MEMWATCH_DATA} --state %t/memwatch --model %h/alta-npu/memwatch/model.txt --hook %h/alta-npu/memwatch/on-level
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

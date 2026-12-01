@@ -1,0 +1,9 @@
+# memwatch model v1 - written by memwatch.py on 2026-11-29 01:46:28
+# starting model: MemAvailable minus CmaFree only (the npu-observe history has nothing else), fit on 208 one-second captures (9 stalled, from the NPU/LLM runs)
+# leave-one-day-out AUC 0.834; at danger 0.80: warned before 8/9 stalls, median 39 s ahead, false alarm in 4.5% of calm runs
+# replace with: memwatch.py train (uses memwatchd's swap-in, refault, I/O-wait and probe features)
+name bootstrap-observe-20261129
+bias 4.609428
+w avail_nc -19.050987
+watch 0.300
+danger 0.800

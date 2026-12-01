@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# on-level NEW OLD RISK STATE.json - run by memwatchd on every level change (ok / watch / danger / thrashing),
+# and with NEW = start / stop when the daemon starts or exits.
+#   danger or thrashing: desktop notification (at most one per NOTIFY_GAP_S) and pause the background helpers in
+#                        PAUSE_UNITS (systemctl --user freeze; only ones that are running). Each pause also gets a
+#                        transient timer that resumes it after MAX_PAUSE_MIN, even if memwatchd dies.
+#   back to ok, start, stop: resume everything this hook paused.
+#   watch: logged only.
+# Never pauses the chat engine (alta-chat-engine: it can have NPU jobs in flight) or anything not listed.
+# Settings: ~/.config/alta-memwatch.conf (PAUSE_UNITS, NOTIFY, NOTIFY_GAP_S, MAX_PAUSE_MIN).
+NEW=${1:-?} OLD=${2:-?} RISK=${3:-0} SJ=${4:-}
+PAUSE_UNITS="alta-kb-index.service alta-kb-embed-bg.service"
+NOTIFY=1; NOTIFY_GAP_S=600; MAX_PAUSE_MIN=15
+CONF=${MEMWATCH_CONF:-$HOME/.config/alta-memwatch.conf}
+[ -r "$CONF" ] && . "$CONF"
+ST=${SJ%/*}; [ -n "$SJ" ] && [ "$ST" != "$SJ" ] || ST=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/memwatch
+LOG=${MEMWATCH_DATA:-$HOME/Documents/AI_Projects/memwatch-data}/events.log
+FROZEN=$ST/paused
+mkdir -p "$ST" "${LOG%/*}"
+
+up() { local u r; read -r u r < /proc/uptime; echo "${u%.*}"; }
+js() { grep -o "\"$1\":[^,}]*" "$SJ" 2>/dev/null | head -1 | cut -d: -f2 | tr -d '"'; }
+log() { echo "$(date '+%F %T') up=$(up) $*" >> "$LOG"; }
+notify() {   # urgency title body
+  [ "$NOTIFY" = 1 ] && command -v notify-send >/dev/null || return 0
+  timeout 10 notify-send -u "$1" -a "Memory watch" "$2" "$3" >/dev/null 2>&1 &
+}
+resume_all() {
+  local u done=
+  [ -f "$FROZEN" ] || return 0
+  while read -r u; do
+    [ -n "$u" ] || continue
+    systemctl --user thaw "$u" >/dev/null 2>&1 && done="$done $u"
+  done < "$FROZEN"
+  rm -f "$FROZEN"
+  [ -n "$done" ] && log "resumed:$done"
+  return 0
+}
+
+case $NEW in
+  start|stop)
+    resume_all; log "memwatchd $NEW" ;;
+  danger|thrashing)
+    paused=
+    for u in $PAUSE_UNITS; do
+      grep -qx "$u" "$FROZEN" 2>/dev/null && continue
+      systemctl --user is-active --quiet "$u" || continue
+      if systemctl --user freeze "$u" >/dev/null 2>&1; then
+        echo "$u" >> "$FROZEN"; paused="$paused $u"
+        systemd-run --user --collect --quiet --on-active="${MAX_PAUSE_MIN}m" --unit="alta-memwatch-resume-$(up)-${u%.service}" \
+          systemctl --user thaw "$u" >/dev/null 2>&1 || true
+      fi
+    done
+    log "$OLD -> $NEW risk=$RISK memavail=$(js memavail_mb)MB outside_cma=$(js avail_nocma_mb)MB swapin=$(js swapin_pages_s)/s blocked=$(js blocked) probe=$(js probe_ms)ms paused:${paused:- none}"
+    last=$(cat "$ST/last_notify" 2>/dev/null || echo -100000)
+    if [ $(( $(up) - last )) -ge "$NOTIFY_GAP_S" ]; then
+      up > "$ST/last_notify"
+      if [ "$NEW" = thrashing ]; then title="Memory: the board is swapping hard now"
+      else title="Memory: a swap stall is likely within about a minute"; fi
+      notify critical "$title" "$(js avail_nocma_mb) MB left outside the CMA pool, swap-in $(js swapin_pages_s) pages/s. Close a browser tab or another big program now.${paused:+ Paused for now:$paused}"
+    fi ;;
+  ok)
+    resume_all
+    log "$OLD -> ok risk=$RISK memavail=$(js memavail_mb)MB" ;;
+  *)
+    log "$OLD -> $NEW risk=$RISK memavail=$(js memavail_mb)MB outside_cma=$(js avail_nocma_mb)MB" ;;
+esac
+exit 0
