@@ -1,0 +1,210 @@
+#!/bin/bash
+# display-wake-guard v2 - installed by Alta root step 281 (source: ~/alta-npu/system/display-wake-guard).
+# Runs as root from display-wake-guard.service. Watches the contiguous memory pool (CMA) that the TV's screen
+# buffers come from:
+#   1. Logs how much of the pool drivers really hold (debugfs), the TV output's power state and DRM device
+#      events, so a leak can be matched to what triggered it (log: /var/log/display-wake-guard.log).
+#   2. Login screen leaking (gdm's gnome-shell on the TV keeps sets of screen buffers it no longer uses; they
+#      are freed only when it exits): when it holds LEAK_SETS sets above its own starting level for PERSIST_S
+#      seconds, or a screen-buffer allocation fails while drivers hold the pool, it ends only the login screen's
+#      session (loginctl terminate-session) and gdm starts a fresh one. If none comes back within 30 s and no
+#      user session is on the TV, it restarts the display manager. At most once per RESTART_GAP_S; after two
+#      restarts that free nothing, it stops restarting for this boot.
+#   3. Your own TV session leaking: logs and sends a desktop notification (restarting it would log you out).
+#   4. A failure while drivers hold little of the pool (program pages lent from it could not be moved out):
+#      compacts memory; drops file caches at most once per DROP_GAP_S.
+# v1 dropped all file caches on every failure (3585 times on 2026-11-23), which can't free screen buffers.
+# Settings: /etc/default/display-wake-guard. Times are uptime seconds (the board has no clock chip).
+
+S=${GUARD_SYS:-/sys}; P=${GUARD_PROC:-/proc}; RUN=${GUARD_RUN:-/run}
+LOG=${GUARD_LOG:-/var/log/display-wake-guard.log}
+CONF=${GUARD_CONF:-/etc/default/display-wake-guard}
+TICK=${GUARD_TICK:-2}; WAIT=${GUARD_WAIT:-2}; MAXT=${GUARD_MAX_TICKS:-0}
+
+RESTART_GREETER=1       # 1 = restart the login screen when it leaks; 0 = log only
+LEAK_SETS=2             # act after this many leaked sets
+SET_PAGES=8292          # one leaked set as measured on the Alta: 8292 pages = 32.4 MiB (4 screen buffers)
+BUF_PAGES=2073          # one 1080p screen buffer (8.1 MiB)
+GREETER_BASE_MAX=16384  # the login screen's starting level is never counted above 64 MiB (16 boot + ~33 own)
+PERSIST_S=30            # a leak must last this long before acting
+RESTART_GAP_S=900       # at most one login-screen restart per 15 min
+DROP_GAP_S=600          # at most one cache drop per 10 min (only for failures the drivers did not cause)
+NOTIFY_USER=1           # desktop notification when a user's own TV session leaks
+NOTIFY_GAP_S=3600
+PERIODIC_S=600
+[ -r "$CONF" ] && . "$CONF"
+
+PGK=$(( $(getconf PAGESIZE 2>/dev/null || echo 4096) / 1024 ))
+rd() { local v; { read -r v < "$1"; } 2>/dev/null; [ -n "$v" ] && echo "$v" || echo "${2-}"; }
+up() { local u r; { read -r u r < "$P/uptime"; } 2>/dev/null; echo "${u%.*}"; }
+mi() { echo $(( ${1:-0} * PGK / 1024 )); }
+mem() { awk -v k="$1:" '$1==k{print $2}' "$P/meminfo" 2>/dev/null; }
+log() { echo "$(date '+%F %T') $1 up=$(up) ${*:2}" >> "$LOG"; }
+
+C=; for f in "$S"/kernel/mm/cma/*/alloc_pages_fail; do
+  [ -r "$f" ] && { C=${f%/alloc_pages_fail}; break; }; done
+if [ -z "$C" ]; then
+  logger -t display-wake-guard "no CMA area in $S/kernel/mm/cma, nothing to watch"
+  exit 0
+fi
+N=${C##*/}
+D=$S/kernel/debug/cma/$N; [ -d "$D" ] || D=$S/kernel/debug/cma/cma-$N
+fails() { rd "$C/alloc_pages_fail" 0; }
+used() { rd "$D/used"; }
+maxchunk() { rd "$D/maxchunk"; }
+COUNT=$(rd "$D/count"); [ -n "$COUNT" ] || COUNT=$(( $(mem CmaTotal) / PGK ))
+CONN=; for c in "$S"/class/drm/card*-HDMI-A-*; do [ -e "$c/dpms" ] && { CONN=$c; break; }; done
+dpms() { [ -n "$CONN" ] && echo "$(rd "$CONN/dpms" '?')/$(rd "$CONN/enabled" '?')" || echo '?'; }
+
+lc() { timeout 10 loginctl "$@" 2>/dev/null; }
+tv_active() { lc show-seat seat0 -p ActiveSession --value; }
+sprop() { [ -n "$1" ] && lc show-session "$1" -p "$2" --value; }
+on_tv() { local s; for s in $(lc show-seat seat0 -p Sessions --value); do
+  [ "$(sprop "$s" Class)" = "$1" ] && { echo "$s"; return; }; done; }
+tvdesc() { local a; a=$(tv_active); [ -n "$a" ] && echo "$(sprop "$a" Class):$a($(sprop "$a" Name))" || echo none; }
+snap() {
+  log "$1" "CmaFree=$(mem CmaFree)kB MemFree=$(mem MemFree)kB SwapFree=$(mem SwapFree)kB" \
+      "cma_used_pages=$(used) cma_maxchunk_pages=$(maxchunk) fail_pages=$(fails) tv=$(tvdesc) dpms=$(dpms) ${*:2}"
+}
+
+restart_greeter() {
+  local s=$1 why=$2 before after i new=
+  before=$(used)
+  snap RESTART-GREETER "session=$s reason=\"$why\""
+  logger -t display-wake-guard "login screen (session $s): $why - restarting it to free its screen buffers"
+  lc terminate-session "$s"
+  last_restart=$(up)
+  for i in $(seq 1 15); do
+    sleep "$WAIT"
+    new=$(on_tv greeter); [ -n "$new" ] && [ "$new" != "$s" ] && break
+    new=; [ -n "$(on_tv user)" ] && break
+  done
+  if [ -z "$new" ] && [ -z "$(on_tv user)" ]; then
+    snap GREETER-MISSING "no login screen 30 s after ending session $s: restarting display-manager"
+    logger -t display-wake-guard "no login screen came back: restarting display-manager"
+    systemctl restart display-manager
+    sleep "$WAIT"; new=$(on_tv greeter)
+  fi
+  sleep "$WAIT"; after=$(used)
+  if [ -n "$before" ] && [ -n "$after" ]; then
+    if [ $((before - after)) -ge "$BUF_PAGES" ]; then useless=0; else useless=$((useless + 1)); fi
+    snap GREETER-RESTARTED "new_session=${new:-none} freed=$(mi $((before - after)))MiB useless_restarts=$useless"
+  else
+    snap GREETER-RESTARTED "new_session=${new:-none}"
+  fi
+  over_since=; acted=
+}
+
+notify_user() {
+  local s=$1 why=$2 name uid
+  [ $((now - last_notify)) -ge "$NOTIFY_GAP_S" ] || return 0
+  last_notify=$now
+  name=$(sprop "$s" Name); uid=$(sprop "$s" User)
+  snap LEAK-USER "session=$s user=$name $why"
+  logger -t display-wake-guard "TV session $s ($name): $why; logging out of the TV session frees it"
+  if [ "$NOTIFY_USER" = 1 ] && [ -n "$name" ] && [ -e "$RUN/user/$uid/bus" ] && command -v notify-send >/dev/null; then
+    timeout 10 runuser -u "$name" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$RUN/user/$uid/bus" \
+      notify-send -u critical -a "Display guard" "TV screen memory" \
+      "Your TV session holds $why. If no new full-screen or 3D programs are open, this is the screen-buffer leak; logging out of the TV session and back in frees it." \
+      >/dev/null 2>&1 &
+  fi
+}
+
+handle_leak() {
+  local s=$1 cls=$2 why=$3
+  case $cls in
+    greeter)
+      if [ "$RESTART_GREETER" != 1 ]; then
+        [ -n "$acted" ] || snap LEAK-GREETER "session=$s $why (RESTART_GREETER=0: log only)"; acted=1
+      elif [ "$useless" -ge 2 ]; then
+        [ -n "$acted" ] || snap LEAK-GREETER "session=$s $why (restarts off: 2 restarts freed nothing)"; acted=1
+      elif [ $((now - last_restart)) -lt "$RESTART_GAP_S" ]; then
+        [ -n "$acted" ] || snap LEAK-GREETER "session=$s $why (last restart $((now - last_restart)) s ago, waiting)"; acted=1
+      else
+        restart_greeter "$s" "$why"
+      fi ;;
+    user) notify_user "$s" "$why" ;;
+    *) [ -n "$acted" ] || snap LEAK-OTHER "session=$s class=$cls $why"; acted=1 ;;
+  esac
+}
+
+leak_check() {
+  local u a cls leak sets free want= dlt
+  u=$(used); [ -n "$u" ] || return 0
+  if [ -n "$last_u" ]; then
+    dlt=$((u - last_u)); [ "${dlt#-}" -ge 1000 ] && snap STEP "change=$(( dlt * PGK / 1024 ))MiB"
+  fi
+  last_u=$u
+  a=$(tv_active)
+  if [ "$a" != "$base_sess" ]; then base_sess=$a; base=; base_since=$now; over_since=; acted=; fi
+  [ -n "$a" ] || return 0
+  [ $((now - base_since)) -ge 60 ] || return 0      # let a new session settle first
+  cls=$(sprop "$a" Class)
+  if [ -z "$base" ] || [ "$u" -lt "$base" ]; then base=$u; fi
+  [ "$cls" = greeter ] && [ "$base" -gt "$GREETER_BASE_MAX" ] && base=$GREETER_BASE_MAX
+  leak=$((u - base)); sets=$((leak / SET_PAGES)); free=$((COUNT - u))
+  [ "$sets" -ge "$LEAK_SETS" ] && want=1
+  [ "$sets" -ge 1 ] && [ "$free" -lt "$SET_PAGES" ] && want=1
+  if [ -z "$want" ]; then over_since=; acted=; return 0; fi
+  if [ -z "$over_since" ]; then
+    over_since=$now
+    snap LEAK-SEEN "session=$a class=$cls sets=$sets above=$(mi $leak)MiB start_level=$(mi $base)MiB"
+  fi
+  [ $((now - over_since)) -ge "$PERSIST_S" ] || return 0
+  handle_leak "$a" "$cls" "$sets set(s) of screen buffers ($(mi $leak) MiB) above its starting level"
+}
+
+on_fail() {
+  local n=$1 mc u a cls
+  mc=$(maxchunk); u=$(used)
+  fail_pend=$((fail_pend + n))
+  if [ -n "$mc" ] && [ "$mc" -lt "$BUF_PAGES" ]; then
+    # Drivers hold the pool: compaction and cache drops cannot free screen buffers.
+    if [ $((now - fail_logged)) -ge 60 ]; then
+      snap "ALLOC-FAIL(+$fail_pend pages)" "cause=drivers-hold-pool held=$(mi "$u")MiB of $(mi "$COUNT")MiB"
+      fail_pend=0; fail_logged=$now
+    fi
+    a=$(tv_active); cls=$(sprop "$a" Class)
+    [ -n "$a" ] && handle_leak "$a" "$cls" "a full pool (drivers hold $(mi "$u") of $(mi "$COUNT") MiB, largest free block $(mi "$mc") MiB)"
+  else
+    local lfb=unknown; [ -n "$mc" ] && lfb="$(mi "$mc")MiB"
+    snap "ALLOC-FAIL(+$fail_pend pages)" "cause=lent-pages largest_free_block=$lfb"
+    fail_pend=0; fail_logged=$now
+    echo 1 > "$P/sys/vm/compact_memory"
+    if [ $((now - last_drop)) -ge "$DROP_GAP_S" ]; then
+      sync; echo 3 > "$P/sys/vm/drop_caches"; echo 1 > "$P/sys/vm/compact_memory"; last_drop=$(up)
+      snap after-recovery "compacted and dropped caches"
+    else
+      snap after-recovery "compacted (cache drop skipped: last one $((now - last_drop)) s ago)"
+    fi
+    sleep "$WAIT"
+  fi
+}
+
+[ -f "$LOG" ] && [ "$(stat -c %s "$LOG")" -gt 1000000 ] && mv -f "$LOG" "$LOG.1"
+now=$(up)
+snap start "v2 area=$N pool_pages=$COUNT restart_greeter=$RESTART_GREETER leak_sets=$LEAK_SETS"
+[ -r "$D/used" ] || log NOTE "no $D/used (debugfs not mounted?): leak detection off, failures get compaction only"
+if [ -z "${GUARD_NO_UEVENTS-}" ] && command -v udevadm >/dev/null; then
+  udevadm monitor --kernel --subsystem-match=drm 2>/dev/null | while read -r src action dev rest; do
+    case $src in KERNEL\[*) log UEVENT "action=$action dev=${dev##*/} tv_power=$(dpms)" ;; esac
+  done &
+fi
+
+last_f=$(fails); last_u=$(used); dpms_last=$(dpms)
+base=; base_sess=x; base_since=$now; over_since=; acted=; useless=0
+last_restart=-1000000; last_drop=-1000000; last_notify=-1000000; last_periodic=$now
+fail_pend=0; fail_logged=-1000000; tick=0
+while :; do
+  sleep "$TICK"; tick=$((tick + 1))
+  [ -n "${GUARD_HOOK-}" ] && . "$GUARD_HOOK"          # tests only
+  [ "$MAXT" -gt 0 ] && [ "$tick" -gt "$MAXT" ] && break
+  now=$(up)
+  d=$(dpms); if [ "$d" != "$dpms_last" ]; then log DPMS "$dpms_last -> $d tv=$(tvdesc) cma_used_pages=$(used)"; dpms_last=$d; fi
+  f=$(fails); if [ "$f" != "$last_f" ]; then on_fail $((f - last_f)); last_f=$(fails); fi
+  [ $((tick % 5)) -eq 0 ] && leak_check
+  if [ $((now - last_periodic)) -ge "$PERIODIC_S" ]; then
+    snap periodic; last_periodic=$now
+    [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 1000000 ] && mv -f "$LOG" "$LOG.1"
+  fi
+done
