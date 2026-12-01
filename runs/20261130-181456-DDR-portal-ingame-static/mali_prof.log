@@ -1,0 +1,17 @@
+MESA: warning: Can't make the perfcnt thread RT (err=1)
+mali_prof: 256 counters, 2 shader cores, 1 L2 slice(s), bus 16 bytes/beat, period 50 ms
+== mali_prof portal-ingame-static ==
+window 60208.3 ms, mean GPU clock 777 MHz (devfreq), GPU active 29849333949 cycles = 38432.9 ms = 63.8% of the window
+job slots:                             active cy   jobs    tasks | wait as % of slot active:   READ  ISSUE DEPEND FINISH  FLUSH
+           JS0 fragment               29097390815   9923  8088834 |                             0.01  98.68   0.00   1.01   0.22
+                                      descriptor-read wait 215 cycles/job
+           JS1 vertex/compute/tiler    896749478  92801    92801 |                             2.75   0.00  79.50   8.12   9.58
+                                      descriptor-read wait 265 cycles/job
+shader cores (summed): active 54313566132 cy, fragment 58049037427, non-fragment 1222298331, engine starved 68.8% of active
+tiler: active 622763019 cy, position-shading stall 155543428 cy, wait 409072724 cy
+external bus: read 135046.2 MB (2110096537 transactions), write 73691.0 MB, 2.24 / 1.22 GB/s over the window
+  read stall 6.38% / write stall 39.03% of GPU active cycles
+  read latency (beats, GPU cycles): 0-127 17.1%  128-191 19.8%  192-255 18.5%  256-319 14.9%  320-383 10.4%  384+ 19.3%  ~mean 250 cy = ~322 ns
+  outstanding reads at issue (ID pool use): Q1 27.0% Q2 44.9% Q3 23.8% Q4 4.3%
+L2: read lookups 10648416389, external reads per read lookup 19.8%, L1 read stall 89522338 cy
+RESULT mali_prof label=portal-ingame-static span_ms=60208 mhz=777 gpu_active_cy=29849333949 js0_jobs=9923 js1_jobs=92801 js0_wait_read_pct=0.01 js1_wait_read_pct=2.75 js0_wait_read_cy_per_job=215 js1_wait_read_cy_per_job=265 rd_mb=135046.2 wr_mb=73691.0 rd_stall_pct=6.38 rd_lat_cy=250 starve_pct=68.8

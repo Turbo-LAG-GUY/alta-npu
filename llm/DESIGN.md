@@ -76,6 +76,23 @@ plus measurements on this board.
 - Quantization: per-tensor int8 weights + activations, with smoothing (SmoothQuant-style scaling) and channel
   grouping if quality needs it. Checked on the CPU in numpy before any NPU work depends on it.
 
+## 2026-11-30: zero-copy read-out without the clean pass (jb_prefill d56b97d3, NPU-proven 9/9)
+- Why (research/axi-sram-consumers, track A): the read-out is ~10% of a chunk (135M 45 of 446 ms, 1.7B 221 of 2231).
+  A CPU model (readout_model.c) puts ~35-40% of every read-out in the kernel's CPU_FINI clean pass, the rest in the
+  invalidate + copy; skipping the clean + reading in place should save ~5% of a chunk on both models (1.7B ~108 ms).
+  (Putting outputs in the AXI SRAM instead (A2) was measured not worth it: 0.4-2.6%; closed.)
+- `--readout zero` (default copy): run_step maps each output with etna_ml_subgraph_map_output(skip_fini = true) and
+  points the step's lv[] at the NPU's buffer; the glue's _x entry points (jbg_qkv_rope_x, jbg_scatter_jobs_x,
+  jbg_ffn_fused_x) XOR 0x80 inside block_rows' 16x16 transposes. Safe because nothing writes an NPU output buffer
+  and each step's outputs are consumed before the next NPU step (shared tensor buffers too). run_step now resets
+  lv[] to the pack's buffers each call (ref chunks in --serve can't write into a mapped NPU buffer).
+- JB_OFFLINE_FILL=1 (--offline only): the fake NPU's outputs get the CPU reference's bytes; both read-outs then give
+  the --ref logits bit for bit (135M --all). Fake submits byte-identical to 9e792865. glue/test_flip.c 16/16.
+- **NPU PASS 9/9 (zero-readout-ladder, Jordan's OK, runs/llm-zero-readout-ladder-20261130-231248):** logits bit-identical
+  (135M 9e792865 = copy = zero; 1.7B copy = zero). Read-out per chunk 135M 39.2 -> 13.4 ms (wall 441.9 -> 397.2 median),
+  1.7B 248 -> 54 ms (first chunks; the 1.7B rungs ran in swap pressure, copy timing invalid; zero steady state
+  2022-2147 ms vs 2231 on 11-24). App switch (chat/engine.py ENGINE + "--readout zero") = Jordan's call.
+
 ## Resume here (2026-11-22: WHY wider jobs are slower; read before the evening section below)
 - **Cause found (CPU only, from the driver source + the offline runs' ML_DBG lines; no NPU job):** Mesa's NN config
   (mesa-llm etnaviv_ml_nn.c create_nn_config, ~line 1194) puts the job's weights ("kernel cache") and its input image
@@ -99,6 +116,55 @@ plus measurements on this board.
   123.1, 4 jobs (unchanged, same-session baseline) 139.2. One pack: 1-job gateup NPU 0.79 ms (was ~2.85). One token: 1
   job 27.9 ms (OFF 27.2: no change, its input is 9 KB). So FEWER, WIDER jobs are now fastest (each job re-reads the
   input once); jobs per step is a quality choice: 1 job costs quality (135M KL .053 vs .023; breaks 1.7B).
+## 2026-11-26: offset chunks + cache slots (offset-ladder 7/7 PASS), for the Alta Chat agent
+- **Why:** --serve put only positions 0..256 on the NPU; every later token was a CPU decode step (~250 ms on the
+  1.7B). An agent's tool results and re-read context land after 256, so that was its bottleneck (chat/AGENT-PLAN.md).
+- **jb_prefill 5947e6ad** (source llm/l3/jb_prefill-5947e6ad.c): `chunk(p0)` runs the same 256-token NPU jobs for
+  positions p0+1..p0+256. RoPE starts at p0+1 (jbg_qkv_rope pos0), attention covers the cache's 0..p0 (kv_load:
+  fp16 -> float, head-major -> token-major) plus the chunk's own rows (jbg_attention q0 = p0+1), and K / V are
+  stored at p0+1... p0 = 0 is the old path. --serve chunks every segment where (chunk estimate) < (new tokens x
+  decode estimate). Near a slot's end the chunk starts at cap-T-1 and recomputes a few cached rows, so no padding
+  rows are allocated. `--slots N0,N1` + `SLOT k`: one cache per slot (chat / the agent's planner). Also new:
+  `--offset-test P --tokens F` and `JB_SERVE_REF_CHUNK=1` (CPU-reference chunks in --serve, for tests).
+- **CPU checks** (135M --ref): --all logits byte-identical to 4bfd0dc8; chunk vs decode at p0 = 256 / 600: KL 0.0102
+  / 0.0105 (p0 = 0: 0.026); serving loop and shifted chunk OK.
+- **NPU (llm/l3/offset-ladder.sh, Jordan's OK, runs/llm-offset-ladder-20261126-214130): 7/7 PASS.** --all logits
+  bit-identical to share-ladder S1 / S3 (135M, 1.7B). Chunk vs teacher-forced decode:
+
+  | model | p0 | KL | top-1 | p0 = 0: KL / top-1 |
+  |---|---|---|---|---|
+  | 135M | 256 | 0.0115 | 94.5% | 0.0255 / 91.4% |
+  | 135M | 600 | 0.0100 | 93.0% | 0.0255 / 91.4% |
+  | 1.7B | 256 | 0.093 | 89.1% | 0.124 / 91.4% |
+  | 1.7B | 700 | 0.112 | 90.6% | 0.124 / 91.4% |
+
+  Serving loop (135M, slots 1024,600): a 600-token prompt took 1.96 s as 3 chunks (CPU decode only: 16.5 s); 40 new
+  tokens at p0 = 611 took 0.87 s as one offset chunk; the shifted chunk at a slot's end took 0.65 s; slot 0's prefix
+  survived slot 1's use. Trips 0, no kernel warnings.
+- **1.7B timings in the ladder are NOT valid:** the board was in swap (1.6 GB, pages swapped back in, MemAvailable
+  down to 666 MB while loading). Chunk 57-111 s with attention 10-18 s, vs O5's 0.38 s for the same p0 = 0
+  attention. Measure in the app on a quiet board. Suspect: jbg_attention mallocs two multi-MB scratch buffers per
+  layer per call (page faults under reclaim); a persistent scratch would avoid that.
+
+## 2026-11-29 (evening): jb_prefill 9e792865 = SAVE / LOAD of a slot's cached prefix (NPU-proven)
+- `--kv-dir DIR`; `SAVE n name` writes the current slot's positions 0..n-1 (header: magic JBKV0001, L, KV, hd,
+  element size, n, D, V, FNV-1a fingerprint of the packs path + shape; the n token ids; then keys and values per
+  layer and head, rows 0..n-1 of the head-major [L][KV][cap][hd] cache), via name.tmpPID + rename, mode 600;
+  `LOAD name` checks everything incl. the exact file size, then fills cid + rows and sets ncached = n (any failure:
+  ncached 0, the next GEN recomputes). Bare names in DIR only. 1.7B: 196,608 bytes per position (fp16).
+- CPU: 135M --ref greedy tokens identical after SAVE -> overwrite -> LOAD in both slots; 7 refusal cases. NPU: the
+  15-turn agent cache session (chat/AGENT-PLAN.md), rc 0, trips 0: 67 MB loaded from the SD card in 1.5-1.7 s.
+
+## 2026-11-29: jb_prefill 399c19dd = --serve locks its own hot memory (NPU-proven in a 9-turn agent session)
+- mlock of the int8 head (101 MB), both slots' fp16 keys + values (1024 + 640 positions: 327 MB) and the offset
+  chunks' float copies (17 MB) = 445 MB, under this account's RLIMIT_MEMLOCK (470 MiB); over-limit parts stay
+  swappable and are reported; JB_MLOCK=0 off. 5947e6ad rebuilt from today's tree byte-identical first; 135M --ref
+  --serve token ids identical; on the NPU (chat/agent_session.py, runs/chat-agent-20261129-032806): rc 0, trips 0,
+  VmLck 434 MB, decode 264-367 ms per token with three other Claude sessions open (5947e6ad in the same state:
+  290-1577). Not locked yet: the chunk's work buffers (read-back buffers, glue scratch, jbg_attention's per-call
+  mallocs): answer chunks under that pressure still took 43-89 s each. Next if needed: persistent attention
+  scratch + lock those (needs a higher memlock limit: root) or int8 keys / values (frees ~160 MB of the budget).
+
 ## 2026-11-25: 1.7B memory fixes (share-ladder 4/4 PASS) and the app at full speed
 - **mesa-llm ETNA_ML_SHARE_TENSORS=1** (test tree, patch 0003): the k-th tensor of every subgraph reuses one pooled
   buffer of its size (the engine's steps run one after another, each step's outputs read before the next): fake NPU
@@ -471,6 +537,7 @@ plus measurements on this board.
   configured orientation) would change non-square configs, not done. NPU ladder llm/l3/pieces-ladder.sh (W1-P0,
   W1-N1, P4-N1, P4-N2, P2-N1, P2-N2) waits for Jordan's OK. Real-model use later needs: weights compiled once per step
   and shared by the pieces (today Mesa builds a coefficient buffer per conv op, so P pieces = P copies of the weights).
+- **Token pieces through the AXI SRAM RAN 2026-11-29 (Jordan's OK): pieces-ladder 6/6 PASS, trips 0 (runs/llm-pieces-ladder-20261129-034808).** ms per invoke: W1-P0 4.49 (planar input in DDR = today); W1-N1 14.01; P4-N1 15.16 vs P4-N2 (AXI SRAM, 512 KiB) 16.35; P2-N1 14.54 vs P2-N2 (all 1024 KiB) 15.44. The SRAM copies are ~7% SLOWER than DDR copies and the transpose paths ~3x planar: closed as predicted. 128-token (8-wide tile, img0, k1) and 64-token pieces of an 8192-input step ran clean (the 2026-11-24 hang needed the kept image).
 - **AXI SRAM (1 MiB): NOT used by the LLM engine** (still true on the NPU: the pieces and 1.7B-input builds above are
   offline only). jb_engine links mesa-llm, which had no AXI SRAM code (that patch
   lives in mesa-axi-sram / mesa-strips, kit Teflon only); the ladders also strip ETNA_ML_AXI_SRAM. Even that patch

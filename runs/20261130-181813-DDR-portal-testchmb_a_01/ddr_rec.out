@@ -1,0 +1,12 @@
+ddr_rec portal-testchmb_a_01: 179 intervals of 1000 ms, channels ['arm', 'arm1', 'gpu', 'nna'], out /home/jordan/alta-npu/runs/20261130-181813-DDR-portal-testchmb_a_01
+MB/s                       median      p90      p99      max     mean
+total                        5403     5643     5877     5981     5440
+arm                          1283     1835     2247     2291     1397
+arm1                          144      221      277      313      159
+gpu                          3947     4061     4159     4180     3876
+nna                             1        1        1        1        1
+other                           3       15       30       42        6
+cpu a53 % of cluster              52       59       65       67       53
+cpu a73 % of cluster              48       64       74       76       51
+busiest processes (mean % of one CPU over the intervals they were in the top 3): exe 67 (179), steamwebhelper 46 (177), sugov:0 35 (137), tracker-miner-f 65 (26), claude 47 (16), xrdp 28 (2)
+RESULT ddr_rec label=portal-testchmb_a_01 intervals=179 dir=/home/jordan/alta-npu/runs/20261130-181813-DDR-portal-testchmb_a_01

@@ -1,0 +1,5 @@
+cmd: research/axi-sram-consumers/tools/sram_tier_bench (defaults: 128 MiB, 512 KiB blocks, reps 1,4,16, cpu5)
+src b76eadcb bin 280bb479
+boot cac6f2d6 allow_cached Y (set to 1 with sudo for this run)
+load 2.87 4.99 4.25 2/943 856585
+allow_cached back to N

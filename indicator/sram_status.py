@@ -50,11 +50,13 @@ MP = "/sys/module/alta_sram/parameters"
 CLIENTS = "/sys/class/misc/alta-sram/clients"
 
 # Colours that read on light and dark themes.
-C_NPU = (0.56, 0.42, 0.85)       # NPU reservation
-C_FLOOR = (0.56, 0.42, 0.85)     # the floor, hatched when nobody reserved it
+# Same palette as the NPU / GPU indicators (GNOME green #33d17a, orange #ffa348); CPU/GPU = GNOME yellow #f6d32d.
+C_NPU = (0.20, 0.82, 0.48)       # NPU reservation
+C_FLOOR = (0.20, 0.82, 0.48)     # the floor, hatched when nobody reserved it
+C_POOL = (0.96, 0.83, 0.18)      # all CPU/GPU allocations together (history, icon)
 C_FREE = (0.5, 0.5, 0.5)
 C_WARN = (0.93, 0.55, 0.15)
-POOL_HUES = [0.47, 0.08, 0.58, 0.33, 0.95, 0.14, 0.52, 0.0]   # teal, orange, blue, green, rose, amber, cyan, red
+POOL_HUES = [0.14, 0.08, 0.58, 0.95, 0.75, 0.0, 0.85, 0.55]   # amber, orange, blue, rose, purple, red, magenta, sky (no greens: green = NPU)
 
 
 def host(path):
@@ -581,16 +583,16 @@ def snapshot_json(s):
 
 
 def icon_svg(npu8, pool8, alert=False, off=False):
-    """16x16: a bar; violet = NPU side, teal = CPU/GPU, empty = free (eighths)."""
+    """16x16: a bar; green = NPU side, yellow = CPU/GPU, empty = free (eighths); orange outline = warning."""
     parts = []
     x = 2.0
     unit = 12.0 / 8
     if npu8:
-        parts.append(f'<rect x="{x}" y="5" width="{npu8 * unit:.2f}" height="6" fill="#8e6bd8"/>')
+        parts.append(f'<rect x="{x}" y="5" width="{npu8 * unit:.2f}" height="6" fill="#33d17a"/>')
         x += npu8 * unit
     if pool8:
-        parts.append(f'<rect x="{x:.2f}" y="5" width="{pool8 * unit:.2f}" height="6" fill="#2fa58f"/>')
-    stroke = "#f08c26" if alert else "#bebebe"
+        parts.append(f'<rect x="{x:.2f}" y="5" width="{pool8 * unit:.2f}" height="6" fill="#f6d32d"/>')
+    stroke = "#ffa348" if alert else "#f2f2f2"
     op = ' opacity="0.45"' if off else ""
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">'
             f'<g{op}><rect x="1.5" y="4.5" width="13" height="7" rx="1.2" fill="none" stroke="{stroke}"/>'
@@ -901,7 +903,8 @@ class MonitorView:
             light = o is not None and o[0] in ("npu", "pool")
             for cand in (t, t.split(" ")[-2] + " " + t.split(" ")[-1] if " " in t else t, kib((b - a) * GRAN_KIB)):
                 if text_width(cr, cand, 11) + 8 < wd:
-                    draw_text(cr, x0 + a * unit + wd / 2, y + bh / 2, cand, 11, (1, 1, 1) if light else fg,
+                    ink = (0.08, 0.08, 0.08) if o is not None and o[0] == "npu" else (1, 1, 1) if light else fg
+                    draw_text(cr, x0 + a * unit + wd / 2, y + bh / 2, cand, 11, ink,
                               1.0 if light else 0.85, anchor="center", bold=light)
                     break
         for off in (0, 256, 512, 768, 1024):
@@ -953,7 +956,7 @@ class MonitorView:
                 cr.close_path()
                 cr.fill()
             area(lambda p: 0, lambda p: p[1], C_NPU, 0.8)
-            area(lambda p: p[1], lambda p: min(SRAM_KIB, p[1] + p[2]), pool_colour(-1), 0.8)
+            area(lambda p: p[1], lambda p: min(SRAM_KIB, p[1] + p[2]), C_POOL, 0.8)
             cr.set_source_rgba(*C_NPU, 0.95)
             for i in range(1, len(pts)):
                 if pts[i][3]:
@@ -970,7 +973,7 @@ class MonitorView:
         ly = y1 + 22
         draw_text(cr, x0, ly, f"{span_text(win)} ago", 10, fg, 0.7)
         draw_text(cr, x1, ly, "now", 10, fg, 0.7, anchor="right")
-        items = [(C_NPU, "NPU reserved", "box"), (pool_colour(-1), "CPU / GPU", "box"), (C_NPU, "NPU busy", "strip"),
+        items = [(C_NPU, "NPU reserved", "box"), (C_POOL, "CPU / GPU", "box"), (C_NPU, "NPU busy", "strip"),
                  (fg, "NPU floor", "dash")]
         total = sum(16 + text_width(cr, t, 10) + 18 for _, t, _ in items)
         x = (x0 + x1 - total) / 2

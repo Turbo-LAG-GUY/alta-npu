@@ -1,0 +1,32 @@
+mali_prof: 256 counters, 2 shader cores, 1 L2 slice(s), bus 16 bytes/beat, period 50 ms
+mali_prof: 3 CPU busy-loop (no memory) threads on 2,3,4
+MESA: warning: Can't make the perfcnt thread RT (err=1)
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   800x600 windowed
+=======================================================
+[bump] bump-render=normals:duration=8: FPS: 1374 FrameTime: 0.728 ms
+=======================================================
+                                  glmark2 Score: 1373 
+=======================================================
+== mali_prof gl:bump:bump-render=normals|spin ==
+window 8604.6 ms, mean GPU clock 726 MHz (devfreq), GPU active 2080698881 cycles = 2864.2 ms = 33.3% of the window
+job slots:                             active cy   jobs    tasks | wait as % of slot active:   READ  ISSUE DEPEND FINISH  FLUSH
+           JS0 fragment               1895233740  11981  5681132 |                             0.07  95.93   0.00   1.16   1.99
+                                      descriptor-read wait 107 cycles/job
+           JS1 vertex/compute/tiler    214186576  18577    18577 |                             1.23   0.00   8.49  45.26  44.94
+                                      descriptor-read wait 142 cycles/job
+shader cores (summed): active 2588962957 cy, fragment 3708927320, non-fragment 202821794, engine starved 44.3% of active
+tiler: active 112621269 cy, position-shading stall 47347908 cy, wait 81696311 cy
+external bus: read 6044.1 MB (94439211 transactions), write 4887.4 MB, 0.70 / 0.57 GB/s over the window
+  read stall 2.78% / write stall 25.47% of GPU active cycles
+  read latency (beats, GPU cycles): 0-127 26.2%  128-191 19.5%  192-255 16.9%  256-319 12.9%  320-383 8.5%  384+ 16.0%  ~mean 225 cy = ~309 ns
+  outstanding reads at issue (ID pool use): Q1 39.0% Q2 34.7% Q3 21.5% Q4 4.9%
+L2: read lookups 576667723, external reads per read lookup 16.4%, L1 read stall 3633931 cy
+RESULT mali_prof label=gl:bump:bump-render=normals|spin span_ms=8605 mhz=726 gpu_active_cy=2080698881 js0_jobs=11981 js1_jobs=18577 js0_wait_read_pct=0.07 js1_wait_read_pct=1.23 js0_wait_read_cy_per_job=107 js1_wait_read_cy_per_job=142 rd_mb=6044.1 wr_mb=4887.4 rd_stall_pct=2.78 rd_lat_cy=225 starve_pct=44.3

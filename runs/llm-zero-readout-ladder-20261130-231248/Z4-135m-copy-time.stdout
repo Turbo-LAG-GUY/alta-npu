@@ -1,0 +1,29 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 30 (0 ms, MemAvailable 1903 MB)
+loading layer 2 / 30 (448 ms, MemAvailable 1892 MB)
+loading layer 4 / 30 (913 ms, MemAvailable 1881 MB)
+loading layer 6 / 30 (1350 ms, MemAvailable 1879 MB)
+loading layer 8 / 30 (1848 ms, MemAvailable 1866 MB)
+loading layer 10 / 30 (2371 ms, MemAvailable 1858 MB)
+loading layer 12 / 30 (2884 ms, MemAvailable 1851 MB)
+loading layer 14 / 30 (3423 ms, MemAvailable 1842 MB)
+loading layer 16 / 30 (3900 ms, MemAvailable 1835 MB)
+loading layer 18 / 30 (4411 ms, MemAvailable 1826 MB)
+loading layer 20 / 30 (4933 ms, MemAvailable 1819 MB)
+loading layer 22 / 30 (5460 ms, MemAvailable 1811 MB)
+loading layer 24 / 30 (5981 ms, MemAvailable 1804 MB)
+loading layer 26 / 30 (6480 ms, MemAvailable 1801 MB)
+loading layer 28 / 30 (6980 ms, MemAvailable 1791 MB)
+loaded + compiled 120 steps in 7518 ms
+chunk 1/5: 605.0 ms = steps 124.6 (NPU incl. submit; read-out 45.8) + glue: embed 35.7, norm+quant 18.9, qkv+rope 55.2, attention 163.4, quantize 15.5, scatter 33.2, ffn 98.9, head 13.3 ms; last token's argmax 284
+{"rep": 0, "wall_ms": 605.0, "steps_ms": 124.6, "readout_ms": 45.8, "glue_ms": 480.4, "head_ms": 13.3, "argmax": 284, "same_as_rep0": true, "total_ms": 8127.3}
+chunk 2/5: 435.5 ms = steps 128.5 (NPU incl. submit; read-out 39.4) + glue: embed 27.5, norm+quant 11.5, qkv+rope 22.2, attention 111.9, quantize 8.9, scatter 11.9, ffn 61.2, head 12.1 ms; last token's argmax 284; logits identical to repeat 0
+{"rep": 1, "wall_ms": 435.5, "steps_ms": 128.5, "readout_ms": 39.4, "glue_ms": 307.0, "head_ms": 12.1, "argmax": 284, "same_as_rep0": true, "total_ms": 8563.4}
+chunk 3/5: 448.2 ms = steps 115.2 (NPU incl. submit; read-out 40.0) + glue: embed 25.8, norm+quant 14.4, qkv+rope 21.2, attention 117.1, quantize 12.7, scatter 22.7, ffn 67.3, head 11.1 ms; last token's argmax 284; logits identical to repeat 0
+{"rep": 2, "wall_ms": 448.2, "steps_ms": 115.2, "readout_ms": 40.0, "glue_ms": 333.0, "head_ms": 11.1, "argmax": 284, "same_as_rep0": true, "total_ms": 9012.0}
+chunk 4/5: 533.7 ms = steps 128.4 (NPU incl. submit; read-out 38.8) + glue: embed 26.8, norm+quant 11.3, qkv+rope 47.7, attention 162.4, quantize 9.9, scatter 11.1, ffn 84.6, head 12.1 ms; last token's argmax 284; logits identical to repeat 0
+{"rep": 3, "wall_ms": 533.7, "steps_ms": 128.4, "readout_ms": 38.8, "glue_ms": 405.3, "head_ms": 12.1, "argmax": 284, "same_as_rep0": true, "total_ms": 9546.1}
+chunk 5/5: 434.3 ms = steps 121.3 (NPU incl. submit; read-out 39.0) + glue: embed 26.2, norm+quant 11.9, qkv+rope 19.4, attention 116.8, quantize 8.8, scatter 16.2, ffn 64.5, head 9.6 ms; last token's argmax 284; logits identical to repeat 0
+{"rep": 4, "wall_ms": 434.3, "steps_ms": 121.3, "readout_ms": 39.0, "glue_ms": 313.0, "head_ms": 9.6, "argmax": 284, "same_as_rep0": true, "total_ms": 9981.0}
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261130-231440-Z4-135m-copy-time

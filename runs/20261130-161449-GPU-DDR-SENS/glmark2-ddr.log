@@ -1,0 +1,224 @@
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[build] duration=4:use-vbo=true: FPS: 930 FrameTime: 1.075 ms
+=======================================================
+                                  glmark2 Score: 929 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[texture] duration=4:texture-filter=linear: FPS: 994 FrameTime: 1.006 ms
+=======================================================
+                                  glmark2 Score: 993 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[shading] duration=4:shading=phong: FPS: 617 FrameTime: 1.621 ms
+=======================================================
+                                  glmark2 Score: 616 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[bump] bump-render=normals:duration=4: FPS: 1234 FrameTime: 0.811 ms
+=======================================================
+                                  glmark2 Score: 1233 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[effect2d] duration=4:kernel=0,1,0;1,-4,1;0,1,0;: FPS: 537 FrameTime: 1.865 ms
+=======================================================
+                                  glmark2 Score: 536 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[pulsar] duration=4:quads=5:texture=false: FPS: 984 FrameTime: 1.017 ms
+=======================================================
+                                  glmark2 Score: 983 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[desktop] blur-radius=5:duration=4:effect=blur:passes=1:windows=4: FPS: 153 FrameTime: 6.538 ms
+=======================================================
+                                  glmark2 Score: 152 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[buffer] duration=4:update-method=map: FPS: 145 FrameTime: 6.919 ms
+=======================================================
+                                  glmark2 Score: 144 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[ideas] duration=4:speed=duration: FPS: 252 FrameTime: 3.979 ms
+=======================================================
+                                  glmark2 Score: 251 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[jellyfish] duration=4: FPS: 543 FrameTime: 1.844 ms
+=======================================================
+                                  glmark2 Score: 542 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[terrain] duration=4: FPS: 32 FrameTime: 31.382 ms
+=======================================================
+                                  glmark2 Score: 31 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[shadow] duration=4: FPS: 375 FrameTime: 2.672 ms
+=======================================================
+                                  glmark2 Score: 374 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[refract] duration=4: FPS: 71 FrameTime: 14.180 ms
+=======================================================
+                                  glmark2 Score: 70 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[conditionals] duration=4:fragment-steps=5: FPS: 995 FrameTime: 1.005 ms
+=======================================================
+                                  glmark2 Score: 994 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[function] duration=4:fragment-steps=5: FPS: 1049 FrameTime: 0.954 ms
+=======================================================
+                                  glmark2 Score: 1048 
+=======================================================
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   960x540 windowed
+=======================================================
+[loop] duration=4:fragment-steps=5: FPS: 984 FrameTime: 1.017 ms
+=======================================================
+                                  glmark2 Score: 983 
+=======================================================

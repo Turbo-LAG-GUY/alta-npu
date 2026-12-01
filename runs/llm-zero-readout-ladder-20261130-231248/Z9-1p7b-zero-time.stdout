@@ -1,0 +1,22 @@
+jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 24 (0 ms, MemAvailable 2209 MB)
+loading layer 2 / 24 (6166 ms, MemAvailable 1885 MB)
+loading layer 4 / 24 (12444 ms, MemAvailable 1723 MB)
+loading layer 6 / 24 (19019 ms, MemAvailable 1680 MB)
+loading layer 8 / 24 (25635 ms, MemAvailable 1559 MB)
+loading layer 10 / 24 (32315 ms, MemAvailable 1540 MB)
+loading layer 12 / 24 (38903 ms, MemAvailable 1299 MB)
+loading layer 14 / 24 (45581 ms, MemAvailable 1167 MB)
+loading layer 16 / 24 (52446 ms, MemAvailable 1030 MB)
+loading layer 18 / 24 (58943 ms, MemAvailable 864 MB)
+loading layer 20 / 24 (65516 ms, MemAvailable 842 MB)
+loading layer 22 / 24 (71703 ms, MemAvailable 561 MB)
+loaded + compiled 96 steps in 81926 ms
+chunk 1/3: 9147.7 ms = steps 1041.1 (NPU incl. submit; read-out 54.2) + glue: embed 454.5, norm+quant 76.2, qkv+rope 180.7, attention 450.7, quantize 50.2, scatter 533.2, ffn 613.9, head 5692.4 ms; last token's argmax 284
+{"rep": 0, "wall_ms": 9147.7, "steps_ms": 1041.1, "readout_ms": 54.2, "glue_ms": 8106.6, "head_ms": 5692.4, "argmax": 284, "same_as_rep0": true, "total_ms": 91525.6}
+chunk 2/3: 2147.0 ms = steps 837.1 (NPU incl. submit; read-out 55.7) + glue: embed 2.3, norm+quant 69.8, qkv+rope 201.5, attention 416.5, quantize 62.0, scatter 98.9, ffn 376.0, head 26.5 ms; last token's argmax 284; logits identical to repeat 0
+{"rep": 1, "wall_ms": 2147.0, "steps_ms": 837.1, "readout_ms": 55.7, "glue_ms": 1309.8, "head_ms": 26.5, "argmax": 284, "same_as_rep0": true, "total_ms": 93673.1}
+chunk 3/3: 2021.8 ms = steps 836.0 (NPU incl. submit; read-out 57.2) + glue: embed 1.7, norm+quant 81.8, qkv+rope 89.0, attention 381.9, quantize 41.9, scatter 99.9, ffn 402.8, head 29.0 ms; last token's argmax 284; logits identical to repeat 0
+{"rep": 2, "wall_ms": 2021.8, "steps_ms": 836.0, "readout_ms": 57.2, "glue_ms": 1185.7, "head_ms": 29.0, "argmax": 284, "same_as_rep0": true, "total_ms": 95695.3}
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261130-232302-Z9-1p7b-zero-time

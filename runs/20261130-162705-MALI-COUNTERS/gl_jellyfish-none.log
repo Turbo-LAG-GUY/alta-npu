@@ -1,0 +1,31 @@
+MESA: warning: Can't make the perfcnt thread RT (err=1)
+mali_prof: 256 counters, 2 shader cores, 1 L2 slice(s), bus 16 bytes/beat, period 50 ms
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G52 (Panfrost)
+    GL_VERSION:     3.1 Mesa 25.2.8-0ubuntu0.24.04.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   800x600 windowed
+=======================================================
+[jellyfish] duration=8: FPS: 550 FrameTime: 1.819 ms
+=======================================================
+                                  glmark2 Score: 549 
+=======================================================
+== mali_prof gl:jellyfish|none ==
+window 8546.9 ms, mean GPU clock 778 MHz (devfreq), GPU active 3030966471 cycles = 3897.9 ms = 45.6% of the window
+job slots:                             active cy   jobs    tasks | wait as % of slot active:   READ  ISSUE DEPEND FINISH  FLUSH
+           JS0 fragment               2647099184   5389  2544594 |                             0.03  98.05   0.00   0.98   0.67
+                                      descriptor-read wait 138 cycles/job
+           JS1 vertex/compute/tiler    456624472  16645    16645 |                             0.57   0.00   8.61  75.29  15.50
+                                      descriptor-read wait 157 cycles/job
+shader cores (summed): active 5818626663 cy, fragment 5247529847, non-fragment 717165497, engine starved 57.0% of active
+tiler: active 371184849 cy, position-shading stall 131491202 cy, wait 308945399 cy
+external bus: read 5334.2 MB (83347086 transactions), write 4410.6 MB, 0.62 / 0.52 GB/s over the window
+  read stall 1.20% / write stall 16.45% of GPU active cycles
+  read latency (beats, GPU cycles): 0-127 42.6%  128-191 15.3%  192-255 9.3%  256-319 7.7%  320-383 6.6%  384+ 18.4%  ~mean 201 cy = ~258 ns
+  outstanding reads at issue (ID pool use): Q1 67.5% Q2 18.3% Q3 11.7% Q4 2.5%
+L2: read lookups 555406760, external reads per read lookup 15.0%, L1 read stall 4195597 cy
+RESULT mali_prof label=gl:jellyfish|none span_ms=8547 mhz=778 gpu_active_cy=3030966471 js0_jobs=5389 js1_jobs=16645 js0_wait_read_pct=0.03 js1_wait_read_pct=0.57 js0_wait_read_cy_per_job=138 js1_wait_read_cy_per_job=157 rd_mb=5334.2 wr_mb=4410.6 rd_stall_pct=1.20 rd_lat_cy=201 starve_pct=57.0

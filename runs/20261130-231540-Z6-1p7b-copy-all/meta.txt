@@ -1,0 +1,19 @@
+label: Z6-1p7b-copy-all
+cmd: /home/jordan/Documents/AI_Projects/npu-llm/bin/jb_prefill-d56b97d3 --npu --readout copy --all --out /home/jordan/alta-npu/runs/llm-zero-readout-ladder-20261130-231248/z6.f32 /home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4 /home/jordan/Documents/AI_Projects/npu-llm/models/jb/aux-1p7b/model.jba /home/jordan/Documents/AI_Projects/npu-llm/models/jb/aux-1p7b/gpl3.jbp0
+cwd: /home/jordan/alta-npu
+start: 2026-11-30T23:15:40-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 1899
+deadline_s: 1500
+journal_cursor: s=4ed648356a9c404187fb472988b0931d;i=1b41cb;b=cac6f2d6ca5349ed8b0eb9f231a94d97;m=143db81b52;t=6618ac2b1e046;x=b033e866f9270f98
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=0 pool_allocs=0 npu_claims=0 npu_reserved_kib=0
+ETNA_ML_EXACT_BO=1
+ETNA_ML_CACHED_COEFFS=1
+ETNA_ML_SHARE_TENSORS=1
+ETNA_ML_V7_TILE_FIT=262144
+ETNA_ML_KEEP_IMAGE_CACHE=1
+end: 2026-11-30T23:17:53-05:00  rc: 0  wall_s: 132
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=0 pool_allocs=0 npu_claims=0 npu_reserved_kib=0

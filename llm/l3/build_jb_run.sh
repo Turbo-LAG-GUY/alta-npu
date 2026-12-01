@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 S=/home/jordan/Documents/AI_Projects/mesa-llm
 B=$S/build
 NAME=${1:-jb_run}   # jb_run (default), jb_engine or jb_prefill
-OUT=/home/jordan/Documents/AI_Projects/npu-llm/bin/$NAME
+OUT=${JB_OUT:-/home/jordan/Documents/AI_Projects/npu-llm/bin/$NAME}   # JB_OUT: build elsewhere (2026-11-30)
 FLAGS=$(python3 - "$B" <<'PY'
 import json, os, shlex, sys
 b = sys.argv[1]

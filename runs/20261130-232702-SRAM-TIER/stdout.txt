@@ -1,0 +1,25 @@
+# STAGED 128 MiB floats, blocks of 512 KiB, x = x * a + b per pass; ms per whole array (GB/s of passes); cpu 5; cached SRAM yes, WC SRAM yes
+RESULT staged load=idle reps=1 direct=54(2.51) sram-cached=96(1.40) sram-wc=1018(0.13)
+RESULT staged load=idle reps=4 direct=151(3.57) sram-cached=165(3.26) sram-wc=3600(0.15)
+RESULT staged load=idle reps=16 direct=466(4.61) sram-cached=492(4.36)
+RESULT staged load=hogs-a53 reps=1 direct=62(2.18) sram-cached=84(1.60) sram-wc=1050(0.13)
+RESULT staged load=hogs-a53 reps=4 direct=158(3.40) sram-cached=170(3.16) sram-wc=3673(0.15)
+RESULT staged load=hogs-a53 reps=16 direct=475(4.52) sram-cached=481(4.46)
+RESULT staged load=hogs-a73 reps=1 direct=144(0.93) sram-cached=224(0.60) sram-wc=1873(0.07)
+RESULT staged load=hogs-a73 reps=4 direct=612(0.88) sram-cached=418(1.29) sram-wc=5988(0.09)
+RESULT staged load=hogs-a73 reps=16 direct=1928(1.11) sram-cached=1064(2.02)
+# PAGED 32 MiB, every page brought in on first touch by a SIGSEGV handler (mprotect + 4 KiB copy)
+RESULT paged us_per_page=14.73 direct_us_per_page=0.710 slowdown=21x
+# run 2
+# STAGED 128 MiB floats, blocks of 512 KiB, x = x * a + b per pass; ms per whole array (GB/s of passes); cpu 5; cached SRAM yes, WC SRAM yes
+RESULT staged load=idle reps=1 direct=59(2.29) sram-cached=92(1.46) sram-wc=1015(0.13)
+RESULT staged load=idle reps=4 direct=155(3.47) sram-cached=187(2.88) sram-wc=3600(0.15)
+RESULT staged load=idle reps=16 direct=450(4.77) sram-cached=496(4.33)
+RESULT staged load=hogs-a53 reps=1 direct=60(2.23) sram-cached=84(1.59) sram-wc=1056(0.13)
+RESULT staged load=hogs-a53 reps=4 direct=156(3.45) sram-cached=169(3.17) sram-wc=3679(0.15)
+RESULT staged load=hogs-a53 reps=16 direct=471(4.56) sram-cached=465(4.62)
+RESULT staged load=hogs-a73 reps=1 direct=125(1.08) sram-cached=224(0.60) sram-wc=1627(0.08)
+RESULT staged load=hogs-a73 reps=4 direct=448(1.20) sram-cached=416(1.29) sram-wc=5605(0.10)
+RESULT staged load=hogs-a73 reps=16 direct=1812(1.18) sram-cached=1067(2.01)
+# PAGED 32 MiB, every page brought in on first touch by a SIGSEGV handler (mprotect + 4 KiB copy)
+RESULT paged us_per_page=15.02 direct_us_per_page=0.444 slowdown=34x

@@ -1,0 +1,11 @@
+ddr_rec cal-glmark2: 10 intervals of 1000 ms, channels ['arm', 'arm1', 'gpu', 'vpu_read1+vpu_read2'], out /home/jordan/alta-npu/runs/20261130-180122-DDR-cal-glmark2
+MB/s                       median      p90      p99      max     mean
+total                        5274     6293     6371     6379     4680
+arm                          1740     2142     2259     2272     1820
+arm1                          204      302      318      320      224
+gpu                          3455     3838     3843     3843     2610
+vpu_read1+vpu_read2             0        0        0        0        0
+other                          19       58       65       65       27
+cpu a53 % of cluster              59       73       81       82       61
+cpu a73 % of cluster              64       82       89       90       67
+busiest processes (mean % of one CPU over the intervals they were in the top 3): xrdp 85 (10), steamwebhelper 67 (10), sugov:0 34 (5), glmark2 52 (2), claude 44 (2), exe 45 (1)

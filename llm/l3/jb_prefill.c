@@ -8,7 +8,7 @@
  *   --ref  a CPU int8 reference of every job (the packs' own arithmetic: exact, for checking without the NPU).
  * Inputs: PACK_DIR (real_packs.py packs, 256 tokens), AUX (glue/export_aux.py model.jba) and PROMPT (<text>.jbp0: the
  * 257 token ids and position 0's K / V per layer). Output: logits of tokens 1..T (--all) or of the last one.
- * Usage: jb_prefill [--npu|--ref] [--offline] [--all] [--repeat N] [--dump DIR] [--out LOGITS] PACK_DIR AUX PROMPT
+ * Usage: jb_prefill [--npu|--ref] [--readout copy|zero] [--offline] [--all] [--repeat N] [--dump DIR] [--out LOGITS] PACK_DIR AUX PROMPT
  *   --repeat N: the chunk N times in one process (steady-state timing; every repeat's logits must equal the first's)
  *   --generate N: then N tokens greedily, one at a time on the CPU (decode_step: int8 weights kept in RAM, float
  *     activations quantized to int16 per GEMV (JB_DECODE_Q16=0: float), KV cache filled by the chunk); --teacher LOGITS: a check of the decode path - positions 0..T of the
@@ -30,6 +30,16 @@
  *   --offset-test P --tokens FILE (int32 ids, >= P+T+1): positions 0..P+T teacher-forced through decode, then the
  *     chunk at p0 = P and at p0 = 0, each chunk's T logits compared with decode's (KL, top-1, max |diff|).
  *   JB_SERVE_REF_CHUNK=1: --serve --ref uses (CPU reference) chunks too, to test the serving loop without the NPU.
+ *
+ * 2026-11-30 (AXI SRAM consumers, track A "A3"): --readout zero. The glue reads each step's outputs where the NPU
+ * wrote them (mesa-llm test-tree hook etna_ml_subgraph_map_output, skip_fini = true): CPU_PREP (wait + the kernel's
+ * invalidate) and no CPU_FINI, i.e. no copy into the pack's buffers and no clean pass over the NPU's buffers. Correct
+ * because the CPU only reads them: nothing in the engine writes an NPU output buffer (ref_step writes the pack's own
+ * buffers), and every step's outputs are consumed before the next NPU step (shared tensor buffers included). Signed
+ * outputs come as byte ^ 0x80; the glue's _x entry points flip them while transposing (bit-identical results,
+ * glue/test_flip.c). Default: --readout copy (the Gallium read_output, as before).
+ *   JB_OFFLINE_FILL=1 (with --offline only): the fake NPU's output buffers get the CPU reference's outputs, so an
+ *     offline run checks the whole read-out path: both --readout modes must give the --ref logits bit for bit.
  */
 #include <stdarg.h>
 #include <ctype.h>
@@ -140,7 +150,8 @@ struct step {
    int zy[64];
    const int8_t *w[64];           /* the job's int8 weights (ref backend) */
    struct jbg_coef cf[64];        /* the job's weights as the NPU holds them (NPU backend; decode, --coef-check) */
-   const int8_t *lv[64];          /* the job's outputs: planar [n, T] */
+   const int8_t *lv[64];          /* the job's outputs: planar [n, T] (the pack's buffers, or the NPU's with --readout zero) */
+   int flip;                      /* 0x80: lv are the NPU's raw bytes (signed: level ^ 0x80), 0: int8 levels */
    long ts[64], js[64];
    double t_npu, t_ro;
 };
@@ -219,15 +230,25 @@ ref_step(struct step *S, const int8_t *in, int T)
 
 struct ctx {
    bool ref;
+   bool zero;                     /* --readout zero */
+   bool fill;                     /* --offline + JB_OFFLINE_FILL=1: the CPU reference's outputs into the fake NPU's */
    struct pipe_screen *ps;
    struct pipe_context *pc;
    int T;
 };
 
+/* mesa-llm test-tree hook (etnaviv_ml.c, 2026-11-20 LLM engine R3), as in jb_run.c */
+const void *etna_ml_subgraph_map_output(struct pipe_context *context, struct pipe_ml_subgraph *psubgraph,
+                                        unsigned idx, unsigned *size, struct pipe_transfer **transfer,
+                                        bool skip_fini);
+
 static int
 run_step(struct ctx *c, struct step *S, int8_t *in)
 {
    double a = now_ms();
+   for (int j = 0; j < S->nj; j++)                /* the pack's own buffers unless the zero-copy read-out below */
+      S->lv[j] = S->k->outs[j];
+   S->flip = 0;
    if (c->ref) {
       ref_step(S, in, c->T);
       S->t_npu += now_ms() - a;
@@ -247,8 +268,51 @@ run_step(struct ctx *c, struct step *S, int8_t *in)
       fprintf(stderr, "%s: fence wait timed out (3 s)\n", k->name);
       return 3;
    }
+   if (c->fill) {                 /* offline test hook (2026-11-30): the fake NPU computes nothing, so write the CPU
+                                   * reference's outputs into its output buffers as the NPU would (signed: level ^ 0x80),
+                                   * then poison the pack's buffers: both read-outs must then give the --ref logits */
+      ref_step(S, in, c->T);
+      for (unsigned o = 0; o < k->n_out && (int)o < S->nj; o++) {
+         unsigned sz = 0;
+         struct pipe_transfer *tr = NULL;
+         uint8_t *p = (uint8_t *)etna_ml_subgraph_map_output(c->pc, k->sg, k->out_idx[o], &sz, &tr, true);
+         size_t nb = (size_t)S->n[o] * c->T;
+         if (!p || tr || sz < nb) {
+            fprintf(stderr, "%s: output %u: offline fill failed\n", k->name, o);
+            return 3;
+         }
+         for (size_t i = 0; i < nb; i++)
+            p[i] = ((const uint8_t *)k->outs[o])[i] ^ (k->out_signed[o] ? 0x80 : 0);
+         memset(k->outs[o], 0x55, nb);
+      }
+   }
    double b = now_ms();
-   c->pc->ml_subgraph_read_output(c->pc, k->sg, k->n_out, k->out_idx, k->outs, k->out_signed);
+   if (c->zero) {
+      if ((int)k->n_out != S->nj) {
+         fprintf(stderr, "%s: %u outputs for %d jobs: no zero-copy read-out\n", k->name, k->n_out, S->nj);
+         return 3;
+      }
+      int flip = -1;
+      for (unsigned o = 0; o < k->n_out; o++) {
+         int f = k->out_signed[o] ? 0x80 : 0;
+         if (flip >= 0 && f != flip) {
+            fprintf(stderr, "%s: mixed signed / unsigned outputs: no zero-copy read-out\n", k->name);
+            return 3;
+         }
+         flip = f;
+         unsigned sz = 0;
+         struct pipe_transfer *tr = NULL;
+         const void *raw = etna_ml_subgraph_map_output(c->pc, k->sg, k->out_idx[o], &sz, &tr, true);
+         if (!raw || tr || (size_t)sz < (size_t)S->n[o] * c->T) {
+            fprintf(stderr, "%s: output %u: map_output failed (%u bytes, %d x %d needed)\n", k->name, o, sz, S->n[o],
+                    c->T);
+            return 3;
+         }
+         S->lv[o] = raw;
+      }
+      S->flip = flip < 0 ? 0 : flip;
+   } else
+      c->pc->ml_subgraph_read_output(c->pc, k->sg, k->n_out, k->out_idx, k->outs, k->out_signed);
    S->t_npu += b - a;
    S->t_ro += now_ms() - b;
    return 0;
@@ -402,8 +466,8 @@ chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, cons
       if (run_step(c, Sq, in))
          return 3;
       t = now_ms();
-      jbg_qkv_rope(Sq->nj, Sq->lv, Sq->ts, Sq->js, Sq->n, Sq->rows, Sq->sy, Sq->zy, T, H, KV, hd, p0, inv_freq,
-                   rope[l], q, kk + (size_t)p0 * KV * hd, vv + (size_t)p0 * KV * hd);   /* rows p0+1 .. p0+T */
+      jbg_qkv_rope_x(Sq->nj, Sq->lv, Sq->ts, Sq->js, Sq->n, Sq->rows, Sq->sy, Sq->zy, T, H, KV, hd, p0, inv_freq,
+                     rope[l], q, kk + (size_t)p0 * KV * hd, vv + (size_t)p0 * KV * hd, Sq->flip);   /* rows p0+1..p0+T */
       if (p0 > 0) {                               /* offset chunk: the cached prefix 0..p0 */
          kv_load(b, kv_layer(b, b->kc, l, KV, hd), 0, p0 + 1, KV, hd, kk);
          kv_load(b, kv_layer(b, b->vc, l, KV, hd), 0, p0 + 1, KV, hd, vv);
@@ -437,7 +501,7 @@ chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, cons
       if (run_step(c, So, in))
          return 3;
       t = now_ms();
-      jbg_scatter_jobs(So->nj, So->lv, So->ts, So->js, So->n, So->rows, So->sy, So->zy, x + D, T, D, 1);
+      jbg_scatter_jobs_x(So->nj, So->lv, So->ts, So->js, So->n, So->rows, So->sy, So->zy, x + D, T, D, 1, So->flip);
       tp[5] += now_ms() - t;
       t = now_ms();
       jbg_norm_quant(x, T, D, eps, Sg->sx, Sg->zx, in, a0);
@@ -445,12 +509,13 @@ chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, cons
       if (run_step(c, Sg, in))
          return 3;
       t = now_ms();
-      jbg_ffn_fused(Sg->nj, Sg->lv, Sg->ts, Sg->js, Sg->n, Sg->rows, Sg->sy, Sg->zy, T, I, Hs, bdown, Sd->sx, Sd->zx, in);
+      jbg_ffn_fused_x(Sg->nj, Sg->lv, Sg->ts, Sg->js, Sg->n, Sg->rows, Sg->sy, Sg->zy, T, I, Hs, bdown, Sd->sx, Sd->zx, in,
+                      Sg->flip);
       tp[6] += now_ms() - t;
       if (run_step(c, Sd, in))
          return 3;
       t = now_ms();
-      jbg_scatter_jobs(Sd->nj, Sd->lv, Sd->ts, Sd->js, Sd->n, Sd->rows, Sd->sy, Sd->zy, x + D, T, D, 1);
+      jbg_scatter_jobs_x(Sd->nj, Sd->lv, Sd->ts, Sd->js, Sd->n, Sd->rows, Sd->sy, Sd->zy, x + D, T, D, 1, Sd->flip);
       tp[5] += now_ms() - t;
       if (dump) {
          char path[512];
@@ -1248,7 +1313,7 @@ cmp_logits(const char *what, const float *a, const float *ref, int n, int V)
 int
 main(int argc, char **argv)
 {
-   bool ref = true, offline = false, all = false;
+   bool ref = true, offline = false, all = false, zero = false;
    int repeat = 1, generate = 0, coef_check = 0, ctxn = 1024, offset_test = -1;
    double max_s = 0;
    const char *teacher = NULL, *serve_sock = NULL, *slots_arg = NULL, *tokp = NULL;
@@ -1260,6 +1325,9 @@ main(int argc, char **argv)
          ref = true;
       else if (!strcmp(argv[i], "--offline"))
          offline = true;
+      else if (!strcmp(argv[i], "--readout") && i + 1 < argc && (!strcmp(argv[i + 1], "zero") ||
+                                                                  !strcmp(argv[i + 1], "copy")))
+         zero = !strcmp(argv[++i], "zero");
       else if (!strcmp(argv[i], "--all"))
          all = true;
       else if (!strcmp(argv[i], "--generate") && i + 1 < argc)
@@ -1296,7 +1364,7 @@ main(int argc, char **argv)
          promptp = argv[i];
    }
    if (!pd || !auxp || (!promptp && !serve_sock && offset_test < 0) || (offset_test >= 0 && !tokp)) {
-      fprintf(stderr, "usage: jb_prefill [--npu|--ref] [--offline] [--all] [--repeat N] [--generate N] [--teacher LOGITS] "
+      fprintf(stderr, "usage: jb_prefill [--npu|--ref] [--readout copy|zero] [--offline] [--all] [--repeat N] [--generate N] [--teacher LOGITS] "
                       "[--dump DIR] [--out LOGITS] PACK_DIR AUX PROMPT\n"
                       "       jb_prefill [--npu|--ref] --serve SOCKET [--ctx N | --slots N0,N1,..] [--max-s S] PACK_DIR AUX"
                       "  (chat engine)\n"
@@ -1371,7 +1439,8 @@ main(int argc, char **argv)
    /* packs: load every step; NPU: compile and free the weights; ref: keep the weights */
    static struct pack packs[MAX_PACKS];
    static struct step steps[MAX_PACKS];
-   struct ctx c = {.ref = ref, .T = T};
+   bool offline_fill = !ref && offline && getenv("JB_OFFLINE_FILL") && atoi(getenv("JB_OFFLINE_FILL")) > 0;
+   struct ctx c = {.ref = ref, .zero = zero && !ref, .fill = offline_fill, .T = T};
    struct pipe_ml_device *dev = NULL;
    if (!ref) {
       int fd = open_etnaviv(offline);
@@ -1475,7 +1544,7 @@ main(int argc, char **argv)
             free(k->expected[k->out_idx[o]]);
             k->expected[k->out_idx[o]] = NULL;
          }
-         if (!ref && ((!generate && !teacher && !serve_sock && offset_test < 0) || decode_coef))   /* decode from kept
+         if (!ref && !offline_fill && ((!generate && !teacher && !serve_sock && offset_test < 0) || decode_coef))   /* decode from kept
                                                                                                   * weights: keep them */
             for (unsigned i = 0; i < k->n_t; i++)
                if (k->T[i].is_constant) {

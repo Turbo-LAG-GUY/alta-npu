@@ -1,0 +1,9 @@
+t_s,total_MBs,arm_MBs,arm1_MBs,gpu_MBs,vpu_read1+vpu_read2_MBs,other_MBs,cpu_a53_pct,cpu_a73_pct,gpu_mhz,top
+1.0,8130.6,7012.3,317.5,249.6,0.0,551.3,60,80,125,mali_prof:111 xrdp:100 steamwebhelper:71
+2.0,7700.6,7207.8,308.3,176.2,0.0,8.4,61,84,125,mali_prof:97 xrdp:71 steamwebhelper:66
+3.0,7531.3,6974.5,304.2,241.5,0.0,11.1,67,83,125,mali_prof:108 xrdp:103 steamwebhelper:73
+4.0,7535.8,7009.5,307.2,207.6,0.0,11.6,64,86,800,mali_prof:92 xrdp:90 steamwebhelper:63
+5.0,7624.7,7062.3,306.5,244.5,0.0,11.3,65,85,125,xrdp:103 mali_prof:103 steamwebhelper:80
+6.0,7162.9,6613.0,308.2,231.2,0.0,10.5,91,97,125,claude:101 mali_prof:94 xrdp:93
+7.0,7366.2,6787.1,300.9,267.5,0.0,10.7,74,89,125,mali_prof:94 xrdp:93 steamwebhelper:67
+8.0,7565.6,7019.1,302.4,232.8,0.0,11.4,64,85,125,mali_prof:100 xrdp:99 steamwebhelper:67

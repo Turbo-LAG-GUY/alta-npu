@@ -60,3 +60,12 @@ __pycache__/
 /runs/*-AXI-CLAIM/*/cache/
 /runs/*-AXI-AUTO/*/shim_submit_*
 /runs/*-AXI-AUTO/*/cache/
+
+# Logits dumps (50 MB each for --all); each run keeps logits.sha256
+/runs/**/*.f32
+
+# Built tools (sources are kept next to them)
+/research/axi-sram-consumers/tools/ddr_hog
+/research/axi-sram-consumers/tools/readout_model
+/research/axi-sram-consumers/tools/sram_tier_bench
+/research/axi-sram-consumers/gpu-counters/mali_prof

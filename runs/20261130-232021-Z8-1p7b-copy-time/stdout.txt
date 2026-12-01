@@ -1,0 +1,21 @@
+jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 24 (0 ms, MemAvailable 2273 MB)
+loading layer 2 / 24 (6767 ms, MemAvailable 1975 MB)
+loading layer 4 / 24 (13505 ms, MemAvailable 1837 MB)
+loading layer 6 / 24 (19983 ms, MemAvailable 1664 MB)
+loading layer 8 / 24 (26421 ms, MemAvailable 1478 MB)
+loading layer 10 / 24 (32821 ms, MemAvailable 1427 MB)
+loading layer 12 / 24 (39179 ms, MemAvailable 1263 MB)
+loading layer 14 / 24 (45924 ms, MemAvailable 1227 MB)
+loading layer 16 / 24 (52476 ms, MemAvailable 997 MB)
+loading layer 18 / 24 (59115 ms, MemAvailable 869 MB)
+loading layer 20 / 24 (65908 ms, MemAvailable 701 MB)
+loading layer 22 / 24 (72616 ms, MemAvailable 588 MB)
+loaded + compiled 96 steps in 79409 ms
+chunk 1/3: 8250.0 ms = steps 1233.4 (NPU incl. submit; read-out 248.0) + glue: embed 477.5, norm+quant 93.2, qkv+rope 155.9, attention 436.1, quantize 46.4, scatter 146.8, ffn 493.6, head 4905.8 ms; last token's argmax 284
+{"rep": 0, "wall_ms": 8250.0, "steps_ms": 1233.4, "readout_ms": 248.0, "glue_ms": 7016.7, "head_ms": 4905.8, "argmax": 284, "same_as_rep0": true, "total_ms": 88328.7}
+chunk 2/3: 15417.3 ms = steps 900.0 (NPU incl. submit; read-out 7236.7) + glue: embed 3.9, norm+quant 110.2, qkv+rope 230.0, attention 438.9, quantize 53.9, scatter 226.2, ffn 466.8, head 5749.9 ms; last token's argmax 284; logits identical to repeat 0
+{"rep": 1, "wall_ms": 15417.3, "steps_ms": 900.0, "readout_ms": 7236.7, "glue_ms": 14517.3, "head_ms": 5749.9, "argmax": 284, "same_as_rep0": true, "total_ms": 104072.7}
+chunk 3/3: 27662.4 ms = steps 1647.0 (NPU incl. submit; read-out 18666.3) + glue: embed 4.8, norm+quant 82.0, qkv+rope 633.9, attention 485.5, quantize 50.9, scatter 301.9, ffn 431.1, head 5358.5 ms; last token's argmax 284; logits identical to repeat 0
+{"rep": 2, "wall_ms": 27662.4, "steps_ms": 1647.0, "readout_ms": 18666.3, "glue_ms": 26015.5, "head_ms": 5358.5, "argmax": 284, "same_as_rep0": true, "total_ms": 132015.4}

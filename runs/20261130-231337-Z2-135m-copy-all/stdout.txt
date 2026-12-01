@@ -1,0 +1,22 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 30 (0 ms, MemAvailable 1897 MB)
+loading layer 2 / 30 (538 ms, MemAvailable 1891 MB)
+loading layer 4 / 30 (1066 ms, MemAvailable 1890 MB)
+loading layer 6 / 30 (1586 ms, MemAvailable 1870 MB)
+loading layer 8 / 30 (2143 ms, MemAvailable 1865 MB)
+loading layer 10 / 30 (2692 ms, MemAvailable 1858 MB)
+loading layer 12 / 30 (3239 ms, MemAvailable 1856 MB)
+loading layer 14 / 30 (3765 ms, MemAvailable 1849 MB)
+loading layer 16 / 30 (4335 ms, MemAvailable 1843 MB)
+loading layer 18 / 30 (4877 ms, MemAvailable 1837 MB)
+loading layer 20 / 30 (5442 ms, MemAvailable 1842 MB)
+loading layer 22 / 30 (5999 ms, MemAvailable 1838 MB)
+loading layer 24 / 30 (6573 ms, MemAvailable 1827 MB)
+loading layer 26 / 30 (7097 ms, MemAvailable 1825 MB)
+loading layer 28 / 30 (7633 ms, MemAvailable 1839 MB)
+loaded + compiled 120 steps in 8145 ms
+chunk 1/2: 1481.6 ms = steps 119.8 (NPU incl. submit; read-out 34.1) + glue: embed 30.7, norm+quant 11.8, qkv+rope 16.7, attention 100.0, quantize 8.4, scatter 10.6, ffn 62.1, head 1087.0 ms; last token's argmax 284
+{"rep": 0, "wall_ms": 1481.6, "steps_ms": 119.8, "readout_ms": 34.1, "glue_ms": 1361.8, "head_ms": 1087.0, "argmax": 284, "same_as_rep0": true, "total_ms": 9733.0}
+chunk 2/2: 1397.0 ms = steps 117.3 (NPU incl. submit; read-out 35.8) + glue: embed 25.3, norm+quant 12.7, qkv+rope 25.0, attention 105.8, quantize 10.3, scatter 11.5, ffn 66.8, head 985.8 ms; last token's argmax 284; logits identical to repeat 0
+{"rep": 1, "wall_ms": 1397.0, "steps_ms": 117.3, "readout_ms": 35.8, "glue_ms": 1279.7, "head_ms": 985.8, "argmax": 284, "same_as_rep0": true, "total_ms": 11155.9}

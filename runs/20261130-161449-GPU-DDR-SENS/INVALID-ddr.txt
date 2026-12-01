@@ -1,0 +1,5 @@
+The "ddr" condition of this run is INVALID: tools/ddr_hog (first version) was compiled with GCC -O2, which removed the
+streaming loops and the memset as dead code (nothing read the buffer). In "ddr" mode the threads only ran an FP add loop,
+so "ddr" = a second busy-CPU ("spin") condition: hogs.txt's absurd MB/s (~1e11) gives it away. idle vs spin is valid
+(the CPU-awake effect). Fixed in ddr_hog.c (compiler barriers; loops verified in the disassembly); not rerun here:
+session ai-projects-c7 owns the GPU for track B and measures the same design with Mali counters and its own hogs.

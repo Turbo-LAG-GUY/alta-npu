@@ -1,0 +1,33 @@
+MESA: warning: Can't make the perfcnt thread RT (err=1)
+mali_prof: 256 counters, 2 shader cores, 1 L2 slice(s), bus 16 bytes/beat, period 50 ms
+ERROR:             VkInstanceCreateInfo::pApplicationInfo::apiVersion has value of 0 which is not permitted. If apiVersion is not 0, then it must be greater than or equal to the value of VK_API_VERSION_1_0 [VUID-VkApplicationInfo-apiVersion]
+WARNING: panvk is not a conformant Vulkan implementation, testing use only.
+npu-guard: blocked open of /dev/dri/renderD128
+=======================================================
+    vkmark 2017.08
+=======================================================
+    Vendor ID:      0x13B5
+    Device ID:      0x72120000
+    Device Name:    Mali-G52 MC2
+    Driver Version: 109457507
+    Device UUID:    6d63341a72c406fdb05af3ccfdd99374
+=======================================================
+[shading] shading=phong:duration=8: FPS: 312 FrameTime: 3.205 ms
+=======================================================
+                                   vkmark Score: 312
+=======================================================
+== mali_prof vk:shading:shading=phong|none ==
+window 8375.8 ms, mean GPU clock 789 MHz (devfreq), GPU active 3573167851 cycles = 4530.9 ms = 54.1% of the window
+job slots:                             active cy   jobs    tasks | wait as % of slot active:   READ  ISSUE DEPEND FINISH  FLUSH
+           JS0 fragment               2852484291   5017  2768933 |                             0.03  97.10   0.00   1.13   1.46
+                                      descriptor-read wait 199 cycles/job
+           JS1 vertex/compute/tiler   1345175888  19178    19304 |                             0.46   0.02   4.03  89.84   5.63
+                                      descriptor-read wait 323 cycles/job
+shader cores (summed): active 6114862983 cy, fragment 5617033936, non-fragment 2472403031, engine starved 74.1% of active
+tiler: active 1243029298 cy, position-shading stall 1100375083 cy, wait 1211234667 cy
+external bus: read 11322.6 MB (176916260 transactions), write 11625.3 MB, 1.35 / 1.39 GB/s over the window
+  read stall 6.18% / write stall 54.86% of GPU active cycles
+  read latency (beats, GPU cycles): 0-127 12.0%  128-191 15.5%  192-255 16.0%  256-319 13.0%  320-383 10.8%  384+ 32.8%  ~mean 291 cy = ~368 ns
+  outstanding reads at issue (ID pool use): Q1 34.9% Q2 32.6% Q3 23.8% Q4 8.8%
+L2: read lookups 1391833246, external reads per read lookup 12.7%, L1 read stall 6245074 cy
+RESULT mali_prof label=vk:shading:shading=phong|none span_ms=8376 mhz=789 gpu_active_cy=3573167851 js0_jobs=5017 js1_jobs=19178 js0_wait_read_pct=0.03 js1_wait_read_pct=0.46 js0_wait_read_cy_per_job=199 js1_wait_read_cy_per_job=323 rd_mb=11322.6 wr_mb=11625.3 rd_stall_pct=6.18 rd_lat_cy=291 starve_pct=74.1

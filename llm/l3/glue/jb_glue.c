@@ -214,9 +214,16 @@ tr16x16(uint8x16_t r[16])
  * s_j at rows rows_j[r] (a split step's pieces add up). accumulate = 0: y is overwritten; 1: added to (the residual).
  * Per block of 16 tokens: every job's block is first brought to token-major bytes (planar jobs, ts 1 = the NPU's
  * layout: 16 x 16 NEON transposes), then each token row of y is filled from all jobs while it sits in L1. */
+static void block_rows(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n, int t0, int nt,
+                       int8_t *tm, const long *off, const int8_t **src, long *sst, int flip);
+
+/* _x variants (2026-11-30, zero-copy read-out): flip = 0x80 when lv points at the NPU's output buffers as written
+ * (signed tensors are stored offset by 128: byte ^ 0x80 = the int8 level); the flip is applied while each 16-token
+ * block is brought to token-major bytes, so every later step sees the same int8 levels as with a copy (flip = 0). */
 EXPORT void
-jbg_scatter_jobs(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
-                 const int32_t *const *rows, const float *s, const int *zp, float *y, int T, int ldy, int accumulate)
+jbg_scatter_jobs_x(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
+                   const int32_t *const *rows, const float *s, const int *zp, float *y, int T, int ldy, int accumulate,
+                   int flip)
 {
    long off[257];
    long tot = 0;
@@ -232,36 +239,7 @@ jbg_scatter_jobs(int nj, const int8_t *const *lv, const long *ts, const long *js
          int nt = T - t0 < 16 ? T - t0 : 16;
          const int8_t *src[256];
          long sst[256];
-         for (int j = 0; j < nj; j++) {
-            const int8_t *l = lv[j];
-            int nn = n[j];
-            int8_t *dst = tm + 16 * off[j];
-            if (ts[j] == 1 && nt == 16) {
-               int k = 0;
-               for (; k + 16 <= nn; k += 16) {
-                  uint8x16_t r[16];
-                  for (int i = 0; i < 16; i++)
-                     r[i] = vld1q_u8((const uint8_t *)l + (size_t)(k + i) * js[j] + t0);
-                  tr16x16(r);
-                  for (int i = 0; i < 16; i++)
-                     vst1q_u8((uint8_t *)dst + (size_t)i * nn + k, r[i]);
-               }
-               for (; k < nn; k++)
-                  for (int i = 0; i < 16; i++)
-                     dst[(size_t)i * nn + k] = l[(size_t)k * js[j] + t0 + i];
-               src[j] = dst;
-               sst[j] = nn;
-            } else if (js[j] == 1) {
-               src[j] = l + (size_t)t0 * ts[j];
-               sst[j] = ts[j];
-            } else {
-               for (int i = 0; i < nt; i++)
-                  for (int k = 0; k < nn; k++)
-                     dst[(size_t)i * nn + k] = l[(t0 + i) * ts[j] + (size_t)k * js[j]];
-               src[j] = dst;
-               sst[j] = nn;
-            }
-         }
+         block_rows(nj, lv, ts, js, n, t0, nt, tm, off, src, sst, flip);
          for (int i = 0; i < nt; i++) {
             float *o = y + (size_t)(t0 + i) * ldy;
             if (!accumulate)
@@ -293,14 +271,23 @@ jbg_scatter_jobs(int nj, const int8_t *const *lv, const long *ts, const long *js
    }
 }
 
+EXPORT void
+jbg_scatter_jobs(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
+                 const int32_t *const *rows, const float *s, const int *zp, float *y, int T, int ldy, int accumulate)
+{
+   jbg_scatter_jobs_x(nj, lv, ts, js, n, rows, s, zp, y, T, ldy, accumulate, 0);
+}
+
 /* ---- fused passes (2026-11-23): no float array between the NPU steps but the residual ---- */
 
 /* the block of 16 tokens t0.. of every job as token-major int8 rows: src[j] + i * sst[j] = token t0 + i, its n[j]
  * outputs. Planar jobs (ts 1) are transposed into tm (16 x 16 NEON blocks); token-major ones are used in place. */
 static void
 block_rows(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n, int t0, int nt,
-           int8_t *tm, const long *off, const int8_t **src, long *sst)
+           int8_t *tm, const long *off, const int8_t **src, long *sst, int flip)
 {
+   const uint8x16_t fv = vdupq_n_u8((uint8_t)flip);
+   const uint8_t fb = (uint8_t)flip;
    for (int j = 0; j < nj; j++) {
       const int8_t *l = lv[j];
       int nn = n[j];
@@ -310,23 +297,23 @@ block_rows(int nj, const int8_t *const *lv, const long *ts, const long *js, cons
          for (; k + 16 <= nn; k += 16) {
             uint8x16_t r[16];
             for (int i = 0; i < 16; i++)
-               r[i] = vld1q_u8((const uint8_t *)l + (size_t)(k + i) * js[j] + t0);
+               r[i] = veorq_u8(vld1q_u8((const uint8_t *)l + (size_t)(k + i) * js[j] + t0), fv);
             tr16x16(r);
             for (int i = 0; i < 16; i++)
                vst1q_u8((uint8_t *)dst + (size_t)i * nn + k, r[i]);
          }
          for (; k < nn; k++)
             for (int i = 0; i < 16; i++)
-               dst[(size_t)i * nn + k] = l[(size_t)k * js[j] + t0 + i];
+               dst[(size_t)i * nn + k] = (int8_t)((uint8_t)l[(size_t)k * js[j] + t0 + i] ^ fb);
          src[j] = dst;
          sst[j] = nn;
-      } else if (js[j] == 1) {
+      } else if (js[j] == 1 && !flip) {
          src[j] = l + (size_t)t0 * ts[j];
          sst[j] = ts[j];
-      } else {
+      } else {                       /* (token-major with a flip: copied, as the NPU's buffer must not be written) */
          for (int i = 0; i < nt; i++)
             for (int k = 0; k < nn; k++)
-               dst[(size_t)i * nn + k] = l[(t0 + i) * ts[j] + (size_t)k * js[j]];
+               dst[(size_t)i * nn + k] = (int8_t)((uint8_t)l[(t0 + i) * ts[j] + (size_t)k * js[j]] ^ fb);
          src[j] = dst;
          sst[j] = nn;
       }
@@ -578,9 +565,9 @@ jbg_norm_quant(const float *x, int T, int D, float eps, float s, int zp, int8_t 
  * h = SiLU(gate) * up -> blockwise FWHT(h * signs) -> quantized into down's planar int8 input out [I, T]. Nothing
  * but the int8 output is written. (Position 0 comes from the CPU's GEMV: done separately.) */
 EXPORT void
-jbg_ffn_fused(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
-              const int32_t *const *rows, const float *s, const int *zp, int T, int I, const float *signs, int b,
-              float sx, int zx, int8_t *out)
+jbg_ffn_fused_x(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
+                const int32_t *const *rows, const float *s, const int *zp, int T, int I, const float *signs, int b,
+                float sx, int zx, int8_t *out, int flip)
 {
    long off[257];
    long tot = block_offsets(nj, n, off);
@@ -603,7 +590,7 @@ jbg_ffn_fused(int nj, const int8_t *const *lv, const long *ts, const long *js, c
       for (int t0 = 0; t0 < T; t0 += 16) {
          int nt = T - t0 < 16 ? T - t0 : 16;
          if (prof) tq = now_s();
-         block_rows(nj, lv, ts, js, n, t0, nt, tm, off, src, sst);
+         block_rows(nj, lv, ts, js, n, t0, nt, tm, off, src, sst, flip);
          if (prof) { t2 = now_s(); my[0] += t2 - tq; tq = t2; }
          for (int i = 0; i < nt; i++) {
             row_from_jobs(nj, src, sst, i, n, rows, s, zp, gu, 2 * I, part);
@@ -646,12 +633,20 @@ jbg_ffn_fused(int nj, const int8_t *const *lv, const long *ts, const long *js, c
               "wall %.2f ms\n", ph[0] * 1e3, ph[1] * 1e3, ph[2] * 1e3, ph[3] * 1e3, ph[4] * 1e3, (now_s() - w0) * 1e3);
 }
 
+EXPORT void
+jbg_ffn_fused(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
+              const int32_t *const *rows, const float *s, const int *zp, int T, int I, const float *signs, int b,
+              float sx, int zx, int8_t *out)
+{
+   jbg_ffn_fused_x(nj, lv, ts, js, n, rows, s, zp, T, I, signs, b, sx, zx, out, 0);
+}
+
 /* qkv of tokens 1..T in one pass: the jobs' outputs -> q / k / v rows in model order, RoPE on q and k (positions
  * pos0+1 ..), written to q [T+1, H, hd], k / v [T+1, KV, hd] at rows 1..T (row 0: the CPU's GEMV, separately). */
 EXPORT void
-jbg_qkv_rope(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
-             const int32_t *const *rows, const float *s, const int *zp, int T, int H, int KV, int hd, int pos0,
-             const double *inv_freq, int rope, float *q, float *k, float *v)
+jbg_qkv_rope_x(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
+               const int32_t *const *rows, const float *s, const int *zp, int T, int H, int KV, int hd, int pos0,
+               const double *inv_freq, int rope, float *q, float *k, float *v, int flip)
 {
    long off[257];
    long tot = block_offsets(nj, n, off);
@@ -666,7 +661,7 @@ jbg_qkv_rope(int nj, const int8_t *const *lv, const long *ts, const long *js, co
 #pragma omp for schedule(dynamic)
       for (int t0 = 0; t0 < T; t0 += 16) {
          int nt = T - t0 < 16 ? T - t0 : 16;
-         block_rows(nj, lv, ts, js, n, t0, nt, tm, off, src, sst);
+         block_rows(nj, lv, ts, js, n, t0, nt, tm, off, src, sst, flip);
          for (int i = 0; i < nt; i++) {
             int t = 1 + t0 + i;
             row_from_jobs(nj, src, sst, i, n, rows, s, zp, row, oc, part);
@@ -695,6 +690,14 @@ jbg_qkv_rope(int nj, const int8_t *const *lv, const long *ts, const long *js, co
       free(tm);
       free(row);
    }
+}
+
+EXPORT void
+jbg_qkv_rope(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
+             const int32_t *const *rows, const float *s, const int *zp, int T, int H, int KV, int hd, int pos0,
+             const double *inv_freq, int rope, float *q, float *k, float *v)
+{
+   jbg_qkv_rope_x(nj, lv, ts, js, n, rows, s, zp, T, H, KV, hd, pos0, inv_freq, rope, q, k, v, 0);
 }
 
 /* one row's dot: the int8 weights widened to float, 4 accumulators over 16-wide steps, their sum, the scalar tail */

@@ -1,0 +1,11 @@
+zero-readout-ladder 2026-11-30 23:12 (Jordan's OK), jb_prefill d56b97d3 vs the app's 9e792865: 9/9 PASS, no kernel warnings.
+Correctness: 135M --all logits copy (Z2) = zero (Z3) = 9e792865 (Z1), bit-identical; 1.7B --all zero (Z7) = copy (Z6),
+bit-identical; every repeat equal to its first.
+Timing, steady state (repeats after the first), median:
+  135M copy (Z4) wall 441.9 ms, read-out 39.2 | zero (Z5) wall 397.2 ms, read-out 13.4   (read-out -26 ms; wall -45 ms
+       incl. glue noise: attention 107-163 ms between repeats)
+  1.7B: ALL 1.7B rungs ran under memory pressure (memwatch: MemAvailable down to ~500 MB, swap 2.3 GB in use, swap-in
+       25-70k pages per rung); copy (Z8) was hit worst (read-out 7.2 / 18.7 s in repeats 1-2, head 5.4-5.7 s = embedding
+       table paged in again): NOT a valid baseline. Same-session first chunks: read-out copy 248.0 vs zero 54.2 ms.
+       Zero steady state: wall 2022-2147 ms, read-out 56-57 ms (11-24 copy baseline, 944b41e6: wall 2231, read-out 221).
+Verdict: zero-copy without the clean pass is correct on the NPU; read-out ~3x (135M) to ~4x (1.7B) faster.

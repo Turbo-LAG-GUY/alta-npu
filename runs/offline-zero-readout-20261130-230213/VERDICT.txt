@@ -1,0 +1,9 @@
+2026-11-30 offline check of jb_prefill d56b97d3 (--readout zero), 135M real packs, gpl3 prompt, --all. CPU + fake NPU only
+(llm/l3/jb_prefill_offline.sh: bwrap with an empty /dev, shim libnpu_etna_shim.so; nothing reached /dev/dri).
+- old-copy = the app's binary 9e792865; new-copy / new-zero = d56b97d3 --readout copy / zero: logits identical, all 121
+  fake submits byte-identical to old-copy (the read-out does not change what the NPU is asked to do).
+- fill-copy / fill-zero (JB_OFFLINE_FILL=1: the CPU reference's outputs written into the fake NPU's output buffers as
+  the NPU writes them, the pack's own buffers poisoned): logits bit-identical to --ref (ref.f32), argmax 284.
+- glue: glue/test_flip.c, 16/16 PASS (old library vs new vs new reading raw bytes with the flip; qkv_rope, scatter
+  partition + split, ffn_fused; T 256 and 200); negative control (no flip): 8 FAIL as expected.
+Verdict: PASS. NPU confirmation: llm/l3/zero-readout-ladder.sh (needs Jordan's OK).

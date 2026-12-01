@@ -17,16 +17,20 @@ from tokenizers import Tokenizer  # noqa: E402
 
 AI = "/home/jordan/Documents/AI_Projects"
 KIT = "/home/jordan/alta-npu"
+# d56b97d3 (2026-11-30) = 9e792865 + --readout zero: the glue reads each NPU step's outputs where the NPU wrote them,
+# without the kernel's clean pass (zero-readout-ladder 9/9 PASS: logits bit-identical to 9e792865; read-out per
+# chunk 135M 39 -> 13 ms, 1.7B ~248 -> 54 ms). Jordan switched the app to it 2026-12-01.
 # 9e792865 (2026-11-29) = 399c19dd + SAVE / LOAD of a slot's cached prefix (--kv-dir): CPU-verified + NPU-proven.
 # 399c19dd = 5947e6ad + --serve mlocks its own hot memory (int8 head, both slots' keys + values, the offset copies:
 # ~445 MB for the 1.7B, under the 470 MiB RLIMIT_MEMLOCK) so other programs swap instead of the engine; NPU-proven
 # 2026-11-29 (9-turn agent session, rc 0, trips 0). NPU mode keeps the proven binary until a session proves the new.
-ENGINE = AI + "/npu-llm/bin/jb_prefill-9e792865"
-ENGINE_PROVEN = AI + "/npu-llm/bin/jb_prefill-399c19dd"   # proven on the NPU (see above; 5947e6ad before it)
+ENGINE = AI + "/npu-llm/bin/jb_prefill-d56b97d3"
+ENGINE_PROVEN = AI + "/npu-llm/bin/jb_prefill-9e792865"   # proven in chat sessions on the NPU (399c19dd before it)
 # 5947e6ad: offset-ladder.sh 7/7 on 2026-11-26 (Jordan's OK; runs/llm-offset-ladder-20261126-214130): default path
 # bit-identical to the share ladder (135M, 1.7B), offset chunks vs decode no worse than the first chunk (1.7B p0=256
 # KL 0.093 / top-1 89.1%, p0=700 0.112 / 90.6%; p0=0 0.124 / 91.4%), 2 slots + a shifted chunk, trips 0, no warnings
-NEW_ENGINE_NPU_PROVEN = True    # 9e792865: 15-turn cache session on the NPU 2026-11-29 (rc 0, trips 0, SAVE / LOAD)
+NEW_ENGINE_NPU_PROVEN = True    # d56b97d3: zero-readout-ladder 9/9 on the NPU 2026-11-30 (chunks; --serve uses the same
+                                # run_step); False = back to 9e792865 (no --readout option there)
 UNIT = "alta-chat-engine"
 RUNDIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "alta-chat")
 SOCK = os.path.join(RUNDIR, "engine.sock")
@@ -108,6 +112,8 @@ def start(model, backend):
     if new:                                                          # 9e792865 on: SAVE / LOAD
         os.makedirs(KVDIR, mode=0o700, exist_ok=True)
         eng += ["--kv-dir", KVDIR]
+        if backend == "npu":                                         # d56b97d3 on: zero-copy read-out
+            eng += ["--readout", "zero"]
     eng += ["--max-s", str(SESSION_S), m["packs"], m["aux"]]
     if backend == "npu":
         cmd = ["env"] + NPU_ENV + CPU_ENV + m["env"] + ["NPU_DEADLINE=%d" % (SESSION_S + 1800),

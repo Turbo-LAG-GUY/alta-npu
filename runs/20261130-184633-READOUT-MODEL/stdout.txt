@@ -1,0 +1,16 @@
+# ms per read-out, median of 15; cpu 5
+RESULT kib=144 copy=0.101 copy-nofini=0.064 zero=0.101 zero-nofini=0.065 zero-4t=0.101 sram-wc=0.085
+RESULT kib=240 copy=0.202 copy-nofini=0.122 zero=0.190 zero-nofini=0.107 zero-4t=0.164 sram-wc=0.208
+RESULT kib=512 copy=0.455 copy-nofini=0.254 zero=0.379 zero-nofini=0.244 zero-4t=0.375 sram-wc=0.480
+RESULT kib=768 copy=0.729 copy-nofini=0.449 zero=0.587 zero-nofini=0.377 zero-4t=0.583
+RESULT kib=1536 copy=1.254 copy-nofini=0.866 zero=1.150 zero-nofini=0.629 zero-4t=1.049
+RESULT kib=2048 copy=1.829 copy-nofini=1.112 zero=1.627 zero-nofini=0.925 zero-4t=3.171
+RESULT kib=4096 copy=3.680 copy-nofini=2.431 zero=3.420 zero-nofini=1.851 zero-4t=2.859
+# ms per read-out, median of 15; cpu 5
+RESULT kib=144 copy=0.124 copy-nofini=0.069 zero=0.102 zero-nofini=0.064 zero-4t=0.114 sram-wc=0.101
+RESULT kib=240 copy=0.191 copy-nofini=0.127 zero=0.177 zero-nofini=0.098 zero-4t=0.166 sram-wc=0.151
+RESULT kib=512 copy=0.427 copy-nofini=0.261 zero=0.298 zero-nofini=0.230 zero-4t=0.376 sram-wc=0.337
+RESULT kib=768 copy=0.714 copy-nofini=0.445 zero=0.476 zero-nofini=0.254 zero-4t=0.520
+RESULT kib=1536 copy=1.326 copy-nofini=0.900 zero=1.152 zero-nofini=0.660 zero-4t=1.611
+RESULT kib=2048 copy=1.808 copy-nofini=1.074 zero=1.616 zero-nofini=0.936 zero-4t=1.803
+RESULT kib=4096 copy=3.633 copy-nofini=2.374 zero=3.031 zero-nofini=1.886 zero-4t=3.036

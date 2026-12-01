@@ -1,0 +1,18 @@
+mali_prof: 256 counters, 2 shader cores, 1 L2 slice(s), bus 16 bytes/beat, period 50 ms
+MESA: warning: Can't make the perfcnt thread RT (err=1)
+mali_prof: 3 CPU DDR hog threads on 2,3,4
+== mali_prof idle|hog ==
+window 8211.7 ms, mean GPU clock 263 MHz (devfreq), GPU active 367864845 cycles = 1400.9 ms = 17.1% of the window
+job slots:                             active cy   jobs    tasks | wait as % of slot active:   READ  ISSUE DEPEND FINISH  FLUSH
+           JS0 fragment                342608684    910   329661 |                             0.09  95.40   0.00   1.74   2.49
+                                      descriptor-read wait 334 cycles/job
+           JS1 vertex/compute/tiler     28363157   3330     3330 |                             5.08   0.00  37.39  23.33  34.13
+                                      descriptor-read wait 433 cycles/job
+shader cores (summed): active 659874130 cy, fragment 666492755, non-fragment 18907356, engine starved 87.9% of active
+tiler: active 14997976 cy, position-shading stall 1717 cy, wait 8596982 cy
+external bus: read 654.6 MB (10227758 transactions), write 575.5 MB, 0.08 / 0.07 GB/s over the window
+  read stall 2.22% / write stall 62.20% of GPU active cycles
+  read latency (beats, GPU cycles): 0-127 37.3%  128-191 20.8%  192-255 8.2%  256-319 5.4%  320-383 4.4%  384+ 23.9%  ~mean 214 cy = ~814 ns
+  outstanding reads at issue (ID pool use): Q1 44.0% Q2 37.6% Q3 16.9% Q4 1.5%
+L2: read lookups 152600923, external reads per read lookup 6.7%, L1 read stall 269006 cy
+RESULT mali_prof label=idle|hog span_ms=8212 mhz=263 gpu_active_cy=367864845 js0_jobs=910 js1_jobs=3330 js0_wait_read_pct=0.09 js1_wait_read_pct=5.08 js0_wait_read_cy_per_job=334 js1_wait_read_cy_per_job=433 rd_mb=654.6 wr_mb=575.5 rd_stall_pct=2.22 rd_lat_cy=214 starve_pct=87.9

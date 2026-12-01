@@ -1,0 +1,34 @@
+mali_prof: 256 counters, 2 shader cores, 1 L2 slice(s), bus 16 bytes/beat, period 50 ms
+mali_prof: 3 CPU DDR hog threads on 2,3,4
+MESA: warning: Can't make the perfcnt thread RT (err=1)
+ERROR:             VkInstanceCreateInfo::pApplicationInfo::apiVersion has value of 0 which is not permitted. If apiVersion is not 0, then it must be greater than or equal to the value of VK_API_VERSION_1_0 [VUID-VkApplicationInfo-apiVersion]
+WARNING: panvk is not a conformant Vulkan implementation, testing use only.
+npu-guard: blocked open of /dev/dri/renderD128
+=======================================================
+    vkmark 2017.08
+=======================================================
+    Vendor ID:      0x13B5
+    Device ID:      0x72120000
+    Device Name:    Mali-G52 MC2
+    Driver Version: 109457507
+    Device UUID:    6d63341a72c406fdb05af3ccfdd99374
+=======================================================
+[effect2d] kernel=blur:duration=8: FPS: 98 FrameTime: 10.204 ms
+=======================================================
+                                   vkmark Score: 98
+=======================================================
+== mali_prof vk:effect2d:kernel=blur|hog ==
+window 8638.7 ms, mean GPU clock 727 MHz (devfreq), GPU active 3281530072 cycles = 4516.2 ms = 52.3% of the window
+job slots:                             active cy   jobs    tasks | wait as % of slot active:   READ  ISSUE DEPEND FINISH  FLUSH
+           JS0 fragment               3205175813   2063  1048929 |                             0.04  96.12   0.00   1.45   2.30
+                                      descriptor-read wait 598 cycles/job
+           JS1 vertex/compute/tiler    218589950   5490     5490 |                             2.66   0.00  10.32  18.23  59.79
+                                      descriptor-read wait 1061 cycles/job
+shader cores (summed): active 6201902060 cy, fragment 6254001029, non-fragment 85788726, engine starved 80.0% of active
+tiler: active 56627425 cy, position-shading stall 4929 cy, wait 29779888 cy
+external bus: read 1943.4 MB (30366023 transactions), write 2852.9 MB, 0.22 / 0.33 GB/s over the window
+  read stall 3.13% / write stall 68.65% of GPU active cycles
+  read latency (beats, GPU cycles): 0-127 2.1%  128-191 4.9%  192-255 8.5%  256-319 10.3%  320-383 11.1%  384+ 63.0%  ~mean 379 cy = ~522 ns
+  outstanding reads at issue (ID pool use): Q1 38.6% Q2 26.3% Q3 28.4% Q4 6.7%
+L2: read lookups 822680813, external reads per read lookup 3.7%, L1 read stall 134954 cy
+RESULT mali_prof label=vk:effect2d:kernel=blur|hog span_ms=8639 mhz=727 gpu_active_cy=3281530072 js0_jobs=2063 js1_jobs=5490 js0_wait_read_pct=0.04 js1_wait_read_pct=2.66 js0_wait_read_cy_per_job=598 js1_wait_read_cy_per_job=1061 rd_mb=1943.4 wr_mb=2852.9 rd_stall_pct=3.13 rd_lat_cy=379 starve_pct=80.0

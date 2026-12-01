@@ -32,7 +32,7 @@ process", "make that automatic", and an AXI SRAM monitoring app.
   `/etc/modprobe.d/alta-sram.conf` (npu_kib=512), `/etc/udev/rules.d/71-alta-sram.rules` (jordan 0600). etnaviv never
   requests the region, so load order doesn't matter.
 - **Monitor** `~/Documents/AI_Projects/npu-status/sram_status.py` (copy in `indicator/`, tests `tests/test_sram_status.py`):
-  top-bar icon (bar: violet NPU side, teal CPU/GPU; orange = warning) + window: the 1 MiB map by owner (hover = who),
+  top-bar icon (bar: green NPU side, yellow CPU/GPU; orange = warning) + window: the 1 MiB map by owner (hover = who),
   NPU side / CPU-GPU / free / NPU activity / average cards, Processes (with each NPU program's Teflon kind: automatic,
   claim, or IGNORES the split), History (up to 10 min, NPU busy strip, floor line), Events, Hardware & settings;
   `--watch`, `--once [--json]`; autostarts (`--install`); read only. Drawn with pycairo into images (no python3-gi-cairo).
@@ -41,9 +41,12 @@ process", "make that automatic", and an AXI SRAM monitoring app.
 Jordan: "yes look for a good first candidate". Where the SRAM can win (290-296): data handed between devices, and
 small hot data read while DDR is busy. CPU-only data under 1 MiB mostly sits in the A73s' 1 MiB L2 already; big
 streams (frames 2-2.6 MB, LLM weights, KV cache at 23 KB/token for 135M) don't fit; the GL hook's weights are tiny.
-**The biggest device -> CPU hand-off on the board is the LLM engine's read-out of NPU results:** etnaviv tensors are
-write-combined (uncached) DDR, the CPU copies them at ~0.75-0.9 GB/s, ~32 ms of each 138 ms 256-token chunk (135M) and
-~221 ms per 1.7B chunk (llm/DESIGN.md). `readout_bench.c` (CPU only, no NPU) models the copy-out, MB/s incl. the cache
+**The biggest device -> CPU hand-off on the board is the LLM engine's read-out of NPU results.** CORRECTION
+(2026-11-30, track A1 start): it is NOT write-combined any more. mesa-llm 415be4bf (2026-11-20, upstream patch 0011)
+already keeps graph outputs in cached BOs, plus bulk copy (1c441f99), fused 64-bit conversion and a zero-copy hook:
+a 256-token 786 KB output went 22.5 -> 0.54 ms (zero-copy ~0.45-0.5), of which ~0.4 ms is the kernel's cache
+maintenance (CPU_PREP invalidate ~0.2 + CPU_FINI clean ~0.19; llm/DESIGN.md 2026-11-20). The "~0.75-0.9 GB/s"
+below came from the pre-fix notes. `readout_bench.c` (CPU only, no NPU) models the copy-out, MB/s incl. the cache
 invalidate a device result needs:
 | reader, load | cached DDR | uncached SRAM | cached SRAM |
 |---|---|---|---|
@@ -51,11 +54,12 @@ invalidate a device result needs:
 | A73, DDR load from the A53s | 1582 | 1198 | 3071 |
 | A53, DDR load from the A73s | 584 | 295 | 1574 |
 | A73, load on its own cluster | 371 | 732 | 429 |
-(512 KiB runs noisier: idle 822 / 1167 / 807, A53 578 / 262 / 1461.) So: (1) cached output buffers alone (no SRAM,
-an etnaviv change in mesa-llm like ETNA_ML_CACHED_COEFFS) should make the read-out ~2.5x faster; (2) outputs that fit
-the CPU/GPU part of the SRAM (<= 512 KiB: 135M q/k/v 246 KB, o and down 147 KB) another ~1.7x idle and 2-2.7x while
-other cores or devices load DDR; no module change needed: the NPU program allocates its own SRAM buffer (cached) and
-places the output tensor at that offset of the etnaviv SRAM BO. Load on the reader's own cluster slows every path alike.
+(512 KiB runs noisier: idle 822 / 1167 / 807, A53 578 / 262 / 1461.) So: (1) cached output buffers = ALREADY DONE (above);
+(2) what the SRAM can still add: outputs that fit the CPU/GPU part (<= 512 KiB: 135M q/k/v 246 KB, o and down 147 KB;
+gateup 786 KB and most 1.7B outputs do not) read at ~3.8 GB/s with a user-space invalidate and no kernel clean pass:
+~0.2 ms instead of ~0.45-0.5 per 786 KB-equivalent. Ceiling: a few ms of a ~138 ms 135M chunk (~3-6%), ~0 on 1.7B.
+No module change needed: the NPU program allocates its own (cached) SRAM buffer and places the output tensor at that
+offset of the etnaviv SRAM BO. Load on the reader's own cluster slows every path alike.
 Not possible to model write-combined DDR without the NPU node: the Mali and the display are dma-coherent here, so
 their buffers are mapped cached.
 

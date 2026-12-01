@@ -1,0 +1,9 @@
+cmd: research/axi-sram-consumers/tools/readout_model (x2)
+src sha256: 5e91dca8  bin: 57829221
+boot: cac6f2d6 uptime: 70868.60
+allow_cached: N (cached SRAM case skipped when N)
+load: 3.22 2.86 2.86 3/1085 696143
+ 665091 root      20   0   37084  11732   5772 R  76.9   0.3  15:25.59 xrdp
+ 635659 jordan    20   0  128.0t 516148  21132 S  61.5  13.4  51:13.92 steamwe+
+    102 root      rt   0       0      0      0 S  38.5   0.0  94:29.04 sugov:0
+   8289 jordan    20   0  475108  21596   9796 S  30.8   0.6  48:47.47 Xorg

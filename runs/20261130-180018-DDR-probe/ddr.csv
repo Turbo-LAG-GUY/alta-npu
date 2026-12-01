@@ -1,0 +1,5 @@
+t_s,total_MBs,arm_MBs,arm1_MBs,gpu_MBs,vpu_read1,vpu_read2_MBs,other_MBs,cpu_a53_pct,cpu_a73_pct,gpu_mhz,top
+1.0,1867.2,1478.3,142.2,236.4,0.0,10.3,42,41,250,xrdp:54 steamwebhelper:33 sugov:0:30
+2.0,1708.4,1292.5,125.2,275.4,0.0,15.3,44,40,500,xrdp:80 steamwebhelper:32 sugov:0:30
+3.0,2910.6,2341.0,204.0,346.5,0.0,19.2,48,59,800,xrdp:95 claude:71 steamwebhelper:37
+4.0,1888.4,1438.0,171.1,260.4,0.0,19.0,40,46,500,xrdp:80 steamwebhelper:39 sugov:0:25
