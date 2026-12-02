@@ -3,6 +3,9 @@
 the reply is generated on the CPU from the NPU's own weight buffers. CPU mode = everything on the CPU.
 2026-11-26: agentic (agent.py): a tool planner picks search_files / web_search / read_file, the answer cites the
 sources, which are listed under it (click to open). Settings: tools on / off, web search on / ask / off.
+2026-12-02: generation settings Auto / Manual (autotune.py: Auto picks them per message from what the turn is, cuts
+runaway loops and learns per model) and a Light / Dark / Auto (time of day) theme; both kept in
+~/.config/alta-chat/ui.json.
 Run: chat/alta-chat (the launcher preloads the NPU guard: nothing in this window can open the NPU's node)."""
 import os
 import sys
@@ -17,6 +20,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent as A  # noqa: E402
+import autotune as T  # noqa: E402
 import engine as E  # noqa: E402
 
 APP_ID = "io.github.turbolagguy.AltaChat"
@@ -29,8 +33,14 @@ CSS = b"""
 .composer { padding: 8px 10px; border-radius: 14px; background: @card_bg_color; border: 1px solid alpha(@borders, .7); }
 .step { font-size: smaller; color: alpha(@window_fg_color, 0.6); }
 .sources { font-size: smaller; }
+.autohint { font-size: smaller; color: alpha(@window_fg_color, 0.65); }
 """
 BACKENDS = [("npu", "NPU prompt + CPU reply"), ("cpu", "CPU only")]
+AUTO_ROOM = 384     # Auto: the agent's max_new for its context budget (reply room) = the Manual default, so the
+                    # source and topic-pack budgets (and the packs' saved cache prefixes) stay the same
+SPECS = [("Temperature (0 = greedy)", "temp", 0, 2, 0.05, 2), ("Top-k", "top_k", 0, 200, 1, 0),
+         ("Top-p", "top_p", 0.05, 1, 0.05, 2), ("Repetition penalty", "rep_pen", 1, 2, 0.05, 2),
+         ("Max reply tokens", "max_new", 16, 1024, 16, 0)]
 
 
 class Bubble(Gtk.Box):
@@ -98,9 +108,14 @@ class Window(Adw.ApplicationWindow):
         self.backend = None
         self.busy = False
         self.stop_flag = False
-        self.settings = dict(temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, max_new=384)
+        self.prefs = T.load_prefs()                 # ~/.config/alta-chat/ui.json: modes, Manual values, learned
+        self.settings = self.prefs["manual"]        # the Manual values (the spin buttons in Manual mode)
         self.agent_settings = A.load_settings()
         self.agent = None
+        self.tuner = None
+        self._sync = False                          # spin buttons being set by the program (Auto's picks)
+        self.apply_theme()
+        GLib.timeout_add_seconds(60, self.theme_tick)
 
         tv = Adw.ToolbarView()
         hb = Adw.HeaderBar()
@@ -110,9 +125,20 @@ class Window(Adw.ApplicationWindow):
         self.new_btn.connect("clicked", lambda *_: self.new_chat())
         hb.pack_start(self.new_btn)
         menu = Gio.Menu()
-        menu.append("Unload model", "win.unload")
-        menu.append("Engine log", "win.log")
-        menu.append("About Alta Chat", "win.about")
+        look = Gio.Menu()
+        look.append("Light", "win.theme::light")
+        look.append("Dark", "win.theme::dark")
+        look.append("Auto (dark %s\u2013%s)" % (self.prefs["dark_from"], self.prefs["light_from"]),
+                    "win.theme::auto")
+        menu.append_section("Appearance", look)
+        rest = Gio.Menu()
+        rest.append("Unload model", "win.unload")
+        rest.append("Engine log", "win.log")
+        rest.append("About Alta Chat", "win.about")
+        menu.append_section(None, rest)
+        ta = Gio.SimpleAction.new_stateful("theme", GLib.VariantType.new("s"), GLib.Variant("s", self.prefs["theme"]))
+        ta.connect("activate", self.on_theme)
+        self.add_action(ta)
         hb.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu"))
         self.set_btn = Gtk.MenuButton(icon_name="preferences-system-symbolic", tooltip_text="Generation settings",
                                       popover=self.settings_popover())
@@ -195,21 +221,34 @@ class Window(Adw.ApplicationWindow):
 
     def settings_popover(self):
         pop = Gtk.Popover()
+        pop.connect("closed", lambda *_: self.save_prefs())
         g = Gtk.Grid(row_spacing=8, column_spacing=12)
         for m in ("set_margin_start", "set_margin_end", "set_margin_top", "set_margin_bottom"):
             getattr(g, m)(12)
-        specs = [("Temperature (0 = greedy)", "temp", 0, 2, 0.05, 2), ("Top-k", "top_k", 0, 200, 1, 0),
-                 ("Top-p", "top_p", 0.05, 1, 0.05, 2), ("Repetition penalty", "rep_pen", 1, 2, 0.05, 2),
-                 ("Max reply tokens", "max_new", 16, 1024, 16, 0)]
-        for i, (lab, key, lo, hi, st, dg) in enumerate(specs):
+        # Auto / Manual (2026-12-02): Auto picks the values below for each message (autotune.py); Manual uses them
+        g.attach(Gtk.Label(label="Settings", xalign=0, css_classes=["heading"]), 0, 0, 1, 1)
+        seg = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.END)
+        self.auto_btn = Gtk.ToggleButton(label="Auto", tooltip_text="Picked for each message from what it asks")
+        self.man_btn = Gtk.ToggleButton(label="Manual", group=self.auto_btn, tooltip_text="Your values, used as set")
+        seg.append(self.auto_btn)
+        seg.append(self.man_btn)
+        g.attach(seg, 1, 0, 1, 1)
+        self.auto_hint = Gtk.Label(xalign=0, wrap=True, max_width_chars=44, css_classes=["autohint"])
+        g.attach(self.auto_hint, 0, 1, 2, 1)
+        self.spins = {}
+        for i, (lab, key, lo, hi, st, dg) in enumerate(SPECS, 2):
             g.attach(Gtk.Label(label=lab, xalign=0), 0, i, 1, 1)
             sb = Gtk.SpinButton.new_with_range(lo, hi, st)
             sb.set_digits(dg)
             sb.set_value(self.settings[key])
-            sb.connect("value-changed", lambda w, k=key, d=dg: self.settings.__setitem__(k, w.get_value() if d
-                                                                                            else int(w.get_value())))
+            sb.connect("value-changed", self.on_spin, key, dg)
             g.attach(sb, 1, i, 1, 1)
-        r = len(specs)
+            self.spins[key] = sb
+        self.auto_btn.set_active(self.prefs["gen_mode"] == "auto")
+        self.man_btn.set_active(self.prefs["gen_mode"] != "auto")
+        self.auto_btn.connect("toggled", lambda b: self.set_gen_mode("auto" if b.get_active() else "manual"))
+        self.show_mode()
+        r = len(SPECS) + 2                         # the rows below start after the header, hint and spin buttons
         g.attach(Gtk.Label(label="Tools (files, web, read file)", xalign=0), 0, r, 1, 1)
         self.tools_sw = Gtk.Switch(active=self.agent_settings["tools"], halign=Gtk.Align.END)
         self.tools_sw.connect("notify::active", lambda w, _p: self.agent_settings.__setitem__("tools", w.get_active()))
@@ -227,6 +266,68 @@ class Window(Adw.ApplicationWindow):
         g.attach(self.sys_entry, 0, r + 3, 2, 1)
         pop.set_child(g)
         return pop
+
+    def on_spin(self, w, key, dg):
+        if self._sync or self.prefs["gen_mode"] == "auto":
+            return
+        self.settings[key] = w.get_value() if dg else int(w.get_value())
+
+    def set_gen_mode(self, mode):
+        if mode == self.prefs["gen_mode"]:
+            return
+        self.prefs["gen_mode"] = mode
+        self.show_mode()
+        self.save_prefs()
+
+    def show_mode(self):
+        """Auto: the spin buttons are greyed and show the last message's picks; Manual: the user's values"""
+        auto = self.prefs["gen_mode"] == "auto"
+        last = getattr(self, "last_auto", None)
+        vals = (last[1] if last else None) if auto else self.settings
+        self._sync = True
+        for key, sb in self.spins.items():
+            sb.set_sensitive(not auto)
+            if vals and key in vals:
+                sb.set_value(vals[key])
+        self._sync = False
+        if not auto:
+            self.auto_hint.set_text("Manual: these values are used as set.")
+        elif last:
+            self.auto_hint.set_text("Auto: picked for each message. Last one: %s." % last[2])
+        else:
+            self.auto_hint.set_text("Auto: picked for each message from what it asks (notes, code, writing, chat). "
+                                    "Long replies aren't cut short; runaway repeats are stopped.")
+
+    def show_auto(self, kind, picked, why):
+        self.last_auto = (kind, picked, why)
+        if self.prefs["gen_mode"] == "auto":
+            self.show_mode()
+        return False
+
+    def save_prefs(self):
+        try:
+            T.save_prefs(self.prefs)
+        except OSError as e:
+            self.toast("Could not save settings: %s" % e)
+        return False
+
+    # ---------- theme: light / dark / auto (time of day)
+    def apply_theme(self):
+        sm = Adw.StyleManager.get_default()
+        want = Adw.ColorScheme.FORCE_DARK if T.is_dark(self.prefs) else Adw.ColorScheme.FORCE_LIGHT
+        if sm.get_color_scheme() != want:
+            sm.set_color_scheme(want)
+
+    def theme_tick(self):
+        if self.prefs["theme"] == "auto":
+            self.apply_theme()
+        return True
+
+    def on_theme(self, action, value):
+        action.set_state(value)
+        self.prefs["theme"] = value.get_string()
+        self.apply_theme()
+        self.save_prefs()
 
     # ---------- engine lifecycle
     def load(self):
@@ -296,6 +397,9 @@ class Window(Adw.ApplicationWindow):
         self.agent = A.Agent(A.JbBackend(self.client), E.MODELS[self.model]["tok"], self.agent_settings,
                              planner=E.MODELS[self.model].get("route", "model"))
         self.agent.ask_web = self.ask_web
+        label = E.MODELS[self.model].get("label", self.model)
+        self.tuner = T.Tuner(label, self.prefs["autotune"].setdefault(label, {}),
+                             on_change=lambda: GLib.idle_add(self.save_prefs))
         where = "NPU + CPU" if self.backend == "npu" else "CPU"
         self.title.set_subtitle("%s · %s · %d-token context" % (self.model, where, info["ctx"]))
         self.progress.set_visible(False)
@@ -336,8 +440,9 @@ class Window(Adw.ApplicationWindow):
         if self.agent:
             self.agent.reset()
             self.agent.system = self.sys_entry.get_text().strip() or A.CHAT_SYSTEM
-        self.add_bubble("note", "New chat with %s. Enter sends, Shift+Enter adds a line. Tools: %s, web search: %s."
-                        % (self.model, "on" if self.agent_settings["tools"] else "off", self.agent_settings["web"]))
+        self.add_bubble("note", "New chat with %s. Enter sends, Shift+Enter adds a line. Tools: %s, web search: %s, "
+                                "settings: %s." % (self.model, "on" if self.agent_settings["tools"] else "off",
+                                                   self.agent_settings["web"], self.prefs["gen_mode"]))
         self.stats.set_text("")
 
     def add_bubble(self, kind, text=""):
@@ -381,9 +486,16 @@ class Window(Adw.ApplicationWindow):
     def worker(self, text, bot):
         info, steps = {}, {}
         s = self.settings
-        ga = dict(temp=s["temp"], top_k=int(s["top_k"]), top_p=s["top_p"], rep_pen=s["rep_pen"],
-                  max_new=int(s["max_new"]), seed=int(time.time() * 1000) & 0x7FFFFFFF)
-        self.agent.max_new = int(s["max_new"])
+        seed = int(time.time() * 1000) & 0x7FFFFFFF
+        if self.prefs["gen_mode"] == "auto":         # the agent asks the tuner once it knows what the turn is
+            ga = dict(seed=seed)
+            self.agent.tuner = self.tuner
+            self.agent.max_new = AUTO_ROOM
+        else:
+            ga = dict(temp=s["temp"], top_k=int(s["top_k"]), top_p=s["top_p"], rep_pen=s["rep_pen"],
+                      max_new=int(s["max_new"]), seed=seed)
+            self.agent.tuner = None
+            self.agent.max_new = int(s["max_new"])
 
         def emit(kind, *a):
             if kind == "token":
@@ -407,7 +519,11 @@ class Window(Adw.ApplicationWindow):
                               (a[2], a[0] / 1e3, a[1]))
             elif kind == "end":
                 info["end"] = a[0].get("end")
+                info["loop_cut"] = a[0].get("loop_cut")
                 info["n"] = a[1]
+            elif kind == "autotune":
+                info["auto"] = a[0]
+                GLib.idle_add(self.show_auto, *a)
             elif kind == "compaction":
                 info["compacted"] = a[0].original_tokens
             elif kind == "error":
@@ -453,6 +569,10 @@ class Window(Adw.ApplicationWindow):
         if e:
             why = {"stop": "", "length": " · hit the length limit", "user": " · stopped",
                    "context": " · context full"}.get(e[1], "")
+            if info.get("loop_cut"):
+                why = " · stopped a repeat loop"
+            if info.get("auto"):
+                why += " · auto: " + T.LABEL.get(info["auto"], info["auto"])
             tps = 1e3 / e[3] if e[3] > 0 else 0
             bot.meta.set_text("%d tokens · %.1f tok/s%s" % (e[2], tps, why))
             path = p[1] if p else "?"

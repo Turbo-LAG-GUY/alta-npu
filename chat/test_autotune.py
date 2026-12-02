@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""test_autotune.py (2026-12-02): Auto generation settings (kinds, room, learning, loop cut) and the window
+preferences (file, time-of-day theme), plus the agent's use of them against a fake engine (no model, no NPU).
+Run: python3 -m unittest chat/test_autotune.py"""
+import os
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import agent as A  # noqa: E402
+import autotune as T  # noqa: E402
+
+TOK = os.path.expanduser("~/Documents/AI_Projects/npu-llm/models/SmolLM2-1.7B-Instruct/tokenizer.json")
+
+
+class Kinds(unittest.TestCase):
+    def test_classify(self):
+        c = T.classify
+        self.assertEqual(c("hi", False, A.SMALLTALK.match("hi")), "smalltalk")
+        self.assertEqual(c("thanks", True, A.SMALLTALK.match("thanks")), "grounded")   # sources win over "thanks"
+        q = "make this more formal: gonna be late"
+        self.assertEqual(c(q, False, None, A.TRANSFORM.match(q)), "transform")
+        self.assertEqual(c("write a short poem about the NPU", False), "creative")
+        self.assertEqual(c("what is a poem?", False), "chat")                  # names a poem, doesn't ask for one
+        self.assertEqual(c("write a python function that reverses a list", False), "code")
+        self.assertEqual(c("what does JB_HEAD8 do?", True), "grounded")
+        self.assertEqual(c("what is the capital of France?", False), "chat")
+
+    def test_pick_room_and_length_words(self):
+        tu = T.Tuner("1p7b")
+        kind, s, why = tu.pick("what does JB_HEAD8 do?", True, room=300)
+        self.assertEqual(kind, "grounded")
+        self.assertEqual(s["rep_pen"], 1.0)              # no penalty on the notes' own words
+        self.assertLessEqual(s["temp"], 0.3)
+        self.assertEqual(s["max_new"], 300)              # the context room, not a small cap
+        _k, s, why = tu.pick("briefly, what is an NPU?", False, room=2000)
+        self.assertEqual(s["max_new"], T.BASE["chat"]["max_new"] // 2)
+        self.assertIn("brief", why)
+        _k, s, _w = tu.pick("explain step by step how the NPU runs a prompt", False, room=2000)
+        self.assertEqual(s["max_new"], int(T.BASE["chat"]["max_new"] * 1.5))
+        _k, s, _w = tu.pick("hi", False, room=5, smalltalk=True)
+        self.assertEqual(s["max_new"], 16)               # never below 16 (the agent clamps to the room itself)
+
+    def test_model_adjustment(self):
+        _k, big, _w = T.Tuner("1p7b").pick("what is the moon made of?", False, 900)
+        _k, small, _w = T.Tuner("135M").pick("what is the moon made of?", False, 900)
+        self.assertLess(small["temp"], big["temp"])
+        self.assertGreater(small["rep_pen"], big["rep_pen"])
+
+
+class Loops(unittest.TestCase):
+    def test_no_loop_in_plain_text(self):
+        self.assertIsNone(T.find_loop(list(range(300))))
+        self.assertIsNone(T.find_loop([5, 6] * 8))       # a 2-token pattern (table rules, "- -") a few times
+        self.assertEqual(T.find_loop(list(range(10, 20)) + [5, 6] * 40), 14)   # ... 12+ times: a loop
+        self.assertIsNone(T.find_loop(list(range(20)) + [7, 8, 9] * 5))    # a short span 5 times: not yet
+
+    def test_long_span_three_times(self):
+        span = list(range(100, 112))
+        toks = list(range(30)) + span * 3
+        self.assertEqual(T.find_loop(toks), 30 + 12)    # keep one copy
+        toks = list(range(30)) + span * 4
+        self.assertEqual(T.find_loop(toks), 30 + 12)    # still the first copy of the run
+
+    def test_short_span_six_times(self):
+        toks = list(range(40)) + [7, 8, 9] * 6
+        self.assertEqual(T.find_loop(toks), 43)
+
+    def test_span_of_eight_after_short_history(self):
+        # 24 tokens = an 8-token span 3 times: the short-span rule (needs 42+) must not stop the search early
+        self.assertEqual(T.find_loop(list(range(200, 208)) * 3), 8)
+
+
+class Learning(unittest.TestCase):
+    def test_loop_raises_penalty_then_decays(self):
+        changed = []
+        tu = T.Tuner("1p7b", {}, on_change=lambda: changed.append(1))
+        _k, s, _w = tu.pick("what is the moon made of?", False, 900)
+        for _ in range(5):
+            tu.observe("chat", 120, "user", True, s)
+        self.assertEqual(tu.state["chat"]["rep"], T.REP_MAX)
+        _k, s2, why = tu.pick("what is the moon made of?", False, 900)
+        self.assertAlmostEqual(s2["rep_pen"], round(s["rep_pen"] + T.REP_MAX, 2))
+        self.assertIn("loops seen", why)
+        tu.observe("chat", 80, "stop", False, s2)
+        self.assertAlmostEqual(tu.state["chat"]["rep"], T.REP_MAX - T.REP_DECAY)
+        self.assertTrue(changed)
+
+    def test_length_grows_only_when_the_ceiling_cut(self):
+        tu = T.Tuner("1p7b", {})
+        _k, s, _w = tu.pick("what is the moon made of?", False, room=200)   # the room binds, not the ceiling
+        tu.observe("chat", 200, "length", False, s)
+        self.assertNotIn("chat", tu.state)
+        _k, s, _w = tu.pick("what is the moon made of?", False, room=5000)
+        tu.observe("chat", s["max_new"], "length", False, s)
+        self.assertEqual(tu.state["chat"]["len"], T.LEN_GROW)
+        _k, s2, _w = tu.pick("what is the moon made of?", False, room=5000)
+        self.assertEqual(s2["max_new"], int(T.BASE["chat"]["max_new"] * T.LEN_GROW))
+        for _ in range(200):                             # short replies: back toward the base ceiling
+            tu.observe("chat", 20, "stop", False, s2)
+        self.assertNotIn("chat", tu.state)
+
+
+class Prefs(unittest.TestCase):
+    def test_defaults_bad_values_roundtrip(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "sub", "ui.json")
+        self.assertEqual(T.load_prefs(p)["gen_mode"], "auto")
+        os.makedirs(os.path.dirname(p))
+        open(p, "w").write('{"gen_mode": "x", "theme": "dark", "dark_from": "25:00", "manual": {"temp": 0.3, '
+                           '"bogus": 1}, "autotune": {"1p7b": {"chat": {"rep": 0.05}}}}')
+        q = T.load_prefs(p)
+        self.assertEqual((q["gen_mode"], q["theme"], q["dark_from"]), ("auto", "dark", "19:00"))
+        self.assertEqual(q["manual"]["temp"], 0.3)
+        self.assertNotIn("bogus", q["manual"])
+        q["gen_mode"] = "manual"
+        T.save_prefs(q, p)
+        self.assertEqual(T.load_prefs(p), q)
+        open(p, "w").write("not json")
+        self.assertEqual(T.load_prefs(p)["theme"], "auto")
+
+    def test_time_of_day(self):
+        def at(h, m=0):
+            return time.mktime((2026, 12, 2, h, m, 0, 0, 0, -1))
+        p = dict(T.DEFAULT_PREFS)
+        self.assertTrue(T.is_dark(p, at(23)))
+        self.assertTrue(T.is_dark(p, at(3)))
+        self.assertTrue(T.is_dark(p, at(19)))
+        self.assertFalse(T.is_dark(p, at(7)))
+        self.assertFalse(T.is_dark(p, at(12)))
+        p.update(dark_from="06:00", light_from="18:30")  # a schedule that doesn't wrap past midnight
+        self.assertTrue(T.is_dark(p, at(12)))
+        self.assertFalse(T.is_dark(p, at(18, 30)))
+        p.update(theme="light")
+        self.assertFalse(T.is_dark(p, at(23)))
+        p.update(theme="dark")
+        self.assertTrue(T.is_dark(p, at(12)))
+
+
+class FakeBE:
+    """streams a fixed reply through on_event; STOP ends it two tokens later with reason "user" """
+
+    def __init__(self):
+        self.slots, self.kv_files, self.held = [1024, 640], False, {}
+        self.reply, self.kw, self.stops = [], [], 0
+
+    def ctx(self, slot):
+        return self.slots[min(slot, 1)]
+
+    def holds(self, slot, prefix):
+        return False
+
+    def stop(self):
+        self.stops += 1
+
+    def gen(self, slot, ids, max_new, on_event=None, **kw):
+        self.kw.append(dict(kw, max_new=max_new))
+        toks, after = [], None
+        for t in self.reply[:max_new]:
+            toks.append(t)
+            if on_event:
+                on_event("TOK", t)
+            if self.stops and after is None:
+                after = 2
+            elif after is not None:
+                after -= 1
+                if after == 0:
+                    return toks, {"end": ("END", "user", len(toks), 1.0, 1.0)}
+        return toks, {"end": ("END", "stop", len(toks), 1.0, 1.0)}
+
+
+def make(sources):
+    be = FakeBE()
+    ag = A.Agent(be, TOK, settings=dict(A.load_settings(), packs="off", web="off"), store=False, planner="rules")
+    ag.release_models = lambda: None
+    src = [dict(kind="file", title="~/notes/a.md:1", ref="/tmp/a.md", line=1, text="JB_HEAD8 keeps an 8-bit head.")]
+    ag.run_tools = lambda calls, q, emit: ([dict(x) for x in src] if sources else [], [])
+    ag._searcher = lambda: None
+    ag._unseen_names = lambda q: []
+    return ag, be
+
+
+class AgentAuto(unittest.TestCase):
+    def test_manual_passes_through(self):
+        ag, be = make(True)
+        be.reply = ag.enc("It keeps an 8-bit copy.") + [A.IM_END]
+        ag.turn("what does JB_HEAD8 do?", gen_args=dict(temp=0.9, rep_pen=1.3, max_new=50))
+        self.assertEqual((be.kw[-1]["temp"], be.kw[-1]["rep_pen"], be.kw[-1]["max_new"]), (0.9, 1.3, 50))
+
+    def test_auto_grounded_picks(self):
+        ag, be = make(True)
+        ag.tuner = T.Tuner("1p7b", {})
+        ev = []
+        be.reply = ag.enc("It keeps an 8-bit copy.") + [A.IM_END]
+        ag.turn("what does JB_HEAD8 do?", lambda *a: ev.append(a))
+        kw = be.kw[-1]
+        self.assertEqual((kw["temp"], kw["rep_pen"]), (T.BASE["grounded"]["temp"], 1.0))
+        self.assertIn("seed", kw)
+        self.assertEqual([e[1] for e in ev if e[0] == "autotune"], ["grounded"])
+        self.assertEqual(ag.turns[-1]["auto"], "grounded")
+
+    def test_loop_is_cut_and_learned(self):
+        ag, be = make(False)
+        ag.tuner = T.Tuner("1p7b", {})
+        head = ag.enc("The capital of France is Paris.")
+        span = ag.enc(" Paris is the capital of France and its largest city.")
+        be.reply = head + span * 8 + [A.IM_END]
+        ev = []
+        out = ag.turn("what is the capital of France?", lambda *a: ev.append(a))
+        self.assertEqual(be.stops, 1)
+        self.assertEqual(ag.turns[-1]["reply_ids"], head + span)       # one copy kept
+        self.assertEqual(out.count("largest city"), 1)
+        end = [e for e in ev if e[0] == "end"][0]
+        self.assertTrue(end[1].get("loop_cut"))
+        self.assertEqual(ag.tuner.state["chat"]["rep"], T.REP_STEP)
+        streamed = [e[1] for e in ev if e[0] == "token"][-1]
+        self.assertEqual(streamed.count("largest city"), 1)            # the window never shows the repeats
+
+
+if __name__ == "__main__":
+    unittest.main()

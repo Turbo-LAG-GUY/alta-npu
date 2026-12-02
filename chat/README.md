@@ -22,6 +22,18 @@ A GTK 4 / libadwaita chat window for the 8-bit LLM engine (SmolLM2 135M / 1.7B I
 - **KV cache:** fp16 and head-major. The 135M's teacher-forced logits vs fp32: KL 5e-7.
 - **NPU guard:** the window runs under `no-npu-guard.so` (see the launcher `alta-chat`), because panvk (Vulkan 1.3) probes every render node.
 
+## Generation settings: Auto / Manual (2026-12-02, `autotune.py`)
+- **Auto (default):** the settings are picked for each message once the agent knows what the turn is (after the tools ran). Answers from notes, a read file, a topic pack or recall: temperature 0.2 and **no repetition penalty**, because the engine's penalty covers the last 256 ids including the prompt (`jb_prefill.c` `sample()`). That's the question and the sources, so 1.1 pushes the model away from the words it should quote. Code: 0.15, no penalty. Rewrites ("make this formal: ..."): 0.3. Stories, poems, ideas: 0.85. Plain questions: 0.5 (down from 0.7, to stay on the question). These are starting values; a PC A/B against the old 0.7 / 1.1 is below once it has run. The 135M runs a little cooler with a little more penalty.
+- **Reply length:** no tight cap, so a slow-to-start answer isn't cut off. Each kind has a generous ceiling (smalltalk 160 … code 768; "briefly" halves it, "in detail" ×1.5), clamped to the room left in the context. A reply that still hits the ceiling raises it for that kind next time.
+- **Loops:** a reply whose tail repeats one span (3 times, or 6 times for spans under 8 tokens) is stopped (`STOP`) and trimmed to one copy, and the meta line says "stopped a repeat loop". That kind's repetition penalty then goes up 0.05 (max +0.15) and comes back down 0.01 per clean reply. What it learned is kept per model.
+- **Manual:** the spin buttons, used as set (no loop cut). In Auto they are greyed and show the last message's picks, with the reason above them.
+- Development: `agent.py --auto 1p7b ...` runs the same picks against llama-server. Tests: `test_autotune.py`.
+
+## Theme
+Menu → Appearance: Light, Dark, or Auto (dark from 19:00 to 07:00, local time). Auto re-checks every minute, so a clock correction (no RTC on the board) is followed within a minute. The hours are `dark_from` / `light_from` in the settings file.
+
+Settings file: `~/.config/alta-chat/ui.json` (Auto / Manual mode, the Manual values, the theme and its hours, Auto's learned adjustments per model).
+
 Install the menu entry and icon (~/.local/share only): `chat/install.sh`. Remove them: `chat/install.sh --remove`.
 
 ## Memory (1.7B)

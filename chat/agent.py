@@ -36,6 +36,7 @@ import kb  # noqa: E402
 import compaction  # noqa: E402
 import memory  # noqa: E402
 import cag  # noqa: E402
+import autotune  # noqa: E402
 
 IM_START, IM_END = 1, 2
 AGENT_CONFIG = os.path.expanduser("~/.config/alta-chat/agent.json")
@@ -287,6 +288,7 @@ class Agent:
         self.ask_web = None             # callable(query) -> bool, when settings web == "ask"
         self.planner_prefix = None
         self.planner = planner          # "model" (the 1.7B's function calling) or "rules" (the 135M can't plan)
+        self.tuner = None               # autotune.Tuner: Auto generation settings per turn; None = the caller's
         self.lock = threading.Lock()
         self.store = store              # False (tests): no chat files, nothing added to the knowledge base
         self.memory = memory.ChatMemory(self, store=store)
@@ -996,12 +998,33 @@ class Agent:
             if res.compacted:
                 emit("compaction", res)
             emit("sources", ([pack.source()] if pack else []) + t["sources"])
-            reply = []
+            auto = None
+            if self.tuner is not None:
+                # Auto settings (autotune.py, 2026-12-02): picked from what this turn turned out to be, after the
+                # tools ran
+                prev = self.turns[-2] if len(self.turns) >= 2 else None
+                grounded = bool(t["sources"] or pack or t.get("above") or
+                                (self._follow and prev and (prev.get("sources") or prev.get("pack"))))
+                kind, picked, why = self.tuner.pick(text, grounded, self.be.ctx(0) - len(ids) - 1,
+                                                    SMALLTALK.match(text), TRANSFORM.match(text))
+                ga.update({k: v for k, v in picked.items() if not k.startswith("_")})
+                auto = dict(kind=kind, picked=picked, why=why)
+                t["auto"] = kind
+                emit("autotune", kind, picked, why)
+            reply, cut = [], [None]
 
             def on(kind, *a):
                 if kind == "TOK":
                     reply.append(a[0])
-                    emit("token", self.clean(self.dec(reply)))
+                    if auto and cut[0] is None:
+                        k = autotune.find_loop(reply)
+                        if k is not None:             # a runaway loop: stop the engine, keep one copy
+                            cut[0] = k
+                            try:
+                                self.be.stop()
+                            except Exception:  # noqa: BLE001
+                                pass
+                    emit("token", self.clean(self.dec(reply if cut[0] is None else reply[:cut[0]])))
                 elif kind == "PREFILL":
                     emit("prefill", *a)
             try:
@@ -1015,6 +1038,16 @@ class Agent:
                 t.pop("_render_now", None)
                 emit("error", str(e))
                 return self.dec(reply)
+            if cut[0] is not None:
+                k = cut[0]
+                if k < len(toks) and self.dec([toks[k]]).strip() in (".", "!", "?", ".)", ".\""):
+                    k += 1                            # the run started on the sentence's full stop: keep it
+                toks = toks[:k]
+                info["loop_cut"] = True
+            if auto:
+                end = info.get("end")
+                self.tuner.observe(auto["kind"], len(toks), end[1] if end else "", cut[0] is not None,
+                                   auto["picked"])
             t["reply_ids"] = toks
             if "_render_now" in t:
                 t["rendered"] = t.pop("_render_now")
@@ -1092,12 +1125,15 @@ def main(argv):
         "~/Documents/AI_Projects/npu-llm/models/SmolLM2-1.7B-Instruct/tokenizer.json"))
     ap.add_argument("--ctx", type=int, default=1024)
     ap.add_argument("--greedy", action="store_true")
+    ap.add_argument("--auto", metavar="MODEL", help="Auto generation settings (autotune.py) as for MODEL: 1p7b or 135M")
     ap.add_argument("--idle", action="store_true", help="let the background notes finish between messages")
     ap.add_argument("--policy", choices=["clean", "framework"], default="clean")
     ap.add_argument("messages", nargs="+")
     a = ap.parse_args(argv)
     ag = Agent(LlamaServerBackend(a.llama, a.ctx), a.tok, store=False)   # tests: nothing kept
     ag.s["recent_policy"] = a.policy
+    if a.auto:
+        ag.tuner, ag.max_new = autotune.Tuner(a.auto), 384
     for m in a.messages:
         print("\n>>> " + m)
 
