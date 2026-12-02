@@ -1,0 +1,214 @@
+[
+ {
+  "id": "l-head8",
+  "q": "What does JB_HEAD8 do?",
+  "secs": 38.8,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"JB_HEAD8\"}}]</tool_call> 1.852346302002843",
+   "tool search_files JB_HEAD8",
+   "tool_done search_files 4 6.4 s"
+  ],
+  "sources": [
+   "~/alta-npu/chat/README.md:27",
+   "~/alta-npu/PROGRESS.md:2710",
+   "~/alta-npu/PROGRESS.md:2997",
+   "~/alta-npu/chat/AGENT-PLAN.md:133"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-mem",
+  "q": "How much free memory does the 1.7B model need?",
+  "secs": 38.0,
+  "steps": [
+   "plan [{'name': 'web_search', 'arguments': {'query': '1.7B model free memory'}}] <tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"1.7B model free memory\"}}]</tool_call> 1.9107440209991182",
+   "tool web_search 1.7B model free memory",
+   "tool_done web_search 4 12.9 s"
+  ],
+  "sources": [
+   "Tiny CLM: Teaching a 1.7B Model to Manage Its Own Memory for $5",
+   "LFM3-1.7B is a tri-hybrid model for local agents and ...",
+   "LFM3-1.7B (free) - API Pricing & Benchmarks | OpenRouter",
+   "LLM: What Do 1.7B and 70B Mean? Are Larger Models Smarter ..."
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-clock",
+  "q": "What clock speed does the NPU run at?",
+  "secs": 35.1,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': 'clock speed of NPU'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"clock speed of NPU\"}}]</tool_call> 1.87746049999987",
+   "tool search_files clock speed of NPU",
+   "tool_done search_files 4 7.1 s"
+  ],
+  "sources": [
+   "~/alta-npu/research/2026-11-08-npu-power-and-clock-options.md:43",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-clock-frequency.md:13",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-clock-frequency.md:19",
+   "~/alta-npu/research/2026-11-08-npu-power-and-clock-options.md:51"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-sram",
+  "q": "How big is the NPU's on-chip SRAM?",
+  "secs": 41.4,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': 'NPU on-chip SRAM size'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"NPU on-chip SRAM size\"}}]</tool_call> 2.0557817369990516",
+   "tool search_files NPU on-chip SRAM size",
+   "tool_done search_files 4 7.5 s",
+   "tool web_search NPU on-chip SRAM size",
+   "tool_done web_search 0 web search failed: No results found."
+  ],
+  "sources": [
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-axi-sram.md:70",
+   "~/alta-npu/research/sram-limits/offline-final-20261122-060001.VERDICT.txt:1",
+   "~/Documents/kernel-patch/lc-kernel-src/Documentation/devicetree/bindings/sram/sram.yaml:1",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-axi-sram.md:42"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-cores",
+  "q": "Which CPU cores does the Alta Chat engine run on?",
+  "secs": 16.2,
+  "steps": [
+   "tool notes Alta Chat",
+   "tool_done notes 1 topic notes, 358 tokens (match 0.80)"
+  ],
+  "sources": [],
+  "pack": "alta-chat"
+ },
+ {
+  "id": "l-dma",
+  "q": "How fast is the SoC DMA engine?",
+  "secs": 17.9,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': 'SoC DMA engine'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"SoC DMA engine\"}}]</tool_call> 1.773969729001692",
+   "tool search_files SoC DMA engine",
+   "tool_done search_files 4 6.1 s"
+  ],
+  "sources": [
+   "~/alta-npu/research/soc-dma/HANDOFF.md:1",
+   "~/alta-npu/research/soc-dma/HANDOFF.md:321",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/soc-dma.md:1",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/soc-dma.md:25"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-conv",
+  "q": "How many TOPS does a 3x3 convolution reach on the NPU?",
+  "secs": 11.5,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': '3x3 convolution on NPU'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"3x3 convolution on NPU\"}}]</tool_call> 1.8867523750013788",
+   "tool search_files 3x3 convolution on NPU",
+   "tool_done search_files 4 6.6 s"
+  ],
+  "sources": [
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-game-upscaler.md:26",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-conv-throughput.md:18",
+   "~/Documents/AI_Projects/tflite-2.13/tensorflow/tensorflow/core/kernels/conv_ops_benchmark_test.cc:590",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-conv-throughput.md:46"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-freeze",
+  "q": "What fixed the NPU freezing at the first job?",
+  "secs": 22.6,
+  "steps": [
+   "tool notes the NPU freeze and its fix",
+   "tool_done notes 1 topic notes, 371 tokens (match 0.77)"
+  ],
+  "sources": [],
+  "pack": "npu-freeze"
+ },
+ {
+  "id": "l-gpu",
+  "q": "What GPU is on the Alta board?",
+  "secs": 2.1,
+  "steps": [
+   "tool notes the Alta board",
+   "tool_done notes 1 topic notes, 302 tokens (match 0.76)"
+  ],
+  "sources": [],
+  "pack": "board"
+ },
+ {
+  "id": "l-spin",
+  "q": "What does GOMP_SPINCOUNT do in Alta Chat?",
+  "secs": 0.9,
+  "steps": [
+   "tool notes Alta Chat",
+   "tool_done notes 1 topic notes, 358 tokens (match 0.74)"
+  ],
+  "sources": [],
+  "pack": "alta-chat"
+ },
+ {
+  "id": "w-today",
+  "q": "What's the weather like today?",
+  "secs": 14.0,
+  "steps": [
+   "plan [{'name': 'web_search', 'arguments': {'query': 'weather today'}}] <tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"weather today\"}}]</tool_call> 1.653387254998961",
+   "tool web_search weather today",
+   "tool_done web_search 4 9.4 s"
+  ],
+  "sources": [
+   "Oh Say Can You Say What's the Weather Today?: All About Weather (book)",
+   "Weatherday",
+   "Oh Say Can You Say What's the Weather Today?: All About Weather (book)",
+   "Weatherday"
+  ],
+  "pack": null
+ },
+ {
+  "id": "w-nyc",
+  "q": "What's the weather in New York right now?",
+  "secs": 16.8,
+  "steps": [
+   "plan [{'name': 'web_search', 'arguments': {'query': 'weather in New York'}}] <tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"weather in New York\"}}]</tool_call> 1.7073937259992817",
+   "tool web_search weather in New York",
+   "tool_done web_search 4 9.9 s"
+  ],
+  "sources": [
+   "New York, NY Hourly Weather | AccuWeather",
+   "February 2026 weather in Babylon, New York",
+   "Weather Forecast and Conditions for New York City, New York ...",
+   "NY weather forecast, NYC weather \u2013 NBC 4 New York"
+  ],
+  "pack": null
+ },
+ {
+  "id": "x-formal",
+  "q": "Make this more formal: gonna be late, sorry",
+  "secs": 0.6,
+  "steps": [],
+  "sources": [],
+  "pack": null
+ },
+ {
+  "id": "x-code",
+  "q": "Write a python one-liner that reverses a string",
+  "secs": 1.3,
+  "steps": [
+   "plan [] The query cannot be answered with the provided tools. 0.6742542130014044"
+  ],
+  "sources": [],
+  "pack": null
+ },
+ {
+  "id": "x-haiku",
+  "q": "Write a haiku about winter",
+  "secs": 2.9,
+  "steps": [
+   "plan [{'name': 'read_file', 'arguments': {'path': '/home/user/winter_haiku.txt'}}] <tool_call>[{\"name\": \"read_file\", \"arguments\": {\"path\": \"/home/user/winter_haiku.txt\"}}]</tool_call> 1.9694617069981177",
+   "tool read_file /home/user/winter_haiku.txt",
+   "tool_done read_file 0 cannot read /home/user/winter_haiku.txt: No such file or directory"
+  ],
+  "sources": [],
+  "pack": null
+ }
+]

@@ -202,9 +202,13 @@ class LlamaServerBackend:
 
     def gen(self, slot, ids, max_new, temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, seed=0, on_event=None):
         self._stop = False
+        # sampled like jb_prefill's sample() (2026-12-02): the penalty over the last 256 ids (llama-server feeds the
+        # prompt into that history too), then top-k, temperature, top-p; no min-p (llama-server's default is 0.05)
         body = dict(prompt=list(ids), n_predict=max_new, temperature=temp, top_k=top_k, top_p=top_p,
-                    repeat_penalty=rep_pen, seed=seed or 1, cache_prompt=True, id_slot=slot, stream=True,
-                    return_tokens=True, stop=["<|im_end|>"])
+                    repeat_penalty=rep_pen, repeat_last_n=256, min_p=0.0,
+                    samplers=["penalties", "top_k", "temperature", "top_p"], seed=seed or 1, cache_prompt=True,
+                    id_slot=slot, stream=True, return_tokens=True, stop=["<|im_end|>"])
+        why = "stop"
         r = urllib.request.Request(self.url + "/completion", json.dumps(body).encode(),
                                    {"Content-Type": "application/json"})
         toks, info, t0 = [], {}, time.monotonic()
@@ -224,10 +228,14 @@ class LlamaServerBackend:
                     toks.append(t)
                     if on_event:
                         on_event("TOK", t)
-                if d.get("stop") or self._stop:
+                if self._stop:
+                    why = "user"
+                    break
+                if d.get("stop"):                    # the end reason as the engine words it
+                    why = "length" if d.get("stop_type") == "limit" or d.get("stopped_limit") else "stop"
                     break
         n = max(len(toks), 1)
-        info["end"] = ("END", "stop", len(toks), (time.monotonic() - (first or t0)) * 1e3 / n, 0.0)
+        info["end"] = ("END", why, len(toks), (time.monotonic() - (first or t0)) * 1e3 / n, 0.0)
         return toks, info
 
     def stop(self):

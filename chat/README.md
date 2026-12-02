@@ -23,11 +23,28 @@ A GTK 4 / libadwaita chat window for the 8-bit LLM engine (SmolLM2 135M / 1.7B I
 - **NPU guard:** the window runs under `no-npu-guard.so` (see the launcher `alta-chat`), because panvk (Vulkan 1.3) probes every render node.
 
 ## Generation settings: Auto / Manual (2026-12-02, `autotune.py`)
-- **Auto (default):** the settings are picked for each message once the agent knows what the turn is (after the tools ran). Answers from notes, a read file, a topic pack or recall: temperature 0.2 and **no repetition penalty**, because the engine's penalty covers the last 256 ids including the prompt (`jb_prefill.c` `sample()`). That's the question and the sources, so 1.1 pushes the model away from the words it should quote. Code: 0.15, no penalty. Rewrites ("make this formal: ..."): 0.3. Stories, poems, ideas: 0.85. Plain questions: 0.5 (down from 0.7, to stay on the question). These are starting values; a PC A/B against the old 0.7 / 1.1 is below once it has run. The 135M runs a little cooler with a little more penalty.
+- **Auto (default):** the settings are picked for each message once the agent knows what the turn is (after the tools ran). Answers from notes, a read file, a topic pack or recall: temperature 0.2 and **no repetition penalty**, because the engine's penalty covers the last 256 ids including the prompt (`jb_prefill.c` `sample()`). That's the question and the sources, so 1.1 pushes the model away from the words it should quote. Code: 0.15, no penalty. Rewrites ("make this formal: ..."): 0.3. Stories, poems, ideas: 0.85. Plain questions: 0.5 (down from 0.7, to stay on the question). The 135M runs a little cooler with a little more penalty.
 - **Reply length:** no tight cap, so a slow-to-start answer isn't cut off. Each kind has a generous ceiling (smalltalk 160 … code 768; "briefly" halves it, "in detail" ×1.5), clamped to the room left in the context. A reply that still hits the ceiling raises it for that kind next time.
 - **Loops:** a reply whose tail repeats one span (3 times, or 6 times for spans under 8 tokens) is stopped (`STOP`) and trimmed to one copy, and the meta line says "stopped a repeat loop". That kind's repetition penalty then goes up 0.05 (max +0.15) and comes back down 0.01 per clean reply. What it learned is kept per model.
 - **Manual:** the spin buttons, used as set (no loop cut). In Auto they are greyed and show the last message's picks, with the reason above them.
 - Development: `agent.py --auto 1p7b ...` runs the same picks against llama-server. Tests: `test_autotune.py`.
+- **PC A/B (2026-12-02, `test_ab_autotune.py`, runs/chat-agent-autotune-ab-20261202-044644/REPORT.md):** the 1.7B as Q8_0 in llama-server, sampled like the engine. 30 questions × 5 seeds per arm, and every arm answered from the same planner calls and sources. The arms were old (0.7 / 1.1), Auto, and Auto with the old 1.1 penalty.
+
+  | | old | Auto | Auto + 1.1 |
+  |---|---|---|---|
+  | 15 simple general questions (no tools): right | 75/75 | 75/75 | 74/75 |
+  | the same: average reply | 47 tokens | **34** | 44 |
+  | 10 questions about the board: right | 23/50 | 26/50 | 25/50 |
+  | the same: right in the first sentence | 16/50 | 20/50 | 17/50 |
+  | the same: average reply | 94 tokens | **65** | 77 |
+  | all 150: right / loops / cut at the length limit | 114 / 0 / 0 | 117 / 0 / 0 | 118 / 0 / 0 |
+
+  Auto is as accurate as the old settings and about 30% shorter. The differences in accuracy are within noise (5 seeds), and the penalty change on its own shows no clear effect. **Sampling isn't what makes simple questions fail:** the plain ones were right in every arm. On the board questions, 4 of 10 were wrong in every arm because the answer never reached the model:
+  - The Alta Chat topic pack matched "GOMP_SPINCOUNT" and "which CPU cores" without holding either answer, so file search never ran.
+  - The planner sent "the 1.7B model's memory" to the web.
+  - File search found SRAM notes without the size.
+
+  When the answer isn't in view, every arm invents one. **Weather:** web search returns no live conditions. "Weather today" found a children's book, and New York found old forecasts, so every arm either said it can't check or made the weather up. A real weather answer needs a weather tool.
 
 ## Theme
 Menu → Appearance: Light, Dark, or Auto (dark from 19:00 to 07:00, local time). Auto re-checks every minute, so a clock correction (no RTC on the board) is followed within a minute. The hours are `dark_from` / `light_from` in the settings file.
