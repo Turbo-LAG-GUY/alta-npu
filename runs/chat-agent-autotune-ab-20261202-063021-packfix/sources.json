@@ -1,0 +1,170 @@
+[
+ {
+  "id": "l-head8",
+  "q": "What does JB_HEAD8 do?",
+  "secs": 129.1,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"JB_HEAD8\"}}]</tool_call> 92.37540571600039",
+   "tool search_files JB_HEAD8",
+   "tool_done search_files 4 7.0 s"
+  ],
+  "sources": [
+   "~/alta-npu/chat/README.md:27",
+   "~/alta-npu/PROGRESS.md:2710",
+   "~/alta-npu/PROGRESS.md:2997",
+   "~/alta-npu/chat/AGENT-PLAN.md:133"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-mem",
+  "q": "How much free memory does the 1.7B model need?",
+  "secs": 102.6,
+  "steps": [
+   "plan [{'name': 'web_search', 'arguments': {'query': '1.7B model free memory'}}] <tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"1.7B model free memory\"}}]</tool_call> 70.74735647499983",
+   "tool web_search 1.7B model free memory",
+   "tool_done web_search 4 11.5 s"
+  ],
+  "sources": [
+   "Tiny CLM: Teaching a 1.7B Model to Manage Its Own Memory for $5",
+   "LFM3-1.7B is a tri-hybrid model for local agents and ...",
+   "LFM3-1.7B (free) - API Pricing & Benchmarks | OpenRouter",
+   "LLM: What Do 1.7B and 70B Mean? Are Larger Models Smarter ..."
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-clock",
+  "q": "What clock speed does the NPU run at?",
+  "secs": 75.9,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': 'clock speed of NPU'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"clock speed of NPU\"}}]</tool_call> 42.19261040499987",
+   "tool search_files clock speed of NPU",
+   "tool_done search_files 4 9.6 s"
+  ],
+  "sources": [
+   "~/alta-npu/research/2026-11-08-npu-power-and-clock-options.md:43",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-clock-frequency.md:13",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-clock-frequency.md:19",
+   "~/alta-npu/research/2026-11-08-npu-power-and-clock-options.md:51"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-sram",
+  "q": "How big is the NPU's on-chip SRAM?",
+  "secs": 52.6,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': 'NPU on-chip SRAM size'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"NPU on-chip SRAM size\"}}]</tool_call> 2.9243840150011238",
+   "tool search_files NPU on-chip SRAM size",
+   "tool_done search_files 4 8.1 s",
+   "tool web_search NPU on-chip SRAM size",
+   "tool_done web_search 4 17.5 s"
+  ],
+  "sources": [
+   "Using Memory More Effectively in NPU Designs - EE TimesSuperscalar Out-of-Order NPU Design on FPGA - Cornell UniversityTinyML MCU Hardware Guide 2026: NPUs, Memory, PowerSRAM Implementations | habibaouinti/NPU_X_Interface | DeepWikiIntel 18a, TSMC N2 Make Tiniest SRAMs - IEEE Spectrum",
+   "Superscalar Out-of-Order NPU Design on FPGA - Cornell University",
+   "Tensor Processing Unit - Wikipedia",
+   "Intel 18a, TSMC N2 Make Tiniest SRAMs - IEEE Spectrum",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-axi-sram.md:70",
+   "~/alta-npu/research/sram-limits/offline-final-20261122-060001.VERDICT.txt:1",
+   "~/Documents/kernel-patch/lc-kernel-src/Documentation/devicetree/bindings/sram/sram.yaml:1",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-axi-sram.md:42"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-cores",
+  "q": "Which CPU cores does the Alta Chat engine run on?",
+  "secs": 33.8,
+  "steps": [
+   "tool notes Alta Chat",
+   "tool_done notes 0 they don't mention cores: searching instead",
+   "plan [{'name': 'search_files', 'arguments': {'query': 'CPU cores Alta Chat engine'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"CPU cores Alta Chat engine\"}}]</tool_call> 3.310900093001692",
+   "tool search_files CPU cores Alta Chat engine",
+   "tool_done search_files 4 6.8 s"
+  ],
+  "sources": [
+   "~/alta-npu/chat/README.md:6",
+   "~/alta-npu/chat/README.md:1",
+   "~/alta-npu/memwatch/README.md:24",
+   "~/alta-npu/README.md:1"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-dma",
+  "q": "How fast is the SoC DMA engine?",
+  "secs": 28.1,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': 'SoC DMA engine'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"SoC DMA engine\"}}]</tool_call> 2.9150148689986963",
+   "tool search_files SoC DMA engine",
+   "tool_done search_files 4 5.9 s"
+  ],
+  "sources": [
+   "~/alta-npu/research/soc-dma/HANDOFF.md:1",
+   "~/alta-npu/research/soc-dma/HANDOFF.md:321",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/soc-dma.md:1",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/soc-dma.md:25"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-conv",
+  "q": "How many TOPS does a 3x3 convolution reach on the NPU?",
+  "secs": 35.9,
+  "steps": [
+   "plan [{'name': 'search_files', 'arguments': {'query': '3x3 convolution on NPU'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"3x3 convolution on NPU\"}}]</tool_call> 4.164135431998147",
+   "tool search_files 3x3 convolution on NPU",
+   "tool_done search_files 4 6.7 s"
+  ],
+  "sources": [
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-game-upscaler.md:26",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-conv-throughput.md:18",
+   "~/Documents/AI_Projects/tflite-2.13/tensorflow/tensorflow/core/kernels/conv_ops_benchmark_test.cc:590",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/npu-conv-throughput.md:46"
+  ],
+  "pack": null
+ },
+ {
+  "id": "l-freeze",
+  "q": "What fixed the NPU freezing at the first job?",
+  "secs": 19.2,
+  "steps": [
+   "tool notes the NPU freeze and its fix",
+   "tool_done notes 1 topic notes, 371 tokens (match 0.77)"
+  ],
+  "sources": [],
+  "pack": "npu-freeze"
+ },
+ {
+  "id": "l-gpu",
+  "q": "What GPU is on the Alta board?",
+  "secs": 16.0,
+  "steps": [
+   "tool notes the Alta board",
+   "tool_done notes 1 topic notes, 302 tokens (match 0.75)"
+  ],
+  "sources": [],
+  "pack": "board"
+ },
+ {
+  "id": "l-spin",
+  "q": "What does GOMP_SPINCOUNT do in Alta Chat?",
+  "secs": 35.4,
+  "steps": [
+   "tool notes Alta Chat",
+   "tool_done notes 0 they don't mention GOMP_SPINCOUNT: searching instead",
+   "plan [{'name': 'search_files', 'arguments': {'query': 'GOMP_SPINCOUNT in Alta Chat'}}] <tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"GOMP_SPINCOUNT in Alta Chat\"}}]</tool_call> 3.935189661999175",
+   "tool search_files GOMP_SPINCOUNT in Alta Chat",
+   "tool_done search_files 4 6.2 s"
+  ],
+  "sources": [
+   "~/alta-npu/chat/README.md:6",
+   "~/alta-npu/chat/README.md:1",
+   "~/alta-npu/llm/l3/glue-ladder.sh:1",
+   "~/.claude/projects/-home-jordan-Documents-AI-Projects/memory/kb-search-first.md:25"
+  ],
+  "pack": null
+ }
+]

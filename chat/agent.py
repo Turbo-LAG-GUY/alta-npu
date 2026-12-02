@@ -66,6 +66,12 @@ WEB_CUES = re.compile(r"\b(latest|newest|news|today|tonight|tomorrow|yesterday|t
 LOCAL_CUES = re.compile(r"\b(my|our|we|mine|i|me|this board|the board|alta|npu|etnaviv|mesa|teflon|ladders?|root "
                         r"steps?|incidents?|upscaler|engine|jb_\w+|kernel|patch(es)?|notes?|logs?|runs?|progress|"
                         r"handoff)\b", re.I)
+# this computer's own setup, for re-routing the planner's web searches (localize): LOCAL_CUES without the bare
+# pronouns ("what should I ...") + the user's models by size / name + identifiers with an underscore (JB_HEAD8)
+OWN_SETUP = re.compile(r"\b(this board|the board|alta|npu|etnaviv|mesa|teflon|ladders?|root steps?|incidents?|"
+                       r"upscaler|a311d|jb_\w+|kernel|patch(es)?|notes?|logs?|runs?|progress|handoff|"
+                       r"\d+(\.\d+)?[mb]|smollm\w*|alta chat|my (model|chat|setup|board|computer|system|files?))\b|"
+                       r"\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b", re.I)
 QUESTION = re.compile(r"\?\s*$|^\s*(what|which|who|whom|whose|when|where|why|how|is|are|was|were|does|do|did|can|"
                       r"could|should|will|would|find|show|list|explain|summari[sz]e|tell me about)\b", re.I)
 FOLLOWUP = re.compile(r"\b(it|its|that|this|those|these|they|them|their|there|he|she|him|her|more|else|also|same|"
@@ -377,6 +383,28 @@ class Agent:
         return None
 
     @staticmethod
+    def localize(calls, text):
+        """the planner's web_search -> search_files for a question about this computer's own setup with no web cue
+        (2026-12-02, Jordan: fix 3 of the PC A/B: "How much free memory does the 1.7B model need?" went to the web and
+        came back with other 1.7B models; one reply said 89 GB). run_tools still goes to the web when the files have
+        nothing, the question names something never indexed, or the best local hits miss the query's words.
+        -> (calls, changed)"""
+        if WEB_CUES.search(text) or not OWN_SETUP.search(text):
+            return calls, False
+        out, changed = [], False
+        for c in calls:
+            if c.get("name") == "web_search":
+                c, changed = dict(name="search_files", arguments=dict(c.get("arguments") or {})), True
+            out.append(c)
+        seen, uniq = set(), []                       # web + files for the same query: once
+        for c in out:
+            key = (c["name"], json.dumps(c.get("arguments"), sort_keys=True))
+            if key not in seen:
+                seen.add(key)
+                uniq.append(c)
+        return uniq, changed
+
+    @staticmethod
     def useful_call(c, ncalls):
         """False for a planner query that can't find anything: no content words ("Why", 2026-11-29 turn 2), or one
         plain word next to other calls ("NPU" beside "half ladder"); identifiers / paths / numbers stay"""
@@ -599,15 +627,6 @@ class Agent:
     _follow = True
     _pinned_now = None
 
-    @staticmethod
-    def _first_hit(text, words):
-        """where the first word of the priority list (the tool queries' words, then the question's) occurs"""
-        low = text.lower()
-        for w in words:
-            if len(w) >= 3 and low.find(w) >= 0:
-                return low.find(w)
-        return -1
-
     def _sources_block(self, sources, budget):
         """the numbered sources within budget tokens. source_select "window" (default): one stretch per source, cut
         around the first query word; "optimize" (2026-12-01, opt-in): the sentences chosen across all sources by
@@ -767,11 +786,12 @@ class Agent:
             if room < 40:
                 break
             ids = self.enc(body)
-            if len(ids) > room:                       # cut around the first query word, not from the start
-                at = self._first_hit(body, self._query_words)
-                start = 0
-                if at > 0:
-                    start = max(0, len(self.enc(body[:at])) - room // 4)
+            if len(ids) > room:                       # cut where the query's words are, not from the start
+                # the densest stretch of the query's words (kb.window_start, 2026-12-02): the first hit of the first
+                # word started "How much free memory does the 1.7B model need?" at the chunk's last line ("model")
+                # and cut "The 1.7B needs about 2.5 GB of free memory" off; the 1.7B then said 1.1 GB
+                at = kb.window_start(body, self._query_words, int(len(body) * room / len(ids)))
+                start = len(self.enc(body[:at])) if at > 0 else 0
                 body = ("... " if start else "") + self.dec(ids[start:start + room]) + " ..."
             piece = head + "\n" + body
             out.append(piece)
@@ -941,8 +961,16 @@ class Agent:
                 prev = self.turns[-1] if self.turns else None
                 if self._follow and prev and prev.get("pack"):
                     pack, score = self._packs().get(prev["pack"]), 1.0
+                    miss = pack.missing(text, names_only=True) if pack else []
                 else:
                     pack, score = self._packs().match(text, prefer=prev.get("pack") if prev else None)
+                    miss = pack.missing(text) if pack else []
+                if pack and miss:
+                    # the pack matched by topic but never mentions what is asked (2026-12-02 PC A/B: GOMP_SPINCOUNT,
+                    # "which CPU cores" took the Alta Chat pack and every arm made an answer up): the normal tools
+                    emit("tool", "notes", pack.title)
+                    emit("tool_done", "notes", 0, "they don't mention %s: searching instead" % ", ".join(miss[:3]))
+                    pack = None
                 if pack:
                     t["pack"] = pack.id
                     emit("tool", "notes", pack.title)
@@ -966,6 +994,10 @@ class Agent:
                         seen.add(key)
                         uniq.append(c)
                 calls = uniq
+                if self.planner != "rules":
+                    calls, moved = self.localize(calls, text)
+                    if moved:
+                        raw += "  [own setup, no web cue: web_search -> search_files]"
                 emit("plan", calls, raw, secs)
             if n and calls and not (meta or back) and not SMALLTALK.match(text):
                 # a new question very close to an earlier turn: that turn as an extra source (strict: it bleeds)

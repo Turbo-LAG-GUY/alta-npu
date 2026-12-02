@@ -26,6 +26,7 @@ import glob
 import hashlib
 import http.client
 import json
+import math
 import os
 import re
 import socket
@@ -387,8 +388,21 @@ def rerank(query, docs):
     """-> relevance scores (higher = better), in the order of docs"""
     if not docs:
         return []
-    with SERVER_LOCK:
-        r = _post(ensure_server("rerank"), "/v1/rerank", {"query": query, "documents": [d[:800] for d in docs]})
+    # the reranker's context is 512 tokens for the question + one document; 600 chars of hex / code can be more, and
+    # then the server refuses the WHOLE batch (HTTP 400 exceed_context_size: the search failed and the agent got no
+    # sources, found 2026-12-02): shorter cuts, then no rerank (the fused order) rather than no search
+    r = None
+    for cut in (800, 400, 200):
+        try:
+            with SERVER_LOCK:
+                r = _post(ensure_server("rerank"), "/v1/rerank", {"query": query[:400],
+                                                                  "documents": [d[:cut] for d in docs]})
+            break
+        except RuntimeError as e:
+            if "exceed_context_size" not in str(e) and "larger than the max context" not in str(e):
+                raise
+    if r is None:
+        return [0.0] * len(docs)
     s = [0.0] * len(docs)
     for x in r["results"]:
         s[x["index"]] = x["relevance_score"]
@@ -702,8 +716,62 @@ STOP = set("a an the and or but if of to in on at by for with from as is are was
            "please tell show find give any some all".split())
 
 
+# question words that ask HOW something is, not WHAT: no weight in _coordinate (in a code-heavy index "big" is rarer
+# than "sram", and kernel sources with "big"-endian took the NPU SRAM question, 2026-12-02)
+QWORDS = set("big bigger small smaller fast faster slow slower quick quickly much many large long short size sized "
+             "run runs running ran use uses used using work works working need needs needed get gets make makes "
+             "happen happens exactly really actually again does do did done".split())
+
+
 def _terms(q):
     return list(dict.fromkeys(t for t in re.findall(r"[A-Za-z0-9_]{2,}", q.lower()) if t not in STOP))[:12]
+
+
+def _names(q):
+    """the question's names: words with a letter and a digit or "_" (GOMP_SPINCOUNT, JB_HEAD8, 1.7B, 3x3, A73)"""
+    return list(dict.fromkeys(t for t in re.findall(r"[a-z0-9_](?:[a-z0-9_.]*[a-z0-9_])?", q.lower())
+                              if len(t) >= 3 and re.search(r"[a-z]", t) and re.search(r"[0-9_]", t)))
+
+
+def _has_name(text, name):
+    return re.search(r"(?<![a-z0-9_.])%s(?![a-z0-9_])" % re.escape(name), text.lower()) is not None
+
+
+def window_start(text, terms, size):
+    """where the size-char stretch of text with the most query-term hits starts (-1: no term in it); at a line or
+    sentence start where one is near. Used for what the reranker reads (_window) and for the excerpt of each source in
+    the answer (agent.py): both took the first 600 chars / the first hit of the first query word, and missed "The
+    engine's threads are pinned to the four A73 cores" (chat/README.md, past char 600) and "The 1.7B needs about 2.5 GB
+    of free memory" (the excerpt started at "model", the chunk's last line), 2026-12-02.
+    A stretch scores by the DIFFERENT terms it holds (a name with "_" or a digit counts 3), repeats only break ties:
+    by raw hits, five "Alta Chat"s beat the one "GOMP_SPINCOUNT=3e7 (workers spin ~42 ms before sleeping" and the
+    1.7B never saw it (PC run 2026-12-02)"""
+    low = text.lower()
+    pos = sorted((m.start(), t.lower()) for t in terms if len(t) >= 2
+                 for m in re.finditer(r"(?<![a-z0-9_])%s(?![a-z0-9_])" % re.escape(t.lower()), low))
+    if not pos:
+        return -1
+    weight = {t: 3.0 if re.search(r"[_0-9]", t) else 1.0 for _, t in pos}
+    best, start = -1.0, 0
+    for p, _ in pos:
+        s0 = max(0, min(p - size // 6, len(text) - size))
+        inside = [t for q, t in pos if s0 <= q < s0 + size]
+        n = sum(weight[t] for t in set(inside)) + 0.01 * len(inside)
+        if n > best:
+            best, start = n, s0
+    if start:
+        cut = max(text.rfind("\n", 0, start + 1), text.rfind(". ", 0, start + 1))
+        if cut >= 0 and start - cut < size // 4:
+            start = cut + 1
+    return start
+
+
+def _window(text, terms, size):
+    """the size-char stretch of text with the most query-term hits (see window_start)"""
+    if len(text) <= size:
+        return text
+    start = window_start(text, terms, size)
+    return text[:size] if start < 0 else text[start:start + size].strip()
 
 
 class Searcher:
@@ -730,7 +798,7 @@ class Searcher:
             self._tot = (max(1, self.db.execute("SELECT MAX(id) FROM chunks").fetchone()[0] or 1), time.monotonic())
         return self._tot[0]
 
-    def _keyword(self, query, n):
+    def _keyword(self, query, n, coord=False):
         """-> (ranked lists, specific). Lists: [identifier-like terms AND-ed] (x2), [each alone], [file-name matches]
         (x2), [all terms OR-ed]. A term counts as a key term when it LOOKS like a name (_ or digits, ALLCAPS,
         CamelCase, a file name) and is rare (< 5% of chunks): in a code-heavy index English words ("much") are rarer
@@ -777,8 +845,27 @@ class Searcher:
         specific = bool(rare or named)
         if terms:
             m = n if specific else n * 10            # plain question: most OR matches are upstream code, filtered
-            lists.append((1.0, [r[0] for r in self.db.execute(sql, (" OR ".join('"%s"' % t for t in terms), m))]))
+            got = [r[0] for r in self.db.execute(sql, (" OR ".join('"%s"' % t for t in terms), m))]
+            if coord and len(terms) > 1 and got:
+                got = self._coordinate(got, terms, df, total)
+            lists.append((1.0, got))
         return lists, specific
+
+    def _coordinate(self, ids, terms, df, total):
+        """the OR list re-sorted by how much of the question each chunk holds: the summed rarity (idf) of the query
+        terms it contains, BM25 order within a tie (2026-12-02). BM25 alone ranked a short chunk with one rare word
+        above one that has them all ("NPU on-chip SRAM size": the "1 MiB on-chip SRAM" note at 47, outside the
+        rerank pool)"""
+        idf = {t: 0.0 if t in QWORDS else math.log(1 + total / max(1, df.get(t, 1))) for t in terms}
+        have = {}
+        for i in range(0, len(ids), 500):
+            part = ids[i:i + 500]
+            for cid, nm, hd, body in self.db.execute("SELECT rowid, name, heading, body FROM fts WHERE rowid IN (%s)"
+                                                     % ",".join("?" * len(part)), part):
+                toks = set(re.findall(r"[a-z0-9_]+", ("%s %s %s" % (nm, hd, body)).lower()))
+                have[cid] = sum(idf[t] for t in terms if t in toks)
+        order = {c: r for r, c in enumerate(ids)}
+        return sorted(ids, key=lambda c: (-round(have.get(c, 0), 3), order[c]))
 
     def _tiers(self, ids):
         out = {}
@@ -790,8 +877,9 @@ class Searcher:
                 out[cid] = t
         return out
 
-    def search(self, query, k=5, use_rerank=True, n_cand=40, n_rerank=10, path_filter=None, per_doc=2, exclude=(),
-               demote=(), demote_factor=0.5):
+    def search(self, query, k=5, use_rerank=True, n_cand=40, n_rerank=10, path_filter=None, per_doc=3, exclude=(),
+               demote=(), demote_factor=0.5, pool_per_doc=None, rerank_query=None, debug=None, window=True,
+               coord=True, names_first=True):
         """-> [dict(path, line, heading, text, score, via, copies)] best first.
         exclude: fnmatch patterns; a chunk whose every path matches is dropped from the candidate lists (3x
         over-fetched, then cut to n_cand), so it takes no candidate slot (2026-12-01: 36 of the 74 chunks naming
@@ -803,7 +891,21 @@ class Searcher:
         length penalty ranked long note chunks last among many short files (140 chunks name ETNA_ML_KEEP_IMAGE_CACHE,
         127 tier 1, llm/DESIGN.md's explanation at 136-139); a tier-0-only keyword list did not lift it either (still
         last within tier 0) and cost up to 4 s a search, so it was not kept. Small tier-0 chunks (SMALL_CHUNK) fixed
-        it: keyword rank ~30, meaning rank 8, top 2 overall (2026-12-01)"""
+        it: keyword rank ~30, meaning rank 8, top 2 overall (2026-12-01).
+        2026-12-02 (Jordan: "fix the search"; chat/test_search_eval.py, 24 tuned + 12 held-out questions, the answer
+        in the top 4): coord (the OR list by the summed rarity of the question's terms it holds, _coordinate), window
+        (the reranker reads the term-densest 600 chars, _window) and per_doc 3 (was 2: a third chunk of the one note
+        that answers): 54 -> 57 of 72 (held out, planner-style queries: 10 -> 12 of 12), same speed (~2.4 s).
+        names_first: the chunks that hold the question's names (_names: GOMP_SPINCOUNT, 1.7B, 3x3) go first, stable;
+        "What does GOMP_SPINCOUNT do in Alta Chat?" had three README chunks about Alta Chat above the one note that
+        explains it (rank 4 -> 1; nothing else moved).
+        Tried and not kept: a bigger rerank pool (n_rerank 20: no gain, +3 s), the question as the rerank query (no
+        gain), no reranker (fewer answers). Still missed: "which CPU cores does the Alta Chat engine run on" (the
+        reranker scores the "four A73 cores" chunk below the README's intro), the SRAM size, MobileNet's 8 ms, the
+        board's kernel (in thousands of logs): the topic packs answer the last two.
+        pool_per_doc: how many chunks of one document may enter the rerank pool (default per_doc); rerank_query:
+        what the reranker scores against (default query); debug: a dict that gets the keyword / meaning / fused /
+        pool id lists"""
         cand, via, kind = {}, {}, {}
 
         def classify(cid):
@@ -829,12 +931,14 @@ class Searcher:
             for cid, s in scored:
                 cand[cid] = cand.get(cid, 0) + s
                 via[cid] = how if via.get(cid) in (None, how) else "both"
-        lists, specific = self._keyword(query, n_cand * over)
+        lists, specific = self._keyword(query, n_cand * over, coord=coord)
         if not specific:                             # plain question: your own files only (tiers 0 and 1)
             tiers = self._tiers({c for _, ids in lists for c in ids})
             lists = [(w, [c for c in ids if tiers.get(c, 2) <= 1]) for w, ids in lists]
         for w, ids in lists:
             add(cut(ids, w), "keyword")
+            if debug is not None:
+                debug.setdefault("keyword", []).append((w, [c for c, _ in cut(ids, w)]))
         V, ids = self._vectors()
         if V is not None and len(ids):
             q = embed([query], query=True)[0].astype(np.float32)
@@ -842,11 +946,16 @@ class Searcher:
             for i in range(0, len(ids), 65536):
                 sc[i:i + 65536] = np.asarray(V[i:i + 65536], dtype=np.float32) @ q
             add(cut([int(ids[j]) for j in np.argsort(-sc)[:n_cand * over]], 1.5), "meaning")
+            if debug is not None:
+                debug["meaning"] = [int(ids[j]) for j in np.argsort(-sc)[:400]]
         hits, per = [], {}
+        pool_cap = pool_per_doc or per_doc
+        if debug is not None:
+            debug["fused"] = sorted(cand, key=lambda c: -cand[c])
         for cid in sorted(cand, key=lambda c: -cand[c]):
             r = self.db.execute("SELECT c.hash, c.line, f.heading, f.body FROM chunks c JOIN fts f ON f.rowid=c.id "
                                 "WHERE c.id=?", (cid,)).fetchone()
-            if not r or per.get(r[0], 0) >= per_doc:
+            if not r or per.get(r[0], 0) >= pool_cap:
                 continue
             paths = [p for (p,) in self.db.execute("SELECT path FROM files WHERE hash=? ORDER BY length(path)",
                                                    (r[0],))]
@@ -859,12 +968,15 @@ class Searcher:
                 continue
             per[r[0]] = per.get(r[0], 0) + 1
             hits.append(dict(id=cid, path=paths[0], copies=len(paths), line=r[1], heading=r[2], text=r[3],
-                             score=cand[cid], via=via[cid]))
+                             score=cand[cid], via=via[cid], doc=r[0]))
             if len(hits) >= max(n_rerank, k):
                 break
+        if debug is not None:
+            debug["pool"] = [h["id"] for h in hits]
         if use_rerank and len(hits) > 2:
-            rs = rerank(query, [("%s\n%s" % (h["heading"], h["text"]) if h["heading"] else h["text"])[:600]
-                                for h in hits])
+            rq = rerank_query or query
+            docs = [("%s\n%s" % (h["heading"], h["text"]) if h["heading"] else h["text"]) for h in hits]
+            rs = rerank(rq, [_window(d, _terms(rq), 600) if window else d[:600] for d in docs])
             order = sorted(range(len(hits)), key=lambda i: -rs[i])
             tiers = self._tiers(h["id"] for h in hits)
             for rank, i in enumerate(order):         # blend: the tiny reranker alone over-trusts surface words
@@ -873,6 +985,18 @@ class Searcher:
                 if demote and classify(hits[i]["id"]) == "low":
                     hits[i]["score"] *= demote_factor
             hits.sort(key=lambda h: -h["score"])
+        names = _names(query) if names_first else []
+        if names:                                    # chunks holding the question's names first (stable)
+            held = [sum(1 for n in names if _has_name(h["text"], n)) for h in hits]
+            if any(held):
+                hits = [h for _, h in sorted(enumerate(hits), key=lambda x: -held[x[0]])]
+        if pool_cap > per_doc:                       # the pool held more of one document: per_doc in the results
+            seen, out = {}, []
+            for h in hits:
+                if seen.get(h["doc"], 0) < per_doc:
+                    seen[h["doc"]] = seen.get(h["doc"], 0) + 1
+                    out.append(h)
+            hits = out
         return hits[:k]
 
 

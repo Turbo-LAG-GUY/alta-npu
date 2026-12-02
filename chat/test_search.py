@@ -50,6 +50,10 @@ class SearchRanking(unittest.TestCase):
             cls.add("scripts/ladder%d.sh" % i, 1, "export MY_FLAG=1\nrun step %d" % i)
         cls.add("runs/chat-agent-20261129-0001/session.json", 1, '"reply": "MY_FLAG is a chunk decoder"')
         cls.add("runs/20261107-T9-GLMARK/stdout.txt", 1, "glmark2 SPECIAL_RUN_TERM score 530")
+        # 2026-12-02 (coord): one long note holds every word of "onchip scratchpad capacity", 20 short files two each
+        cls.sp_note = cls.add("notes/SCRATCH.md", 0, "%s The onchip scratchpad has a capacity of 1 MiB." % filler)
+        for i in range(20):                  # each short file has two of the three words
+            cls.add("misc/s%d.txt" % i, 1, ("onchip scratchpad %d" if i % 2 else "scratchpad capacity %d") % i)
         cls.S.db.commit()
 
     @classmethod
@@ -74,6 +78,48 @@ class SearchRanking(unittest.TestCase):
 
     def paths(self, q, **kw):
         return [h["path"] for h in self.S.search(q, k=4, use_rerank=False, n_cand=12, **kw)]
+
+    def test_coord_puts_the_chunk_with_every_term_first(self):
+        q = "onchip scratchpad capacity"
+        self.assertNotEqual(self.paths(q, coord=False)[0], self.sp_note)          # BM25: the short files first
+        self.assertEqual(self.paths(q, coord=True)[0], self.sp_note)
+
+    def test_answer_excerpt_starts_where_the_terms_are(self):
+        # 2026-12-02: the excerpt started at the first hit of the first query word ("model", in the chunk's last
+        # line) and cut off the answer at the top
+        ag = A.Agent(None, TOK, settings=dict(A.load_settings(), web="off"), store=False, planner="rules")
+        ag._query_words = ("model", "free", "memory", "much")
+        body = ("## Memory (1.7B) The 1.7B needs about 2.5 GB of free memory; below that the board swaps. " +
+                "Other details about tiles and timings. " * 40 + "Measured on the float model's own hidden states.")
+        block = ag._sources_block_window([dict(title="README.md:27", text=body)], 120)
+        self.assertIn("2.5 GB of free memory", block)
+
+    def test_names_first(self):
+        self.assertEqual(kb._names("What does GOMP_SPINCOUNT do on the 1.7B, 3x3 and A73?"),
+                         ["gomp_spincount", "1.7b", "3x3", "a73"])
+        self.assertEqual(kb._names("Which kernel does the board run in 2026?"), [])
+        self.assertTrue(kb._has_name("The 1.7B's memory", "1.7b"))
+        self.assertFalse(kb._has_name("version 11.7b", "1.7b"))
+        q = "tiles timings superblocks SPECIAL_RUN_TERM"
+        self.assertEqual(self.paths(q, names_first=True)[0], os.path.join(self.dir,
+                                                                          "runs/20261107-T9-GLMARK/stdout.txt"))
+
+    def test_window_prefers_the_rare_name_over_repeats(self):
+        # 2026-12-02 PC run: "Alta Chat" five times early, GOMP_SPINCOUNT once later
+        text = ("Alta Chat notes. Alta Chat uses the engine. Alta Chat saves prefixes. Alta Chat compacts. "
+                "Alta Chat runs. " + "Filler about tiles and timings. " * 30 +
+                "GOMP_SPINCOUNT=3e7 makes the workers spin ~42 ms before sleeping in NPU gaps.")
+        w = kb._window(text, ["gomp_spincount", "alta", "chat"], 200)
+        self.assertIn("before sleeping", w)
+
+    def test_window_reads_where_the_terms_are(self):
+        text = "Intro line.\n" + "Unrelated words here. " * 60 + "\nThe engine's threads are pinned to the four A73 " \
+               "cores." + " Tail." * 20
+        w = kb._window(text, ["a73", "cores", "engine"], 600)
+        self.assertLessEqual(len(w), 600)
+        self.assertIn("pinned to the four A73 cores", w)
+        self.assertEqual(kb._window("short", ["x"], 600), "short")
+        self.assertEqual(kb._window(text, ["absent"], 600), text[:600])
 
     def test_exclude_never_returns_session_logs(self):
         for kw in (dict(exclude=EXCLUDE), dict(exclude=EXCLUDE, demote=DEMOTE)):
@@ -177,6 +223,32 @@ class SearchFilesLive(unittest.TestCase):
         # an expected failure until the small tier-0 chunks (see the module docstring)
         for q in ("ETNA_ML_KEEP_IMAGE_CACHE", "What does ETNA_ML_KEEP_IMAGE_CACHE do?"):
             self.assertIn(DESIGN, self.refs(q), q)
+
+
+class Localize(unittest.TestCase):
+    """the planner's web_search -> search_files for the user's own setup (2026-12-02, fix 3 of the PC A/B)"""
+
+    def route(self, text, calls=None):
+        calls = calls or [dict(name="web_search", arguments=dict(query="q"))]
+        return [c["name"] for c in A.Agent.localize(calls, text)[0]]
+
+    def test_own_setup_goes_to_files(self):
+        for q in ("How much free memory does the 1.7B model need?", "What does GOMP_SPINCOUNT do?",
+                  "How much RAM does my board have?", "What does the 135M use in CPU mode?",
+                  "Which kernel does the A311D run?"):
+            self.assertEqual(self.route(q), ["search_files"], q)
+
+    def test_web_questions_stay(self):
+        for q in ("What's the latest Mesa release?", "What's the weather like today?", "What is the capital of "
+                  "Australia?", "Who invented the jet engine?", "What should I eat for dinner?",
+                  "What's the price of a Raspberry Pi 5?", "What's the newest kernel?"):
+            self.assertEqual(self.route(q), ["web_search"], q)
+
+    def test_duplicates_merge_and_other_calls_stay(self):
+        calls = [dict(name="search_files", arguments=dict(query="1.7B memory")),
+                 dict(name="web_search", arguments=dict(query="1.7B memory")),
+                 dict(name="read_file", arguments=dict(path="/etc/fstab"))]
+        self.assertEqual(self.route("How much memory does the 1.7B need?", calls), ["search_files", "read_file"])
 
 
 if __name__ == "__main__":

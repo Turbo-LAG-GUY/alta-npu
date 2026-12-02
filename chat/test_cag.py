@@ -176,5 +176,45 @@ class CAG(unittest.TestCase):
         self.assertEqual(pc.prepare(0, list(range(10))), (None, None))
 
 
+class Coverage(unittest.TestCase):
+    """Pack.missing (2026-12-02): a pack that matched by topic but never mentions what is asked gives way to search"""
+
+    @classmethod
+    def setUpClass(cls):
+        d = tempfile.mkdtemp()
+        md = os.path.join(d, "notes.md")
+        open(md, "w").write("# Board\n- Amlogic A311D: 4x Cortex-A73 at 2.2 GHz, Mali-G52 GPU, 4 GB LPDDR4.\n"
+                            "- The board freezes at the first NPU job; the fix keeps it powered.\n")
+        spec = dict(id="t", title="the test board", desc="", parts=[(md, "# Board", 1.0)], also="cpu ram")
+        cls.p = cag.Pack(spec, lambda t: len(t.split()), 200)
+
+    def test_names_must_appear(self):
+        self.assertEqual(self.p.missing("What does GOMP_SPINCOUNT do on the board?"), ["GOMP_SPINCOUNT"])
+        self.assertEqual(self.p.missing("What GPU does the A311D have?"), [])
+        self.assertEqual(self.p.missing("Is the Mali-G52 fast?"), [])
+        self.assertEqual(self.p.missing("How much RAM? Which CPU?"), [])          # the pack's "also" words
+
+    def test_content_words_by_stem(self):
+        self.assertEqual(self.p.missing("Why was it freezing?"), [])              # freezes / freezing: "freez"
+        self.assertEqual(self.p.missing("Why does the board keep freezing?"), [])
+        self.assertEqual(self.p.missing("How was the freeze fixed?"), [])
+        self.assertEqual(self.p.missing("How big is the on-chip SRAM?"), ["on-chip", "SRAM"])
+        self.assertEqual(self.p.missing("What upscaler runs on the board?"), ["upscaler"])
+
+    def test_follow_ups_check_names_only(self):
+        self.assertEqual(self.p.missing("Why does that save memory?", names_only=True), [])
+        self.assertEqual(self.p.missing("And GOMP_SPINCOUNT?", names_only=True), ["GOMP_SPINCOUNT"])
+
+    def test_agent_searches_instead(self):
+        ag, be = make()
+        got = []
+        ag.turn("What does GOMP_SPINCOUNT do on the board?", lambda k, *a: got.append((k, a)), dict(temp=0))
+        self.assertNotIn("pack", ag.turns[-1])                                    # the board pack matched (0.8)
+        self.assertTrue(ag.turns[-1]["sources"])                                  # ... and the tools ran instead
+        self.assertTrue(any(k == "tool_done" and a[0] == "notes" and "GOMP_SPINCOUNT" in a[2] for k, a in got))
+        ag.turn("What CPU cores does the board have?", gen_args=dict(temp=0))
+        self.assertEqual(ag.turns[-1].get("pack"), "board")                        # covered: the pack as before
+
+
 if __name__ == "__main__":
     unittest.main()

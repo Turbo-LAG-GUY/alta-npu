@@ -11,7 +11,7 @@ Jordan 2026-12-02: "the model is having a hard time understanding simple questio
   arm      one arm over every question x seed: old | auto | auto_pen (Auto with the old penalty 1.1, which isolates
            the penalty's effect)
   report   per arm: gold fact in the reply / in the first sentence / in view, deflections, tokens, loops, cut-offs
-Usage: test_ab_autotune.py sources|arm NAME|report --out DIR [--llama URL] [--seeds N]"""
+Usage: test_ab_autotune.py sources|arm NAME|report --out DIR [--llama URL] [--seeds N] [--groups GLWX]"""
 import argparse
 import copy
 import json
@@ -88,7 +88,7 @@ def sources(a):
     plans, tools, log = {}, {}, []
     real_plan, real_tools = ag.plan, ag.run_tools
     for qid, grp, q, _g in QUESTIONS:
-        if grp == "G":
+        if grp == "G" or grp not in a.groups:
             continue
         ag.reset()
         ag.s["tools"] = True
@@ -132,6 +132,8 @@ def arm(a):
     ag.run_tools = lambda calls, text, emit: copy.deepcopy(cache["tools"][text])
     out = open(os.path.join(a.out, "arm-%s.jsonl" % a.name), "w")
     for qid, grp, q, gold in QUESTIONS:
+        if grp not in a.groups:
+            continue
         for s in range(a.seeds):
             ag.reset()
             ag.s["tools"] = grp != "G"
@@ -198,7 +200,9 @@ def report(a):
         lines.append("")
     lines += ["## Per question (gold in reply, of %d seeds)" % max(1, len({r["seed"] for r in rows[arms[0]]})), "",
               "| question | " + " | ".join(arms) + " |", "|---|" + "---|" * len(arms)]
-    for qid, _gr, q, g in QUESTIONS:
+    for qid, gr, q, g in QUESTIONS:
+        if gr not in a.groups:
+            continue
         cells = []
         for n in arms:
             rs = [r for r in rows[n] if r["id"] == qid]
@@ -215,6 +219,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     ap.add_argument("--llama", default="http://127.0.0.1:18081")
     ap.add_argument("--seeds", type=int, default=5)
+    ap.add_argument("--groups", default="GLWX", help="question groups to run (G L W X)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     {"sources": sources, "arm": arm, "report": report}[a.phase](a)

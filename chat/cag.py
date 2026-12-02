@@ -32,15 +32,19 @@ PACKS = [
          desc="The Alta board's hardware and software: the Amlogic A311D SoC, its Cortex-A73 and Cortex-A53 CPU cores "
               "and clock speeds, the Mali-G52 GPU, the RAM, the NPU (VIPNano-QI, GC8000), the OS, kernel and the NPU "
               "inference stack (etnaviv, Mesa Teflon, LiteRT).",
-         parts=[("README.md", "## Hardware and software", 1.0)]),
+         parts=[("README.md", "## Hardware and software", 1.0)],
+         # what the text covers under other names (Pack.missing): "4x Cortex-A73", "4 GB LPDDR4", "2.2 GHz"
+         also="cpu cpus core processor processors ram memory soc chip hardware specs specification clock speed"),
     dict(id="npu-freeze", title="the NPU freeze and its fix",
          desc="Why the board froze at a program's first NPU job: the NPU powered off when idle and back on with no "
               "reset; Amlogic's driver keeps it powered; the keep-powered + reset fix, its results and evidence.",
-         parts=[("README.md", "# Alta NPU", 0.74), ("README.md", "## What went wrong", 0.26)]),
+         parts=[("README.md", "# Alta NPU", 0.74), ("README.md", "## What went wrong", 0.26)],
+         also="hang hung lockup lock crash froze freezing problem issue reason solve solved"),
     dict(id="alta-chat", title="Alta Chat",
          desc="Alta Chat, the chat app on this board: NPU mode and CPU mode, the jb_prefill engine, context reuse and "
               "cache slots, the agent's tools and routing, compaction, and its memory needs and settings.",
-         parts=[("chat/README.md", "# Alta Chat", 0.55), ("chat/README.md", "## Memory (1.7B)", 0.45)]),
+         parts=[("chat/README.md", "# Alta Chat", 0.55), ("chat/README.md", "## Memory (1.7B)", 0.45)],
+         also="app application model models llm ram"),
 ]
 
 
@@ -108,6 +112,21 @@ def cut(text, ntok, budget):
     return (t[:end + 1] if end > len(t) // 2 else t).rstrip()
 
 
+# question words that say nothing about what is asked (on top of kb.STOP): they never decide whether a pack covers it
+GENERIC = set("what's whats explain describe mean means meant work works worked working use uses used using need needs "
+              "needed run runs ran running have has had get gets got make makes made know thing things way ways kind "
+              "sort type again also just really actually exactly much many more most did done doing does like lot "
+              "happen happens happened something anything everything stuff shows showed shown version versions big "
+              "fast size".split())
+
+
+def _stem(w):
+    for suf in ("ing", "ed", "es", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            return w[:-len(suf)]
+    return w
+
+
 class Pack:
     def __init__(self, spec, ntok, budget):
         self.id, self.title, self.desc = spec["id"], spec["title"], spec["desc"]
@@ -123,6 +142,36 @@ class Pack:
                 self.files.append(p)
         self.text = cut("\n".join(texts), ntok, budget)
         self.tokens = ntok(self.text)
+        low = (self.title + "\n" + self.text + "\n" + spec.get("also", "")).lower()
+        self._low = low
+        self._stems = {_stem(w) for w in re.findall(r"[a-z0-9]+", low)}
+
+    def missing(self, question, names_only=False):
+        """the question's words this pack's text never uses (2026-12-02, Jordan: fix 1 of the PC A/B): names (an _ or
+        a digit, inner capitals, a capital past the first word: GOMP_SPINCOUNT, A73, CPU, Alta) must appear as they
+        are; other content words (not kb.STOP / GENERIC) by stem ("freezing" = "freeze"). A pack matched the question
+        by topic as a whole: "What does GOMP_SPINCOUNT do in Alta Chat?" 0.74 and "Which CPU cores does the Alta Chat
+        engine run on?" 0.80 took the Alta Chat pack, which holds neither answer, so file search never ran and every
+        A/B arm made one up. names_only: follow-ups ("What clock speed do they run at?" leans on the last turn)"""
+        out = []
+        for i, raw in enumerate(re.findall(r"[A-Za-z0-9][A-Za-z0-9_.+'-]*", question)):
+            raw = re.sub(r"('s|')$", "", raw.rstrip(".-+'"))
+            if len(raw) < 2:
+                continue
+            w = raw.lower()
+            name = bool(re.search(r"[_0-9]", raw)) or any(c.isupper() for c in raw[1:]) or \
+                (raw[0].isupper() and i > 0)
+            if name:
+                if w not in kb.STOP and w not in GENERIC and w not in self._low:
+                    out.append(raw)
+                continue
+            if names_only or len(w) < 3 or w in kb.STOP or w in GENERIC:
+                continue
+            s = _stem(w)
+            if s not in self._stems and not any(p.startswith(s) or (len(p) >= 4 and s.startswith(p))
+                                                for p in self._stems):
+                out.append(raw)
+        return out
 
     def system(self, base):
         return "%s\n\nNotes on %s (use them when they answer the question):\n%s" % (base, self.title, self.text)
