@@ -27,3 +27,7 @@ NAMES = ["static inline dma_addr_t bda", "static size_t btotal", "static bool in
          "static int build_copy", "static int validate"]
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "extracted.inc"), "w").write(
     "\n\n".join(fn(n) for n in NAMES) + "\n")
+# v6: the sramdiag pattern + classifier (defines, enum, struct, g32, all_bytes, dfill, dclass)
+a = src.index("#define DIAG_TAG")
+b = src.index("/* CPU: write the pass pattern")
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "extracted_diag.inc"), "w").write(src[a:b])

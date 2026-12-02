@@ -1,0 +1,53 @@
+[ 5993.612680] jordan-aml-a311d-cc kernel: alta_dma: v6 stage=sramdiag cpu=5 device 3e000.crypto; registers used: T0 (word 0) and STS0 (word 8) only
+[ 5993.613180] jordan-aml-a311d-cc kernel: alta_dma: registers at 0xff63e000 (DT says reg 0x3e000, ignored), DT irq -> Linux irq 42
+[ 5993.614001] jordan-aml-a311d-cc kernel: alta_dma: DIAG: window ff080000..ff100000 (512 KiB), CPU mapping write-combine. SRAM pattern: each 8-byte word = its own address (low word) + d1a65000|pass (high word). Engine reads only; it writes only this module's DRAM block.
+[ 5993.614166] jordan-aml-a311d-cc kernel: alta_dma: DIAG control D2D 64 B: ok, 64 bytes in 1 job(s), 8167 ns, STS 0000000c desc[0] after 00040040 (own 0/1, err 0)
+[ 5993.614325] jordan-aml-a311d-cc kernel: alta_dma: DIAG control D2D 4 KiB: ok, 4096 bytes in 1 job(s), 48958 ns, STS 0000000c desc[0] after 00041000 (own 0/1, err 0)
+[ 5993.614418] jordan-aml-a311d-cc kernel: alta_dma: DIAG control D2D 64 B: ok, 64 bytes in 1 job(s), 5917 ns, STS 0000000c desc[0] after 00040040 (own 0/1, err 0)
+[ 5993.614562] jordan-aml-a311d-cc kernel: alta_dma: DIAG control D2D 4 KiB: ok, 4096 bytes in 1 job(s), 51333 ns, STS 0000000c desc[0] after 00041000 (own 0/1, err 0)
+[ 5993.614663] jordan-aml-a311d-cc kernel: alta_dma: DIAG control D2D 64 B: ok, 64 bytes in 1 job(s), 10417 ns, STS 0000000c desc[0] after 00040040 (own 0/1, err 0)
+[ 5993.614808] jordan-aml-a311d-cc kernel: alta_dma: DIAG control D2D 4 KiB: ok, 4096 bytes in 1 job(s), 48042 ns, STS 0000000c desc[0] after 00041000 (own 0/1, err 0)
+[ 5993.617244] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 1: window filled and read back by the CPU (word at ff0c2000 = ff0c2000 d1a65001)
+[ 5993.618442] jordan-aml-a311d-cc kernel: alta_dma: NEXT engine READ of AXI SRAM addresses (diagnostic, as v5's first read) on cpu 5 (if the board hangs now, this access did it)
+[ 5995.132852] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 1 read 0 (v5's address): 64 B from ff0c2000: 8917 ns, STS0 0000000c, desc after 00040040 (own 0, err 0) -> ZEROS
+[ 5995.132873] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.132877] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want 00 20 0c ff 01 50 a6 d1 08 20 0c ff 01 50 a6 d1 10 20 0c ff 01 50 a6 d1 18 20 0c ff 01 50 a6 d1
+[ 5995.134239] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 1 read 1 (window start): 64 B from ff080000: 4375 ns, STS0 0000000c, desc after 00040040 (own 0, err 0) -> ZEROS
+[ 5995.134249] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.134253] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want 00 00 08 ff 01 50 a6 d1 08 00 08 ff 01 50 a6 d1 10 00 08 ff 01 50 a6 d1 18 00 08 ff 01 50 a6 d1
+[ 5995.135161] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 1 read 2 (window +1/4 (+0x880)): 64 B from ff0a0880: 5083 ns, STS0 0000000c, desc after 00040040 (own 0, err 0) -> ZEROS
+[ 5995.135169] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.135172] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want 80 08 0a ff 01 50 a6 d1 88 08 0a ff 01 50 a6 d1 90 08 0a ff 01 50 a6 d1 98 08 0a ff 01 50 a6 d1
+[ 5995.136126] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 1 read 3 (window end): 64 B from ff0fffc0: 6041 ns, STS0 0000000c, desc after 00040040 (own 0, err 0) -> ZEROS
+[ 5995.136138] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.136142] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want c0 ff 0f ff 01 50 a6 d1 c8 ff 0f ff 01 50 a6 d1 d0 ff 0f ff 01 50 a6 d1 d8 ff 0f ff 01 50 a6 d1
+[ 5995.137375] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 1 read 4 (4 KiB, window middle): 4096 B from ff0c0000: 17250 ns, STS0 0000000c, desc after 00041000 (own 0, err 0) -> ZEROS
+[ 5995.137387] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.137391] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want 00 00 0c ff 01 50 a6 d1 08 00 0c ff 01 50 a6 d1 10 00 0c ff 01 50 a6 d1 18 00 0c ff 01 50 a6 d1
+[ 5995.137393] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got+4032 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.141218] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 2: window filled and read back by the CPU (word at ff0c2000 = ff0c2000 d1a65002)
+[ 5995.141323] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 2 read 0 (v5's address): 64 B from ff0c2000: 6000 ns, STS0 0000000c, desc after 00040040 (own 0, err 0) -> ZEROS
+[ 5995.141331] jordan-aml-a311d-cc kernel: alta_dma: DIAG   same bytes as pass 1: YES (does not follow the SRAM's contents)
+[ 5995.141333] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.141337] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want 00 20 0c ff 02 50 a6 d1 08 20 0c ff 02 50 a6 d1 10 20 0c ff 02 50 a6 d1 18 20 0c ff 02 50 a6 d1
+[ 5995.143458] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 2 read 1 (window start): 64 B from ff080000: 5917 ns, STS0 0000000c, desc after 00040040 (own 0, err 0) -> ZEROS
+[ 5995.143472] jordan-aml-a311d-cc kernel: alta_dma: DIAG   same bytes as pass 1: YES (does not follow the SRAM's contents)
+[ 5995.143475] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.143479] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want 00 00 08 ff 02 50 a6 d1 08 00 08 ff 02 50 a6 d1 10 00 08 ff 02 50 a6 d1 18 00 08 ff 02 50 a6 d1
+[ 5995.144382] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 2 read 2 (window +1/4 (+0x880)): 64 B from ff0a0880: 5834 ns, STS0 0000000c, desc after 00040040 (own 0, err 0) -> ZEROS
+[ 5995.144391] jordan-aml-a311d-cc kernel: alta_dma: DIAG   same bytes as pass 1: YES (does not follow the SRAM's contents)
+[ 5995.144393] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.144396] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want 80 08 0a ff 02 50 a6 d1 88 08 0a ff 02 50 a6 d1 90 08 0a ff 02 50 a6 d1 98 08 0a ff 02 50 a6 d1
+[ 5995.145533] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 2 read 3 (window end): 64 B from ff0fffc0: 5833 ns, STS0 0000000c, desc after 00040040 (own 0, err 0) -> ZEROS
+[ 5995.145540] jordan-aml-a311d-cc kernel: alta_dma: DIAG   same bytes as pass 1: YES (does not follow the SRAM's contents)
+[ 5995.145543] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.145545] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want c0 ff 0f ff 02 50 a6 d1 c8 ff 0f ff 02 50 a6 d1 d0 ff 0f ff 02 50 a6 d1 d8 ff 0f ff 02 50 a6 d1
+[ 5995.146654] jordan-aml-a311d-cc kernel: alta_dma: DIAG pass 2 read 4 (4 KiB, window middle): 4096 B from ff0c0000: 17709 ns, STS0 0000000c, desc after 00041000 (own 0, err 0) -> ZEROS
+[ 5995.146665] jordan-aml-a311d-cc kernel: alta_dma: DIAG   same bytes as pass 1: YES (does not follow the SRAM's contents)
+[ 5995.146668] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.146672] jordan-aml-a311d-cc kernel: alta_dma: DIAG   want 00 00 0c ff 02 50 a6 d1 08 00 0c ff 02 50 a6 d1 10 00 0c ff 02 50 a6 d1 18 00 0c ff 02 50 a6 d1
+[ 5995.146674] jordan-aml-a311d-cc kernel: alta_dma: DIAG   got+4032 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+[ 5995.147675] jordan-aml-a311d-cc kernel: alta_dma: DIAG SUMMARY reads=10 match=0 tagged=0 unchanged=0 zeros=10 ones=0 const=0 other=0 same_in_both_passes=5/5
+[ 5995.147682] jordan-aml-a311d-cc kernel: alta_dma: DIAG TIMES (min) 64 B: DRAM 5917 ns, SRAM address 4375 ns; 4 KiB: DRAM 48042 ns, SRAM address 17250 ns
+[ 5995.147686] jordan-aml-a311d-cc kernel: alta_dma: DIAG VERDICT: NOT ROUTED (most likely): a fixed answer whatever the SRAM holds (zeros may also be zeroed hidden DRAM: compare the times)
+[ 5995.148236] jordan-aml-a311d-cc kernel: alta_dma: RESULT stage=sramdiag PASS rc=0

@@ -13,7 +13,7 @@
  * Descriptor (12 bytes): cfg = len:17 irq:1 eoc:1 loop:1 mode:4 begin:1 end:1 op_mode:2 enc:1 block:1 err:1 own:1,
  * then 32-bit src and dst physical addresses.
  *
- * One stage per load, module parameter stage=peek|smoke|memset|bench|irq. Results go to the kernel log as
+ * One stage per load, module parameter stage=peek|smoke|memset|bench|irq|sram|sramdiag. Results go to the kernel log as
  * "alta_dma: ..." lines, ending with "alta_dma: RESULT stage=<s> PASS|FAIL ..."; module init fails when the stage
  * fails, so insmod's exit code is the verdict. The root step rmmods it after a PASS.
  *
@@ -51,6 +51,16 @@
  * /dev/alta-sram; validate() accepts that window as a source or destination only in this stage. One builder
  * (build_x) now serves DRAM blocks and the SRAM window; build_copy is DRAM -> DRAM through it. Earlier stages
  * behave as in v4.
+ *
+ * v6 (2026-12-01, after v5's first SRAM read delivered wrong data and Jordan asked how sure "can't reach the SRAM"
+ * is): stage sramdiag, READ-ONLY for the SRAM. The CPU fills the held window (256 or 512 KiB) with a pattern whose
+ * every 8-byte word names its own address, then the engine reads 64 B at v5's address (0xff0c2000) and at three
+ * other window spots, plus 4 KiB, into this module's DRAM block; twice, with a different pattern each pass. Each
+ * read logs the bytes delivered, STS0, the descriptor after write-back and the time, and is classified (the SRAM's
+ * bytes / dst untouched / zeros / ones / constant / window data from another address / other data, and whether it
+ * changed with the SRAM). DRAM -> DRAM control copies of the same sizes first. No engine write ever targets the
+ * SRAM (validate() refuses the window as a destination in this stage); the CPU checks after every read that the
+ * window is unchanged. Other stages behave as in v5.
  */
 #include <linux/module.h>
 #include <linux/platform_device.h>
@@ -72,7 +82,7 @@
 #include <linux/atomic.h>
 #include <linux/sizes.h>
 
-#define ADMA_VERSION "5"
+#define ADMA_VERSION "6"
 
 #define ADMA_BASE	0xff63e000UL
 #define ADMA_SIZE	0x48
@@ -99,7 +109,7 @@
 
 static char *stage = "peek";
 module_param(stage, charp, 0444);
-MODULE_PARM_DESC(stage, "peek | smoke | memset | bench | irq");
+MODULE_PARM_DESC(stage, "peek | smoke | memset | bench | irq | sram | sramdiag");
 static int cpu = 5;
 module_param(cpu, int, 0444);
 MODULE_PARM_DESC(cpu, "CPU the stage runs on, peek included (default 5, an A73; 0-1 are A53s)");
@@ -109,10 +119,10 @@ MODULE_PARM_DESC(maxkib, "largest bench copy in KiB (default 8192, max 16384)");
 /* v5, stage sram: a 256 KiB window of the AXI SRAM that the root step holds through /dev/alta-sram */
 static ulong sram_phys;
 module_param(sram_phys, ulong, 0444);
-MODULE_PARM_DESC(sram_phys, "stage sram: physical start of the held AXI SRAM window (inside 0xff080000..0xff100000)");
+MODULE_PARM_DESC(sram_phys, "stage sram/sramdiag: physical start of the held AXI SRAM window (inside 0xff080000..0xff100000)");
 static uint sram_len;
 module_param(sram_len, uint, 0444);
-MODULE_PARM_DESC(sram_len, "stage sram: window size, must be 262144");
+MODULE_PARM_DESC(sram_len, "stage sram: window size, must be 262144 (sramdiag: 262144 or 524288)");
 #define SRAM_POOL_PA	0xff080000UL	/* AXI SRAM 0xff000000 + alta_sram's npu_kib (512): the CPU/GPU part starts here */
 #define SRAM_END_PA	0xff100000UL
 #define SRAM_WIN	SZ_256K
@@ -153,6 +163,9 @@ struct ctx {
 	unsigned int nsts_other;
 	u32 sram_pa, sram_sz;		/* v5: held SRAM window (0/0 outside stage sram: nothing in SRAM passes validate) */
 	void __iomem *sram;		/* its write-combine mapping */
+	bool sram_ro;			/* v6 sramdiag: validate() refuses the window as a destination */
+	u32 last_sts;			/* v6: STS0 of the last finished job */
+	u64 last_ns;			/* v6: time of the last run_jobs() */
 };
 
 static int stage_result = -ENODEV;
@@ -475,7 +488,7 @@ static int validate(struct ctx *c, struct job *jb)
 		if (!(v & D_OWN) || (m != MODE_DMA && m != MODE_MEMSET) || len == 0 ||
 		    !!(v & D_EOC) != last || (v & ~(D_OWN | D_EOC | D_MODE(0xf) | D_LEN_MAX)) ||
 		    !(in_buf(&c->src, s, len) || in_sram(c, s, len)) ||
-		    !(in_buf(&c->dst, t, len) || in_sram(c, t, len))) {
+		    !(in_buf(&c->dst, t, len) || (!c->sram_ro && in_sram(c, t, len)))) {
 			LOG("REFUSED: descriptor %u of table %u failed the check: cfg %08x src %08x dst %08x",
 			    i, jb->t, v, s, t);
 			return -EFAULT;
@@ -501,6 +514,7 @@ static irqreturn_t adma_irq(int irq, void *data)
 
 static void note_sts(struct ctx *c, u32 s)
 {
+	c->last_sts = s;
 	if (!c->first_sts)
 		c->first_sts = s;
 	else if (s != c->first_sts) {
@@ -612,6 +626,7 @@ static int run_jobs(struct ctx *c, struct job *jobs, unsigned int nj, u64 timeou
 			return ret;
 	}
 	*wall_ns = ktime_get_ns() - t0;
+	c->last_ns = *wall_ns;
 	return 0;
 }
 
@@ -1393,6 +1408,302 @@ out:
 	return ret;
 }
 
+/* ---------------- stage sramdiag (v6): what does the engine deliver when it reads SRAM addresses? ---------------- */
+/*
+ * Read-only for the SRAM: the engine only READS addresses inside the held window and only WRITES into this module's
+ * own DRAM dst block (validate() as before). The CPU fills the window with a pattern that names itself: every
+ * 8-byte word = (DIAG_TAG | pass) << 32 | its own physical address, so any window data the engine delivers says
+ * where it came from. Two passes with different tags: data that follows the SRAM changes between them.
+ */
+#define DIAG_TAG	0xd1a65000U
+#define DIAG_V5_ADDR	0xff0c2000U	/* v5's failing read (runs/20261201-140633-SOC-DMA-SRAM) */
+#define DIAG_NREAD	5
+#define DIAG_DOF	16384		/* dst offset of every engine read (mid-block, guards on both sides) */
+
+enum dk { DK_MATCH, DK_POISON, DK_ZERO, DK_ONES, DK_CONST, DK_TAGGED, DK_OTHER };
+static const char *const dk_name[] = {
+	"MATCH: the SRAM's own bytes", "UNCHANGED: the engine wrote nothing (dst still POISON)", "ZEROS", "ONES (all ff)",
+	"CONSTANT 32-bit word", "WINDOW DATA, tagged (see from/pass)", "OTHER DATA: not the SRAM's",
+};
+
+struct dres {
+	enum dk kind;
+	unsigned int ntag, nswap, nagree;	/* tagged 8-byte words (halves in order / swapped); how many agree */
+	u32 from;				/* start address the first tagged word implies */
+	unsigned int pass;			/* that word's pass */
+	u32 word;				/* DK_CONST: the repeated word */
+};
+
+static u32 g32(const u8 *p)
+{
+	return p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24;
+}
+
+static bool all_bytes(const u8 *p, size_t len, u8 v)
+{
+	size_t i;
+
+	for (i = 0; i < len; i++)
+		if (p[i] != v)
+			return false;
+	return true;
+}
+
+/* the self-naming pattern for [pa, pa+len) in pass p (little-endian bytes, len a multiple of 8) */
+static void dfill(u8 *p, size_t len, u32 pa, unsigned int pass)
+{
+	size_t i;
+	int b;
+
+	for (i = 0; i + 8 <= len; i += 8) {
+		u64 x = (u64)(DIAG_TAG | (pass & 0xf)) << 32 | (u32)(pa + i);
+
+		for (b = 0; b < 8; b++)
+			p[i + b] = (u8)(x >> (8 * b));
+	}
+}
+
+/* got = what the engine delivered for a read of len bytes; want = what the SRAM held there (the CPU's view) */
+static void dclass(const u8 *got, const u8 *want, size_t len, struct dres *r)
+{
+	size_t i;
+
+	memset(r, 0, sizeof(*r));
+	if (!memcmp(got, want, len)) {
+		r->kind = DK_MATCH;
+		return;
+	}
+	if (all_bytes(got, len, POISON)) {
+		r->kind = DK_POISON;
+		return;
+	}
+	if (all_bytes(got, len, 0)) {
+		r->kind = DK_ZERO;
+		return;
+	}
+	if (all_bytes(got, len, 0xff)) {
+		r->kind = DK_ONES;
+		return;
+	}
+	for (i = 0; i + 8 <= len; i += 8) {
+		u32 lo = g32(got + i), hi = g32(got + i + 4), from;
+		unsigned int pass;
+
+		if ((hi & 0xfffffff0U) == DIAG_TAG) {
+			r->ntag++;
+			from = lo - (u32)i;
+			pass = hi & 0xf;
+		} else if ((lo & 0xfffffff0U) == DIAG_TAG) {
+			r->nswap++;
+			from = hi - (u32)i;
+			pass = lo & 0xf;
+		} else {
+			continue;
+		}
+		if (r->ntag + r->nswap == 1) {
+			r->from = from;
+			r->pass = pass;
+		}
+		if (from == r->from && pass == r->pass)
+			r->nagree++;
+	}
+	if (r->ntag + r->nswap) {
+		r->kind = DK_TAGGED;
+		return;
+	}
+	if (len >= 8 && len % 4 == 0) {
+		u32 w = g32(got);
+
+		for (i = 4; i < len; i += 4)
+			if (g32(got + i) != w)
+				break;
+		if (i >= len) {
+			r->kind = DK_CONST;
+			r->word = w;
+			return;
+		}
+	}
+	r->kind = DK_OTHER;
+}
+
+/* CPU: write the pass pattern into the whole window and read it back (rules out CPU stores that never landed) */
+static int diag_fill_window(struct ctx *c, unsigned int pass, u8 *scr, u8 *rb)
+{
+	size_t W = c->sram_sz;
+	long bad;
+
+	dfill(scr, W, c->sram_pa, pass);
+	memcpy_toio(c->sram, scr, W);
+	wmb();
+	memcpy_fromio(rb, c->sram, W);
+	bad = memcmp(rb, scr, W) ? 0 : -1;
+	if (bad >= 0) {
+		size_t i;
+
+		for (i = 0; i < W && rb[i] == scr[i]; i++)
+			;
+		LOG("DIAG REFUSED: CPU readback of the window differs at +%zu in pass %u (CPU writes did not land)", i, pass);
+		return -EIO;
+	}
+	return 0;
+}
+
+static int stage_sramdiag(struct ctx *c)
+{
+	const u32 W = c->sram_sz, base = c->sram_pa;
+	const u32 rpa[DIAG_NREAD] = { DIAG_V5_ADDR, base, base + W / 4 + 0x880, base + W - 64, base + W / 2 };
+	const u32 rlen[DIAG_NREAD] = { 64, 64, 64, 64, 4096 };
+	static const char *const rname[DIAG_NREAD] = { "v5's address", "window start", "window +1/4 (+0x880)",
+						       "window end", "4 KiB, window middle" };
+	struct dres res[2][DIAG_NREAD];
+	u64 tns[2][DIAG_NREAD], ctl64 = U64_MAX, ctl4k = U64_MAX, s64 = U64_MAX, s4k = U64_MAX;
+	bool same[DIAG_NREAD];
+	unsigned int n[7] = { 0 }, nsame = 0, pass, i, k;
+	u8 *scr, *rb, *keep;
+	int ret;
+
+	ret = setup_bufs(c, 1);		/* 64 KiB src + 64 KiB dst */
+	if (ret)
+		return ret;
+	scr = kvmalloc(2 * (size_t)W, GFP_KERNEL);
+	keep = kmalloc(DIAG_NREAD * 4096, GFP_KERNEL);
+	if (!scr || !keep) {
+		ret = -ENOMEM;
+		goto out;
+	}
+	rb = scr + W;
+	for (i = 0; i < DIAG_NREAD; i++)
+		if (!in_sram(c, rpa[i], rlen[i]) || rlen[i] > 4096 || rpa[i] % 8) {
+			LOG("DIAG REFUSED: read %u (%08x + %u) is not inside the window", i, rpa[i], rlen[i]);
+			ret = -EINVAL;
+			goto out;
+		}
+	LOG("DIAG: window %08x..%08x (%u KiB), CPU mapping write-combine. SRAM pattern: each 8-byte word = its own "
+	    "address (low word) + %08x|pass (high word). Engine reads only; it writes only this module's DRAM block.",
+	    base, base + W, W >> 10, DIAG_TAG);
+	/* 0. control: DRAM -> DRAM still works this boot, and its time for the same sizes */
+	for (k = 0; k < 3 && !ret; k++) {
+		ret = checked_copy(c, "DIAG control D2D 64 B", 8192, DIAG_DOF, 64, 65536, 91000 + k);
+		ctl64 = min(ctl64, c->last_ns);
+		if (!ret)
+			ret = checked_copy(c, "DIAG control D2D 4 KiB", 0, DIAG_DOF, 4096, 65536, 92000 + k);
+		ctl4k = min(ctl4k, c->last_ns);
+	}
+	if (ret) {
+		LOG("DIAG: the DRAM control copy failed (%d): engine not usable this boot, no SRAM read tried", ret);
+		goto out;
+	}
+	for (pass = 1; pass <= 2 && !ret; pass++) {
+		ret = diag_fill_window(c, pass, scr, rb);
+		if (ret)
+			break;
+		LOG("DIAG pass %u: window filled and read back by the CPU (word at %08x = %08x %08x)", pass, rpa[0],
+		    g32(scr + (rpa[0] - base)), g32(scr + (rpa[0] - base) + 4));
+		for (i = 0; i < DIAG_NREAD && !ret; i++) {
+			struct job jobs[MAXJOBS];
+			unsigned int nj, own, err;
+			struct dres *r = &res[pass - 1][i];
+			const u8 *got = bva(&c->dst, DIAG_DOF), *want = scr + (rpa[i] - base);
+			size_t dtot = btotal(&c->dst);
+			u32 cfg0;
+			long bad;
+
+			cond_resched();
+			bsync(c, &c->dst, 0, dtot, false);
+			ret = build_x(c, NULL, rpa[i] - base, &c->dst, DIAG_DOF, rlen[i], 65536, MODE_DMA, jobs, &nj);
+			if (!ret && (nj != 1 || jobs[0].nd != 1))
+				ret = -EINVAL;
+			if (ret) {
+				LOG("DIAG: build failed %d", ret);
+				break;
+			}
+			if (pass == 1 && i == 0)
+				crumb("engine READ of AXI SRAM addresses (diagnostic, as v5's first read)");
+			ret = run_jobs(c, jobs, nj, 200 * NSEC_PER_MSEC, &tns[pass - 1][i]);
+			if (ret) {
+				LOG("DIAG pass %u read %u: job failed %d", pass, i, ret);
+				break;
+			}
+			bsync(c, &c->dst, 0, dtot, true);
+			desc_wb(c, &jobs[0], &own, &err, &cfg0);
+			/* the engine must not have written outside its target */
+			bad = bcheck(&c->dst, 0, DIAG_DOF, POISON);
+			if (bad < 0)
+				bad = bcheck(&c->dst, DIAG_DOF + rlen[i], dtot - DIAG_DOF - rlen[i], POISON);
+			if (bad >= 0) {
+				LOG("DIAG pass %u read %u: GUARD BROKEN at dst+%ld", pass, i, bad);
+				ret = -EILSEQ;
+				break;
+			}
+			dclass(got, want, rlen[i], r);
+			if (pass == 1) {
+				memcpy(keep + i * 4096, got, rlen[i]);
+			} else {
+				same[i] = !memcmp(keep + i * 4096, got, rlen[i]);
+				nsame += same[i];
+			}
+			LOG("DIAG pass %u read %u (%s): %u B from %08x: %llu ns, STS0 %08x, desc after %08x (own %u, err %u) -> %s",
+			    pass, i, rname[i], rlen[i], rpa[i], tns[pass - 1][i], c->last_sts, cfg0, own, err,
+			    dk_name[r->kind]);
+			if (r->kind == DK_TAGGED)
+				LOG("DIAG   tagged words %u (+%u halves swapped), %u agree: data of %08x (pass %u), asked %08x, delta %+lld",
+				    r->ntag, r->nswap, r->nagree, r->from, r->pass, rpa[i], (long long)r->from - rpa[i]);
+			if (r->kind == DK_CONST)
+				LOG("DIAG   constant word %08x", r->word);
+			if (pass == 2)
+				LOG("DIAG   same bytes as pass 1: %s", same[i] ? "YES (does not follow the SRAM's contents)" :
+				    "NO (changed with the SRAM's contents)");
+			LOG("DIAG   got  %*ph", (int)min_t(u32, rlen[i], 64), got);
+			LOG("DIAG   want %*ph", (int)min_t(u32, rlen[i], 32), want);
+			if (rlen[i] > 64)
+				LOG("DIAG   got+%u %*ph", rlen[i] - 64, 64, got + rlen[i] - 64);
+			/* a READ must leave the SRAM as the CPU wrote it */
+			memcpy_fromio(rb, c->sram, W);
+			if (memcmp(rb, scr, W)) {
+				LOG("DIAG pass %u read %u: SRAM CHANGED after an engine read", pass, i);
+				ret = -EILSEQ;
+				break;
+			}
+			memset(bva(&c->dst, DIAG_DOF), POISON, rlen[i]);
+			if (rlen[i] == 64)
+				s64 = min(s64, tns[pass - 1][i]);
+			else
+				s4k = min(s4k, tns[pass - 1][i]);
+		}
+	}
+	if (ret)
+		goto out;
+	for (pass = 0; pass < 2; pass++)
+		for (i = 0; i < DIAG_NREAD; i++)
+			n[res[pass][i].kind]++;
+	LOG("DIAG SUMMARY reads=%u match=%u tagged=%u unchanged=%u zeros=%u ones=%u const=%u other=%u same_in_both_passes=%u/%u",
+	    2 * DIAG_NREAD, n[DK_MATCH], n[DK_TAGGED], n[DK_POISON], n[DK_ZERO], n[DK_ONES], n[DK_CONST], n[DK_OTHER],
+	    nsame, DIAG_NREAD);
+	LOG("DIAG TIMES (min) 64 B: DRAM %llu ns, SRAM address %llu ns; 4 KiB: DRAM %llu ns, SRAM address %llu ns",
+	    ctl64, s64, ctl4k, s4k);
+	k = n[DK_ZERO] + n[DK_ONES] + n[DK_CONST];
+	if (n[DK_MATCH] == 2 * DIAG_NREAD)
+		LOG("DIAG VERDICT: READS THE SRAM: every read delivered the SRAM's bytes (v5's mismatch was not the bus)");
+	else if (n[DK_MATCH])
+		LOG("DIAG VERDICT: MIXED: %u of %u reads delivered the SRAM's bytes", n[DK_MATCH], 2 * DIAG_NREAD);
+	else if (n[DK_TAGGED])
+		LOG("DIAG VERDICT: SEES WINDOW DATA FROM OTHER ADDRESSES (%u reads; see the tagged lines)", n[DK_TAGGED]);
+	else if (n[DK_POISON] == 2 * DIAG_NREAD)
+		LOG("DIAG VERDICT: WROTE NOTHING: the jobs finished but no byte reached DRAM (see STS0 / desc err)");
+	else if (k == 2 * DIAG_NREAD && nsame == DIAG_NREAD)
+		LOG("DIAG VERDICT: NOT ROUTED (most likely): a fixed answer whatever the SRAM holds (zeros may also be zeroed hidden DRAM: compare the times)");
+	else if (k + n[DK_OTHER] == 2 * DIAG_NREAD && nsame == DIAG_NREAD)
+		LOG("DIAG VERDICT: READS SOMETHING ELSE: stable data that does not follow the SRAM (likely DRAM hidden behind the register window)");
+	else if (nsame < DIAG_NREAD)
+		LOG("DIAG VERDICT: UNSTABLE: the data changed between passes but is not the SRAM's");
+	else
+		LOG("DIAG VERDICT: MIXED: see the DIAG lines");
+out:
+	kfree(keep);
+	kvfree(scr);
+	return ret;
+}
+
 struct run_arg {
 	struct ctx *c;
 };
@@ -1426,6 +1737,8 @@ static long stage_fn(void *p)
 		ret = stage_irq(c);
 	else if (!strcmp(stage, "sram"))
 		ret = stage_sram(c);
+	else if (!strcmp(stage, "sramdiag"))
+		ret = stage_sramdiag(c);
 	else
 		ret = -EINVAL;
 	buf_free(c, &c->src);
@@ -1475,12 +1788,16 @@ static int adma_probe(struct platform_device *pdev)
 		stage_result = -ENXIO;
 		return 0;
 	}
-	if (!strcmp(stage, "sram")) {
-		/* only a 256 KiB window inside the CPU/GPU part of the SRAM, held by the root step via /dev/alta-sram */
-		if (sram_len != SRAM_WIN || sram_phys % SZ_4K || sram_phys < SRAM_POOL_PA ||
-		    sram_phys + sram_len > SRAM_END_PA) {
-			LOG("REFUSED: sram window 0x%lx + 0x%x: must be 256 KiB, 4 KiB aligned, inside 0x%lx..0x%lx",
-			    sram_phys, sram_len, SRAM_POOL_PA, SRAM_END_PA);
+	if (!strcmp(stage, "sram") || !strcmp(stage, "sramdiag")) {
+		bool diag = !strcmp(stage, "sramdiag");
+
+		/* only a window inside the CPU/GPU part of the SRAM, held by the root step via /dev/alta-sram:
+		 * stage sram 256 KiB; sramdiag 256 or 512 KiB and it must contain v5's read (0xff0c2000 + 64) */
+		if ((diag ? (sram_len != SRAM_WIN && sram_len != 2 * SRAM_WIN) : sram_len != SRAM_WIN) ||
+		    sram_phys % SZ_4K || sram_phys < SRAM_POOL_PA || sram_phys + sram_len > SRAM_END_PA ||
+		    (diag && (DIAG_V5_ADDR < sram_phys || DIAG_V5_ADDR + 64 > sram_phys + sram_len))) {
+			LOG("REFUSED: sram window 0x%lx + 0x%x: must be 256 KiB (sramdiag: or 512 KiB, holding 0x%x), 4 KiB aligned, inside 0x%lx..0x%lx",
+			    sram_phys, sram_len, DIAG_V5_ADDR, SRAM_POOL_PA, SRAM_END_PA);
 			stage_result = -EINVAL;
 			return 0;
 		}
@@ -1492,6 +1809,7 @@ static int adma_probe(struct platform_device *pdev)
 		}
 		c->sram_pa = sram_phys;
 		c->sram_sz = sram_len;
+		c->sram_ro = diag;	/* sramdiag: the engine may read the window, never write it */
 	}
 	a.c = c;
 	stage_result = work_on_cpu(cpu, stage_fn, &a);
@@ -1525,7 +1843,7 @@ static int __init adma_init(void)
 	int ret;
 
 	if (strcmp(stage, "peek") && strcmp(stage, "smoke") && strcmp(stage, "memset") && strcmp(stage, "bench") &&
-	    strcmp(stage, "irq") && strcmp(stage, "sram")) {
+	    strcmp(stage, "irq") && strcmp(stage, "sram") && strcmp(stage, "sramdiag")) {
 		pr_err("alta_dma: unknown stage '%s'\n", stage);
 		return -EINVAL;
 	}

@@ -1,0 +1,3 @@
+# npu_floor_kib=512 npu_reserved_kib=0 pool_used_kib=512 pool_free_kib=0 proc_max_kib=0
+# kind pid comm offset_kib size_kib flags
+pool 75185 python3 512 512 wc

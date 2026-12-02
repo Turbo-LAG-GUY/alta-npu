@@ -260,14 +260,66 @@ hypothesis). It needs alta_sram coordination and no NPU jobs at the time.
   got stuck it keeps the SRAM held. --check OK.
 - **Result (runs/20261201-140633-SOC-DMA-SRAM): FAIL at the first transfer.** The engine's first SRAM read, 64 B
   from window+8K (0xff0c2000) into its own DRAM block, finished with no timeout. But the DRAM target did not hold
-  the bytes the CPU had put in the SRAM: DATA MISMATCH at offset 0. **The crypto DMA does not see the AXI SRAM at
-  0xff000000**: it is not routed on its bus, or the SRAM sits at another address in its view. No engine write to
+  the bytes the CPU had put in the SRAM: DATA MISMATCH at offset 0. **The crypto DMA did not deliver the SRAM's
+  bytes from 0xff0c2000** (one 64 B read, one address; not proven for the SRAM as a whole). No engine write to
   the SRAM was tried; the stage stops before any. The only memory written was the module's own DRAM block, the
   sole write target, checked before the kick. Kernel clean, module unloaded, SRAM released. 305 set runs/STOP
   ("not an NPU hang"); no reboot is needed for safety.
-- Not logged (v5 gap): what the engine put in the DRAM target, i.e. POISON = nothing, zeros = bus error, or other
-  data = an alias, plus STS0 and the descriptor's ERR bit. A diagnostic would add those; it would not change the
-  verdict.
+- Not logged (v5 gap): what the engine put in the DRAM target, i.e. POISON = nothing, zeros/ones = bus error, our
+  window pattern at another offset = the SRAM at another address in its view, other data = something else, plus
+  STS0, the descriptor's ERR bit and the engine time. **Re-read 2026-12-01 (Jordan asked how sure this is): this gap
+  DOES matter.** Explanations still open: (1) not routed; (2) the engine's path goes straight to the DRAM controller
+  and 0xff0c2000 lands in real DRAM hidden behind the register window (memory@0 ends at 0xf4e5b000; a 4 GB board
+  has ~177 MiB of DRAM above that the CPU can't see) -> a WRITE there would hit unchecked DRAM, so no engine writes
+  near 0xf4e5b000..0xffffffff until this is settled; (3) the SRAM at another address in its view; (4) a test
+  artifact (unlikely: wmb() before the kick, and the same dst handling verified 325 MiB of D2D). The NPU and the
+  Mali both reach the SRAM at 0xff000000, so other masters can. Next if Jordan wants it: a read-only v6 diagnostic
+  (same 64 B read plus a few window offsets; log bytes, STS0, descriptor cfg after write-back, engine time; search
+  the window pattern). **Done: root step 306 (section below): zeros, fast -> not routed / blocked.**
+
+## 2026-12-01: read-only SRAM diagnostic (Jordan: "yes build the read-only test"): RUN, the engine reads zeros
+- **Module v6** `alta_dma-v6-fc273591.ko` (source alta_dma-v6.c). New stage `sramdiag`; other stages as in v5.
+  Window: 256 or 512 KiB inside 0xff080000..0xff100000 and it must contain 0xff0c2000 (v5's read).
+- The CPU fills the window with a self-naming pattern (every 8-byte word = its own physical address in the low
+  half, 0xd1a6500<pass> in the high half) and reads it back. The engine then READS 64 B at 0xff0c2000, window
+  start, window +1/4 (+0x880), window end, and 4 KiB mid-window, each into dst+16K of its own DRAM block; then
+  all again with pass 2's pattern. DRAM -> DRAM control copies (64 B, 4 KiB, 3x) first, for timing.
+- Per read it logs the bytes delivered (first 64), what the SRAM held, STS0, the descriptor after write-back
+  (own/err), the time, and a class: MATCH / UNCHANGED (dst still POISON) / ZEROS / ONES / CONSTANT / WINDOW
+  DATA from another address (tag decoded: from, pass, delta) / OTHER; in pass 2 whether the bytes changed with the
+  SRAM. Then `DIAG SUMMARY`, `DIAG TIMES` and `DIAG VERDICT` lines.
+- The engine never writes to the SRAM (every destination = its DRAM block, checked before each kick, guards
+  checked after each read; validate() refuses the window as a destination in this stage); the CPU checks the
+  window is unchanged after every read.
+- Shim test PASS: classifier cases (match, poison, zeros, ones, constant, other address, stale pass, swapped
+  halves, half right, other data, 4 KiB), the five reads build + validate for both window sizes, and with the
+  read-only flag D2S, MEMSET and S2S into the window are refused.
+- **Root step 306-soc-dma-sramdiag.sh**: pins v6 + sram_hold.py; holds 512 KiB if the pool is free (else 256);
+  insmod stage=sramdiag cpu=5; rmmod; release. A data mismatch is the expected outcome, not a failure; STOP only
+  for kernel errors, a timeout, a broken guard or a changed SRAM. --check OK (pool 512 KiB free).
+- Reading the result: NOT ROUTED = a fixed answer in both passes; WINDOW DATA FROM OTHER ADDRESSES = the SRAM is
+  reachable at an offset (then a write test becomes worth building); READS SOMETHING ELSE = stable data that
+  ignores the SRAM, likely DRAM hidden behind the register window (then never let the engine write there).
+- **Result (runs/20261201-233854-SOC-DMA-SRAMDIAG, boot c27bdf87, 512 KiB held = the whole CPU/GPU half
+  0xff080000..0xff100000): every one of the 10 engine reads delivered ZEROS**, in both passes, at all five spots
+  (0xff0c2000, window start, +1/4, end, 4 KiB mid-window). STS0 0x0c and descriptor write-back 0x00040040 /
+  0x00041000 (OWN cleared, ERR clear) exactly as for good DRAM copies: the engine reports success. Guards intact,
+  SRAM unchanged after every read, kernel clean, RESULT PASS (the diagnostic ran), no STOP.
+- **Timing rules out hidden DRAM.** 4 KiB from the SRAM addresses: 17.3-17.7 us; the same-size DRAM -> DRAM control
+  in the same run: 48.0-51.3 us (the board was busier than at 303: load 3.2; 303 measured 30.6 us). Reads that went
+  to the DRAM controller would take as long as DRAM reads; these came back ~2.8x faster.
+- **No window data anywhere** (no tagged word), so not the SRAM at another address inside the CPU/GPU half.
+- Reading: a fast, fixed zero answer with no error = the interconnect's default response or a security filter in
+  read-as-zero mode for this master. **The crypto DMA can't read the AXI SRAM from Linux.** Untested corner: an
+  alias into the NPU's lower 512 KiB, which would also need that half to hold zeros at all five alias spots; ruling
+  it out needs the CPU to fill (or read) the NPU half, which the rules here forbid without Jordan's OK. Not pursued.
+- **Speed, explained by the same timing.** With 303's MEMSET 4 KiB (11.9 us, write-only) as the write cost, a read
+  costs ~4.6 ns/B from idle DRAM (= ~146 ns per 32 B, the CPU's measured idle DDR latency is 137-145 ns), ~8.8 ns/B
+  from today's busier DRAM, and ~1.3 ns/B from the fast zero responder. So the engine keeps one small read in
+  flight and waits for it: its speed is DRAM latency. 147 MB/s is the idle best case; under DDR load it drops
+  (85 MB/s here; the CPU saw DDR latency reach 455-638 ns under 3 DDR hogs). Nothing Linux can set changes that.
+- Danger for any real use: a read from an address the engine can't reach silently yields zeros with "success".
+
 
 ## Verdict (2026-12-01): NOT closed. Kept as a known engine for other uses (Jordan)
 Jordan, after the SRAM result: "I wouldn't close this just yet; it could be used elsewhere on the system for
@@ -284,8 +336,13 @@ something else, keep that in mind."
 
 **Limits:**
 - 32-bit addresses (below 4 GiB) and no IOMMU: every descriptor must be checked before every kick.
-- It can't read the AXI SRAM at 0xff000000.
+- It can't read the AXI SRAM: every read returns zeros quickly, with STS0 and the descriptor reporting success (306).
 - It is 17-37x slower than one A73's memcpy, and cache maintenance costs ~0.6 ms/MiB on cached buffers.
+- ~147 MB/s is the ceiling through what Linux can reach (T0 only): flat from 64 KiB to 8 MiB, the same with 4 KiB or
+  64 KiB descriptors, IRQ timing = polling timing, fills 3x faster -> bound by the engine's own reads. Not tested
+  because the firmware holds them: the engine's clock (no clocks in its DT node; clock gate reads 0xdeadbeff), the
+  DRAM controller's port priority, a second thread (T1 aborts). 306's timing confirms the cause: one small read in
+  flight, so the speed is DRAM latency (~146 ns per 32 B idle); a busier board drops it to ~85 MB/s.
 
 **Where it could fit** (none tried; the pattern is work the CPU should not wait for, on memory that needs no
 cache maintenance):
@@ -302,9 +359,12 @@ cache maintenance):
 - An interface, e.g. a misc device taking dma-buf fds plus offsets, or an in-kernel API, so callers never pass
   raw physical addresses.
 - Pass memset's src as a fill value, not an address.
+- Allow DRAM addresses only: a read from an address the engine can't reach (the AXI SRAM, for one) silently
+  delivers zeros while STS0 and the descriptor report success.
 
-Files stay in research/soc-dma: modules v1-v5 frozen (v4 = the tested copy/fill/IRQ module, v5 adds the SRAM
-stage); root steps 302 (retired), 303 (bench), 305 (SRAM). tools/sram_hold.py.
+Files stay in research/soc-dma: modules v1-v6 frozen (v4 = the tested copy/fill/IRQ module, v5 adds the SRAM
+stage, v6 the read-only SRAM diagnostic); root steps 302 (retired), 303 (bench), 305 (SRAM), 306 (SRAM
+diagnostic). tools/sram_hold.py.
 - Sources: [upstream v12 g12 dts patch](https://lists.infradead.org/pipermail/linux-amlogic/2025-June/024819.html),
   [v12 cover letter](https://lists.infradead.org/pipermail/linux-amlogic/2025-June/024798.html),
   [v12 G12 support patch](https://lists.infradead.org/pipermail/linux-amlogic/2025-June/024811.html),

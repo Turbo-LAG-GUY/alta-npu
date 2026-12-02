@@ -1,0 +1,3 @@
+DIAG SUMMARY reads=10 match=0 tagged=0 unchanged=0 zeros=10 ones=0 const=0 other=0 same_in_both_passes=5/5
+DIAG TIMES (min) 64 B: DRAM 5917 ns, SRAM address 4375 ns; 4 KiB: DRAM 48042 ns, SRAM address 17250 ns
+DIAG VERDICT: NOT ROUTED (most likely): a fixed answer whatever the SRAM holds (zeros may also be zeroed hidden DRAM: compare the times)

@@ -105,7 +105,7 @@ static int validate(struct ctx *c, struct job *jb)
 		if (!(v & D_OWN) || (m != MODE_DMA && m != MODE_MEMSET) || len == 0 ||
 		    !!(v & D_EOC) != last || (v & ~(D_OWN | D_EOC | D_MODE(0xf) | D_LEN_MAX)) ||
 		    !(in_buf(&c->src, s, len) || in_sram(c, s, len)) ||
-		    !(in_buf(&c->dst, t, len) || in_sram(c, t, len))) {
+		    !(in_buf(&c->dst, t, len) || (!c->sram_ro && in_sram(c, t, len)))) {
 			LOG("REFUSED: descriptor %u of table %u failed the check: cfg %08x src %08x dst %08x",
 			    i, jb->t, v, s, t);
 			return -EFAULT;

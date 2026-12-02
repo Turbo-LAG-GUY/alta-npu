@@ -1,0 +1,10 @@
+start: 2026-12-01T23:38:54-05:00 boot=c27bdf87 up=5992.66
+module: /home/jordan/alta-npu/research/soc-dma/module/alta_dma-v6-fc273591.ko sha256 fc2735912437e6b28faf837b885b8c0e1fdf07f1746978d3df60dec59ce97190
+helper: /home/jordan/alta-npu/research/soc-dma/tools/sram_hold.py sha256 0ceb159925c04d595af66be59931da92c6b5fdc52ad4400557a124c1d8a7163e
+6.12.73-g6b2d05eda916
+taint: 5120
+MemAvailable: 1295736 kB
+CmaFree: 1512 kB
+cpu5 governor: schedutil cur 2208000 kHz
+loadavg: 3.20 2.95 2.36 5/1054 75180
+end: 2026-12-01T23:38:58-05:00 up=5996.34
