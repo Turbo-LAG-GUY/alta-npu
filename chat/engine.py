@@ -17,6 +17,11 @@ from tokenizers import Tokenizer  # noqa: E402
 
 AI = "/home/jordan/Documents/AI_Projects"
 KIT = "/home/jordan/alta-npu"
+# 20811b2f (2026-12-02) = 1bbe0063 + faster CPU glue: attention in blocks of 8 queries, the cached prefix read straight
+# from the fp16 cache inside the attention, the cache store on 4 cores. Every bit = 1bbe0063 (glue-ladder.sh ALL PASSED
+# on the NPU 2026-12-02: every hash = the 1bbe0063 ladder run, served ids =; offline 14/14 + serve): 135M pair at
+# P = 300 -13% (1409 -> 1232 ms), the gain grows with the history. Jordan switched the app to it 2026-12-02.
+# ENGINE = 1bbe0063 is the step back (same --pair support).
 # 1bbe0063 (2026-12-02) = d56b97d3 + paired chunks (--pair, the PS3 / Cell double-buffering idea): a prompt segment of
 # >= 513 new tokens runs two 256-token chunks interleaved, one chunk's CPU glue while the NPU computes the other's
 # step. Bit-identical to d56b97d3 (pair-ladder.sh 6/6 on the NPU 2026-12-02, --serve --pair same ids; offline 16/16):
@@ -29,8 +34,8 @@ KIT = "/home/jordan/alta-npu"
 # 399c19dd = 5947e6ad + --serve mlocks its own hot memory (int8 head, both slots' keys + values, the offset copies:
 # ~445 MB for the 1.7B, under the 470 MiB RLIMIT_MEMLOCK) so other programs swap instead of the engine; NPU-proven
 # 2026-11-29 (9-turn agent session, rc 0, trips 0). NPU mode keeps the proven binary until a session proves the new.
-ENGINE = AI + "/npu-llm/bin/jb_prefill-1bbe0063"
-PAIR = True                     # 1bbe0063 on: --pair (NPU backend only; the CPU backend doesn't chunk)
+ENGINE = AI + "/npu-llm/bin/jb_prefill-20811b2f"
+PAIR = True                     # 1bbe0063 and later: --pair (NPU backend only; the CPU backend doesn't chunk)
 ENGINE_PROVEN = AI + "/npu-llm/bin/jb_prefill-9e792865"   # proven in chat sessions on the NPU (399c19dd before it)
 # 5947e6ad: offset-ladder.sh 7/7 on 2026-11-26 (Jordan's OK; runs/llm-offset-ladder-20261126-214130): default path
 # bit-identical to the share ladder (135M, 1.7B), offset chunks vs decode no worse than the first chunk (1.7B p0=256
@@ -63,7 +68,12 @@ NPU_ENV = ["ETNA_ML_KEEP_IMAGE_CACHE=1", "ETNA_ML_V7_TILE_FIT=262144", "ETNA_ML_
            "ETNA_ML_CACHED_COEFFS=1", "ETNA_ML_SHARE_TENSORS=1"]
 # the 4 big cores (A73: CPUs 2-5); without it threads land on the A53s and every parallel loop waits for them. No
 # OMP_WAIT_POLICY=active (the ladders' setting): it would spin 4 cores while the chat sits idle.
-CPU_ENV = ["OMP_NUM_THREADS=4", "GOMP_CPU_AFFINITY=2-5"]
+# GOMP_SPINCOUNT=3e7 (2026-12-02, Jordan): the 4 workers spin ~42 ms before sleeping, so they are still awake when the
+# next NPU step's glue starts (the default 3e5 = ~1 ms: they slept in every NPU gap and waking them cost more than the
+# glue). CPU decode 42-46 -> 38-39 ms/token (135M); prompt chunks on the NPU: serial -6%, paired -1..2% (glue-ladder
+# Q7; the glue bench's ~2x was an emulation artefact); idle cost: 42 ms of spinning after the last token, then sleep
+# as before. Results unchanged (thread wake-up only). Revert: drop it.
+CPU_ENV = ["OMP_NUM_THREADS=4", "GOMP_CPU_AFFINITY=2-5", "GOMP_SPINCOUNT=30000000"]
 SESSION_S = 3 * 3600          # the engine stops itself after this long; npu-run's deadline is 30 min later
 IM_START, IM_END = 1, 2
 SYSTEM = "You are a helpful AI assistant named SmolLM, trained by Hugging Face"

@@ -246,6 +246,8 @@ struct ctx {
    struct pipe_screen *ps;
    struct pipe_context *pc;
    int T;
+   bool bench;                    /* --glue-bench (2026-12-02): no NPU, no weights; synthetic step outputs */
+   double bench_ms, bench_macs;   /* emulated NPU time per chunk, spread over the steps by their multiply-adds */
 };
 
 /* mesa-llm test-tree hook (etnaviv_ml.c, 2026-11-20 LLM engine R3), as in jb_run.c */
@@ -287,6 +289,16 @@ run_step(struct ctx *c, struct step *S, int8_t *in)
    for (int j = 0; j < S->nj; j++)                /* the pack's own buffers unless the zero-copy read-out below */
       S->lv[j] = S->k->outs[j];
    S->flip = 0;
+   if (c->bench) {                                /* the NPU's time, spun like the fence wait; workers idle */
+      double macs = 0;
+      for (int j = 0; j < S->nj; j++)
+         macs += (double)S->n[j] * S->wic[j];
+      double d = c->bench_macs > 0 ? c->bench_ms * macs / c->bench_macs : 0;
+      while (now_ms() - a < d)
+         ;
+      S->t_npu += now_ms() - a;
+      return 0;
+   }
    if (c->ref) {
       int8_t *o8[64];
       for (int j = 0; j < S->nj; j++)
@@ -516,9 +528,9 @@ seg(const struct model *m, struct strm *st, int i)
       t = now_ms();
       jbg_qkv_rope_x(Sq->nj, st->lv, Sq->ts, Sq->js, Sq->n, Sq->rows, Sq->sy, Sq->zy, T, H, KV, hd, p0, inv_freq,
                      rope[l], q, kk + (size_t)p0 * KV * hd, vv + (size_t)p0 * KV * hd, st->flip);   /* rows p0+1..p0+T */
-      if (p0 > 0) {                               /* offset chunk: the cached prefix 0..p0 */
-         kv_load(b, kv_layer(b, b->kc, l, KV, hd), 0, p0 + 1, KV, hd, kk);
-         kv_load(b, kv_layer(b, b->vc, l, KV, hd), 0, p0 + 1, KV, hd, vv);
+      if (p0 > 0) {
+         /* offset chunk: the cached prefix 0..p0 is read by the attention straight from the cache (2026-12-02: was
+          * widened into kk / vv first by kv_load, a separate pass over the whole history every layer) */
       } else if (st->pr) {
          snprintf(nm, sizeof(nm), "k0.%d", l);
          memcpy(kk, need(st->pr, nm, 0), (size_t)KV * hd * sizeof(float));
@@ -533,7 +545,9 @@ seg(const struct model *m, struct strm *st, int i)
       tp[2] += now_ms() - t;
       t = now_ms();
       /* queries p0+1..p0+T over keys 0..p0+T (p0 = 0: 1..T over 0..T) */
-      jbg_attention(q + (size_t)H * hd, kk, vv, att, T, p0 + T + 1, p0 + 1, H, KV, hd);
+      jbg_attention_c(q + (size_t)H * hd, kk, vv, att, T, p0 + T + 1, p0 + 1, H, KV, hd,
+                      p0 > 0 ? kv_layer(b, b->kc, l, KV, hd) : NULL, p0 > 0 ? kv_layer(b, b->vc, l, KV, hd) : NULL,
+                      b->cap, b->kv16, p0 > 0 ? p0 + 1 : 0);
       if (b->kc) {                                /* this layer's new keys / values into the decode cache (p0 = 0: rows
                                                    * 0..T, as before; offset: p0+1..p0+T) */
          int s0 = p0 > 0 ? p0 + 1 : 0;
@@ -1605,6 +1619,8 @@ main(int argc, char **argv)
 {
    bool ref = true, offline = false, all = false, zero = false;
    int repeat = 1, generate = 0, coef_check = 0, ctxn = 1024, offset_test = -1, pair_test = -1, pair_serve = 0;
+   double glue_bench = -1;
+   int bench_p0 = 0;                              /* --glue-bench --bench-p0 P: a chunk at p0 = P */
    double max_s = 0;
    const char *teacher = NULL, *serve_sock = NULL, *slots_arg = NULL, *tokp = NULL;
    const char *pd = NULL, *auxp = NULL, *promptp = NULL, *outp = NULL, *dump = NULL;
@@ -1638,6 +1654,12 @@ main(int argc, char **argv)
          pair_test = atoi(argv[++i]);
       else if (!strcmp(argv[i], "--pair"))
          pair_serve = 1;
+      else if (!strcmp(argv[i], "--bench-p0") && i + 1 < argc)
+         bench_p0 = atoi(argv[++i]);
+      else if (!strcmp(argv[i], "--glue-bench") && i + 1 < argc) {
+         glue_bench = atof(argv[++i]);
+         ref = 1;
+      }
       else if (!strcmp(argv[i], "--tokens") && i + 1 < argc)
          tokp = argv[++i];
       else if (!strcmp(argv[i], "--max-s") && i + 1 < argc)
@@ -1738,7 +1760,8 @@ main(int argc, char **argv)
    static struct pack packs[MAX_PACKS];
    static struct step steps[MAX_PACKS];
    bool offline_fill = !ref && offline && getenv("JB_OFFLINE_FILL") && atoi(getenv("JB_OFFLINE_FILL")) > 0;
-   struct ctx c = {.ref = ref, .zero = zero && !ref, .fill = offline_fill, .T = T};
+   struct ctx c = {.ref = ref, .zero = zero && !ref, .fill = offline_fill, .T = T, .bench = glue_bench >= 0,
+                   .bench_ms = glue_bench};
    struct pipe_ml_device *dev = NULL;
    if (!ref) {
       int fd = open_etnaviv(offline);
@@ -1842,6 +1865,25 @@ main(int argc, char **argv)
             free(k->expected[k->out_idx[o]]);
             k->expected[k->out_idx[o]] = NULL;
          }
+         if (c.bench) {                            /* the step's size for the emulated NPU; outputs: fixed random
+                                                   * levels (a tiny LCG, the same every run); no weights kept */
+            struct step *S = &steps[l * 4 + s];
+            for (int j = 0; j < S->nj; j++) {
+               c.bench_macs += (double)S->n[j] * S->wic[j];
+               S->w[j] = NULL;
+            }
+            uint32_t r = 12345u + s;              /* (layers may share one set of buffers: same bytes again) */
+            for (unsigned o = 0; o < k->n_out; o++)
+               for (size_t e = 0; e < k->expected_bytes[k->out_idx[o]]; e++) {
+                  r = r * 1664525u + 1013904223u;
+                  ((int8_t *)k->outs[o])[e] = (int8_t)((int)(r >> 26) - 32);   /* -32 .. 31 */
+               }
+            for (unsigned i = 0; i < k->n_t; i++)
+               if (k->T[i].is_constant) {
+                  free(k->T[i].data);
+                  k->T[i].data = k->PT[i].data = NULL;
+               }
+         }
          if (!ref && !offline_fill && ((!generate && !teacher && !serve_sock && offset_test < 0 && pair_test < 0) || decode_coef))   /* decode from kept
                                                                                                   * weights: keep them */
             for (unsigned i = 0; i < k->n_t; i++)
@@ -1943,6 +1985,17 @@ main(int argc, char **argv)
                            b.cap > T + 1 ? b.vv : NULL, (size_t)b.cap * KV * hd * sizeof(float));
       if (serve_sock)
          b.cap = slots[0].cap;
+   }
+   if (c.bench && !b.kc) {                        /* --glue-bench: the cache the chat has (fp16 unless JB_KV16=0), rows
+                                                   * 0..bench_p0 zero: the glue's work, not the numbers, is measured */
+      b.cap = bench_p0 + T + 1;
+      b.kv16 = getenv("JB_KV16") ? atoi(getenv("JB_KV16")) > 0 : 1;
+      b.kc = calloc((size_t)L * b.cap * KV * hd, b.kv16 ? 2 : 4);
+      b.vc = calloc((size_t)L * b.cap * KV * hd, b.kv16 ? 2 : 4);
+      b.kk = realloc(b.kk, (size_t)b.cap * KV * hd * sizeof(float));
+      b.vv = realloc(b.vv, (size_t)b.cap * KV * hd * sizeof(float));
+      printf("glue-bench: emulated NPU %.0f ms per chunk, chunk at p0 = %d, cache %s\n", glue_bench, bench_p0,
+             b.kv16 ? "fp16" : "float");
    }
    struct model mdl = {
       .L = L, .D = D, .H = H, .KV = KV, .hd = hd, .I = I, .V = V, .qpow2 = qpow2, .bdown = bdown, .T = T, .eps = eps,
@@ -2086,7 +2139,7 @@ main(int argc, char **argv)
       for (int p = 0; p < 4 * L; p++)
          steps[p].t_npu = steps[p].t_ro = 0;
       double t0 = now_ms();
-      int rc = chunk(&c, &mdl, &b, &pr, ids, nl, 0, 0, rep == 0 ? dump : NULL, tp);
+      int rc = chunk(&c, &mdl, &b, bench_p0 ? NULL : &pr, ids, nl, 0, bench_p0, rep == 0 ? dump : NULL, tp);
       if (rc)
          return rc;
       double wall = now_ms() - t0;

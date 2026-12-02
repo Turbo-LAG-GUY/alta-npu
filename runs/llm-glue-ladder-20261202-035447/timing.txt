@@ -1,0 +1,6 @@
+Q3-135m-pair0-time         two chunks: serial  1119.1  paired   894.3 ms = 1.25x  (NPU wait 52.0, read-out 79.9, submit 47.4 ms; 4 repeats)
+Q4-1p7b-pair0-time         two chunks: serial 22406.2  paired  4720.8 ms = 4.75x  (NPU wait 438.7, read-out 621.9, submit 164.5 ms; 2 repeats)
+Q7-135m-p300-new-spin3e7   two chunks: serial  1308.0  paired  1208.2 ms = 1.08x  (NPU wait 43.1, read-out 74.8, submit 43.0 ms; 4 repeats)
+Q7-135m-p300-new-spinapp   two chunks: serial  1385.9  paired  1231.6 ms = 1.13x  (NPU wait 43.1, read-out 74.1, submit 41.7 ms; 4 repeats)
+Q7-135m-p300-old-spin3e7   two chunks: serial  1521.7  paired  1401.7 ms = 1.09x  (NPU wait 50.5, read-out 72.5, submit 42.4 ms; 4 repeats)
+Q7-135m-p300-old-spinapp   two chunks: serial  1635.5  paired  1409.4 ms = 1.16x  (NPU wait 43.2, read-out 71.5, submit 41.4 ms; 4 repeats)

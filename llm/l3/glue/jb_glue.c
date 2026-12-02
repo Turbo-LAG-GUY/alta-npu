@@ -1151,6 +1151,7 @@ kv_ld4(const void *base, size_t i, int f16)
 EXPORT void
 jbg_kv_store(void *dst, const float *src, int pos0, int n, int KV, int hd, int cap, int f16)
 {
+#pragma omp parallel for schedule(static) collapse(2) if (n > 8)   /* rows apart: the same bits (2026-12-02) */
    for (int t = 0; t < n; t++)
       for (int h = 0; h < KV; h++) {
          const float *s = src + ((size_t)t * KV + h) * hd;
@@ -1325,13 +1326,21 @@ jbg_rope(float *x, int T, int heads, int hd, int pos0, const double *inv_freq)
  * q [T, H, hd], k / v [S, KV, hd] -> out [T, H * hd]; head h reads kv head h / (H / KV).
  * Per (head, block of 4 queries): scores from the transposed keys (4 queries x 4 keys per FMA step), softmax with a
  * NEON exp, then P V in chunks of 16 dims (4 queries x 4 vectors of accumulators). hd <= 256, S <= 8192. */
-#define QB 4
+#define QB 8                                   /* queries per attention block (2026-12-02: was 4) */
+/* jbg_attention with the first npre key / value rows read straight from a cache layer (kc / vc: [KV][cap][hd], IEEE
+ * half if f16, else float) instead of k / v (2026-12-02: saves the separate widening pass kv_load made over the whole
+ * history for every layer; half -> float is exact, so the same bits). Rows npre .. S-1 come from k / v [S, KV, hd]. */
 EXPORT void
-jbg_attention(const float *q, const float *k, const float *v, float *out, int T, int S, int q0, int H, int KV, int hd)
+jbg_attention_c(const float *q, const float *k, const float *v, float *out, int T, int S, int q0, int H, int KV, int hd,
+                const void *kc, const void *vc, int cap, int f16, int npre)
 {
    int g = H / KV;
    float scale = 1.0f / sqrtf((float)hd);
    int Sp = (S + 3) & ~3;                               /* keys padded to a multiple of 4 */
+   if (hd % 8 || hd > 256) {                                        /* the PV kernel works in blocks of 8 dims */
+      fprintf(stderr, "jbg_attention: head size %d is not a multiple of 8 up to 256\n", hd);
+      abort();
+   }
    int prof = getenv("JBG_PROF") != NULL;
    double tk0 = now_s(), ph[3] = {0, 0, 0};
    float *kt = malloc((size_t)KV * hd * Sp * sizeof(float));   /* kt[kh][d][s] (keys transposed) */
@@ -1343,7 +1352,26 @@ jbg_attention(const float *q, const float *k, const float *v, float *out, int T,
          int s0 = b * 16, s1 = s0 + 16 < Sp ? s0 + 16 : Sp;
          float tile[256][16];
          for (int s = s0; s < s1; s++) {
-            if (s < S) {
+            if (s < npre) {                              /* from the cache */
+               size_t o = ((size_t)kh * cap + s) * hd;
+               float *vd = vh + ((size_t)kh * Sp + s) * hd;
+               if (f16) {
+                  const __fp16 *ks = (const __fp16 *)kc + o, *vs = (const __fp16 *)vc + o;
+                  for (int d = 0; d + 4 <= hd; d += 4) {
+                     float32x4_t kv4 = vcvt_f32_f16(vld1_f16((const float16_t *)(ks + d)));
+                     tile[d][s - s0] = vgetq_lane_f32(kv4, 0);
+                     tile[d + 1][s - s0] = vgetq_lane_f32(kv4, 1);
+                     tile[d + 2][s - s0] = vgetq_lane_f32(kv4, 2);
+                     tile[d + 3][s - s0] = vgetq_lane_f32(kv4, 3);
+                     vst1q_f32(vd + d, vcvt_f32_f16(vld1_f16((const float16_t *)(vs + d))));
+                  }
+               } else {
+                  const float *ks = (const float *)kc + o;
+                  for (int d = 0; d < hd; d++)
+                     tile[d][s - s0] = ks[d];
+                  memcpy(vd, (const float *)vc + o, hd * sizeof(float));
+               }
+            } else if (s < S) {
                const float *kr = k + ((size_t)s * KV + kh) * hd;
                for (int d = 0; d < hd; d++)
                   tile[d][s - s0] = kr[d];
@@ -1359,73 +1387,70 @@ jbg_attention(const float *q, const float *k, const float *v, float *out, int T,
       }
    int nqb = (T + QB - 1) / QB;
    double tk1 = now_s();
+   /* 2026-12-02: 8 queries per block (was 4): every key / value vector read from L2 now serves 8 queries, half the
+    * traffic. Each score is still the same chain of fused multiply-adds over d = 0..hd-1, each output the same chain
+    * over s = 0..nmax-1, so the results are bit-identical; the extra keys a larger block covers get weight exactly 0
+    * (exp_neg_f32(-inf) = 0) and c + v * 0 = c. */
 #pragma omp parallel
    {
-      double my[3] = {0, 0, 0}, tq;
+      double my[3] = {0, 0, 0}, tq = 0;
       float *sc = malloc((size_t)QB * Sp * sizeof(float));
-      float *qt = malloc((size_t)4 * hd * sizeof(float));
-      float *pt = malloc((size_t)4 * Sp * sizeof(float));     /* softmax weights transposed: pt[s][i] */
-#pragma omp for schedule(dynamic, 2) collapse(2)
+      float *qt = malloc((size_t)QB * hd * sizeof(float));     /* queries transposed: qt[d][i] */
+      float *pt = malloc((size_t)QB * Sp * sizeof(float));     /* softmax weights transposed: pt[s][i] */
+#pragma omp for schedule(dynamic, 1) collapse(2)
       for (int h = 0; h < H; h++)
          for (int b = 0; b < nqb; b++) {
             int t0 = b * QB, nq = T - t0 < QB ? T - t0 : QB;
             int kh = h / g;
             int last_blk = q0 + t0 + nq - 1;              /* the block's last key */
             int ns = (last_blk + 1 + 3) & ~3;
-            const float *qv[QB];
-            for (int i = 0; i < QB; i++)
-               qv[i] = q + ((size_t)(t0 + (i < nq ? i : 0)) * H + h) * hd;
             const float *K = kt + (size_t)kh * hd * Sp;
-            const float *q0p = qv[0], *q1p = qv[1], *q2p = qv[2], *q3p = qv[3];
-            tq = prof ? now_s() : 0;
-            for (int d = 0; d < hd; d++) {                  /* queries transposed: qt[d][i] */
-               qt[4 * d] = q0p[d];
-               qt[4 * d + 1] = q1p[d];
-               qt[4 * d + 2] = q2p[d];
-               qt[4 * d + 3] = q3p[d];
+            if (prof)
+               tq = now_s();
+            for (int i = 0; i < QB; i++) {                  /* rows past the end of the chunk: a copy of row 0 */
+               const float *qp = q + ((size_t)(t0 + (i < nq ? i : 0)) * H + h) * hd;
+               for (int d = 0; d < hd; d++)
+                  qt[QB * d + i] = qp[d];
             }
             int s = 0;
-            for (; s + 16 <= ns; s += 16) {                 /* 4 queries x 16 keys, 16 named accumulators */
-               float32x4_t a00 = vdupq_n_f32(0), a01 = a00, a02 = a00, a03 = a00;
-               float32x4_t a10 = a00, a11 = a00, a12 = a00, a13 = a00;
-               float32x4_t a20 = a00, a21 = a00, a22 = a00, a23 = a00;
-               float32x4_t a30 = a00, a31 = a00, a32 = a00, a33 = a00;
+            for (; s + 8 <= ns; s += 8) {                   /* 8 queries x 8 keys, 16 named accumulators */
+               float32x4_t a00 = vdupq_n_f32(0), a01 = a00, a10 = a00, a11 = a00, a20 = a00, a21 = a00;
+               float32x4_t a30 = a00, a31 = a00, a40 = a00, a41 = a00, a50 = a00, a51 = a00;
+               float32x4_t a60 = a00, a61 = a00, a70 = a00, a71 = a00;
                const float *kr = K + s;
                for (int d = 0; d < hd; d++, kr += Sp) {
-                  float32x4_t k0 = vld1q_f32(kr), k1 = vld1q_f32(kr + 4), k2 = vld1q_f32(kr + 8), k3 = vld1q_f32(kr + 12);
-                  float32x4_t qq = vld1q_f32(qt + 4 * d);      /* the 4 queries' d-th values: one load */
-                  a00 = vfmaq_laneq_f32(a00, k0, qq, 0); a01 = vfmaq_laneq_f32(a01, k1, qq, 0);
-                  a02 = vfmaq_laneq_f32(a02, k2, qq, 0); a03 = vfmaq_laneq_f32(a03, k3, qq, 0);
-                  a10 = vfmaq_laneq_f32(a10, k0, qq, 1); a11 = vfmaq_laneq_f32(a11, k1, qq, 1);
-                  a12 = vfmaq_laneq_f32(a12, k2, qq, 1); a13 = vfmaq_laneq_f32(a13, k3, qq, 1);
-                  a20 = vfmaq_laneq_f32(a20, k0, qq, 2); a21 = vfmaq_laneq_f32(a21, k1, qq, 2);
-                  a22 = vfmaq_laneq_f32(a22, k2, qq, 2); a23 = vfmaq_laneq_f32(a23, k3, qq, 2);
-                  a30 = vfmaq_laneq_f32(a30, k0, qq, 3); a31 = vfmaq_laneq_f32(a31, k1, qq, 3);
-                  a32 = vfmaq_laneq_f32(a32, k2, qq, 3); a33 = vfmaq_laneq_f32(a33, k3, qq, 3);
+                  float32x4_t k0 = vld1q_f32(kr), k1 = vld1q_f32(kr + 4);
+                  float32x4_t qa = vld1q_f32(qt + QB * d), qb = vld1q_f32(qt + QB * d + 4);
+                  a00 = vfmaq_laneq_f32(a00, k0, qa, 0); a01 = vfmaq_laneq_f32(a01, k1, qa, 0);
+                  a10 = vfmaq_laneq_f32(a10, k0, qa, 1); a11 = vfmaq_laneq_f32(a11, k1, qa, 1);
+                  a20 = vfmaq_laneq_f32(a20, k0, qa, 2); a21 = vfmaq_laneq_f32(a21, k1, qa, 2);
+                  a30 = vfmaq_laneq_f32(a30, k0, qa, 3); a31 = vfmaq_laneq_f32(a31, k1, qa, 3);
+                  a40 = vfmaq_laneq_f32(a40, k0, qb, 0); a41 = vfmaq_laneq_f32(a41, k1, qb, 0);
+                  a50 = vfmaq_laneq_f32(a50, k0, qb, 1); a51 = vfmaq_laneq_f32(a51, k1, qb, 1);
+                  a60 = vfmaq_laneq_f32(a60, k0, qb, 2); a61 = vfmaq_laneq_f32(a61, k1, qb, 2);
+                  a70 = vfmaq_laneq_f32(a70, k0, qb, 3); a71 = vfmaq_laneq_f32(a71, k1, qb, 3);
                }
-               float *o0 = sc + s, *o1 = sc + Sp + s, *o2 = sc + 2 * Sp + s, *o3 = sc + 3 * Sp + s;
-               vst1q_f32(o0, vmulq_n_f32(a00, scale)); vst1q_f32(o0 + 4, vmulq_n_f32(a01, scale));
-               vst1q_f32(o0 + 8, vmulq_n_f32(a02, scale)); vst1q_f32(o0 + 12, vmulq_n_f32(a03, scale));
-               vst1q_f32(o1, vmulq_n_f32(a10, scale)); vst1q_f32(o1 + 4, vmulq_n_f32(a11, scale));
-               vst1q_f32(o1 + 8, vmulq_n_f32(a12, scale)); vst1q_f32(o1 + 12, vmulq_n_f32(a13, scale));
-               vst1q_f32(o2, vmulq_n_f32(a20, scale)); vst1q_f32(o2 + 4, vmulq_n_f32(a21, scale));
-               vst1q_f32(o2 + 8, vmulq_n_f32(a22, scale)); vst1q_f32(o2 + 12, vmulq_n_f32(a23, scale));
-               vst1q_f32(o3, vmulq_n_f32(a30, scale)); vst1q_f32(o3 + 4, vmulq_n_f32(a31, scale));
-               vst1q_f32(o3 + 8, vmulq_n_f32(a32, scale)); vst1q_f32(o3 + 12, vmulq_n_f32(a33, scale));
+               float32x4_t acc[QB][2] = {{a00, a01}, {a10, a11}, {a20, a21}, {a30, a31},
+                                         {a40, a41}, {a50, a51}, {a60, a61}, {a70, a71}};
+               for (int i = 0; i < QB; i++) {
+                  float *o = sc + (size_t)i * Sp + s;
+                  vst1q_f32(o, vmulq_n_f32(acc[i][0], scale));
+                  vst1q_f32(o + 4, vmulq_n_f32(acc[i][1], scale));
+               }
             }
-            for (; s < ns; s += 4) {
-               float32x4_t a0 = vdupq_n_f32(0), a1 = a0, a2 = a0, a3 = a0;
+            for (; s < ns; s += 4) {                        /* the last 4 keys: 8 queries x 4 keys */
+               float32x4_t a0 = vdupq_n_f32(0), a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, a6 = a0, a7 = a0;
                for (int d = 0; d < hd; d++) {
                   float32x4_t kk = vld1q_f32(K + (size_t)d * Sp + s);
-                  a0 = vfmaq_n_f32(a0, kk, q0p[d]);
-                  a1 = vfmaq_n_f32(a1, kk, q1p[d]);
-                  a2 = vfmaq_n_f32(a2, kk, q2p[d]);
-                  a3 = vfmaq_n_f32(a3, kk, q3p[d]);
+                  float32x4_t qa = vld1q_f32(qt + QB * d), qb = vld1q_f32(qt + QB * d + 4);
+                  a0 = vfmaq_laneq_f32(a0, kk, qa, 0); a1 = vfmaq_laneq_f32(a1, kk, qa, 1);
+                  a2 = vfmaq_laneq_f32(a2, kk, qa, 2); a3 = vfmaq_laneq_f32(a3, kk, qa, 3);
+                  a4 = vfmaq_laneq_f32(a4, kk, qb, 0); a5 = vfmaq_laneq_f32(a5, kk, qb, 1);
+                  a6 = vfmaq_laneq_f32(a6, kk, qb, 2); a7 = vfmaq_laneq_f32(a7, kk, qb, 3);
                }
-               vst1q_f32(sc + 0 * Sp + s, vmulq_n_f32(a0, scale));
-               vst1q_f32(sc + 1 * Sp + s, vmulq_n_f32(a1, scale));
-               vst1q_f32(sc + 2 * Sp + s, vmulq_n_f32(a2, scale));
-               vst1q_f32(sc + 3 * Sp + s, vmulq_n_f32(a3, scale));
+               float32x4_t acc[QB] = {a0, a1, a2, a3, a4, a5, a6, a7};
+               for (int i = 0; i < QB; i++)
+                  vst1q_f32(sc + (size_t)i * Sp + s, vmulq_n_f32(acc[i], scale));
             }
             if (prof) {
                double t2 = now_s();
@@ -1438,15 +1463,21 @@ jbg_attention(const float *q, const float *k, const float *v, float *out, int T,
                float *r = sc + (size_t)i * Sp;
                int n_ = q0 + t0 + i + 1;                  /* causal: keys 0 .. q0+t */
                nk[i] = n_;
-               float mx = -INFINITY;
-               for (int s = 0; s < n_; s++)
-                  mx = r[s] > mx ? r[s] : mx;
-               for (int s = n_; s < ns; s++)
-                  r[s] = -INFINITY;
+               /* the row's max: vector maxNum (a quiet NaN loses, as in the scalar r > mx ? r : mx; +-0 may differ
+                * in sign only, which r - mx and exp do not see) */
+               float32x4_t mv = vdupq_n_f32(-INFINITY);
+               int s1 = 0;
+               for (; s1 + 4 <= n_; s1 += 4)
+                  mv = vmaxnmq_f32(mv, vld1q_f32(r + s1));
+               float mx = vmaxnmvq_f32(mv);
+               for (; s1 < n_; s1++)
+                  mx = r[s1] > mx ? r[s1] : mx;
+               for (int s2 = n_; s2 < ns; s2++)
+                  r[s2] = -INFINITY;
                float32x4_t m4 = vdupq_n_f32(mx), sum4 = vdupq_n_f32(0);
-               for (int s = 0; s < ns; s += 4) {
-                  float32x4_t e = exp_neg_f32(vsubq_f32(vld1q_f32(r + s), m4));
-                  vst1q_f32(r + s, e);
+               for (int s2 = 0; s2 < ns; s2 += 4) {
+                  float32x4_t e = exp_neg_f32(vsubq_f32(vld1q_f32(r + s2), m4));
+                  vst1q_f32(r + s2, e);
                   sum4 = vaddq_f32(sum4, e);
                }
                inv[i] = 1.0f / vaddvq_f32(sum4);
@@ -1460,43 +1491,37 @@ jbg_attention(const float *q, const float *k, const float *v, float *out, int T,
             for (int i = 1; i < nq; i++)
                nmax = nk[i] > nmax ? nk[i] : nmax;
             const float *V = vh + (size_t)kh * Sp * hd;       /* this head's values, rows of hd contiguous */
-            size_t vs = (size_t)hd;
             if (prof) {
                double t2 = now_s();
                my[1] += t2 - tq;
                tq = t2;
             }
-            const float *p0 = sc, *p1 = sc + Sp, *p2 = sc + 2 * Sp, *p3 = sc + 3 * Sp;
-            for (int s2 = 0; s2 < nmax; s2++) {              /* weights transposed: one load per key below */
-               pt[4 * s2] = p0[s2];
-               pt[4 * s2 + 1] = p1[s2];
-               pt[4 * s2 + 2] = p2[s2];
-               pt[4 * s2 + 3] = p3[s2];
-            }
-            for (int d0 = 0; d0 < hd; d0 += 16) {           /* 4 queries x 16 dims, 16 named accumulators */
-               float32x4_t c00 = vdupq_n_f32(0), c01 = c00, c02 = c00, c03 = c00;
-               float32x4_t c10 = c00, c11 = c00, c12 = c00, c13 = c00;
-               float32x4_t c20 = c00, c21 = c00, c22 = c00, c23 = c00;
-               float32x4_t c30 = c00, c31 = c00, c32 = c00, c33 = c00;
+            for (int s2 = 0; s2 < nmax; s2++)               /* weights transposed: two loads per key below */
+               for (int i = 0; i < QB; i++)
+                  pt[QB * s2 + i] = sc[(size_t)i * Sp + s2];
+            for (int d0 = 0; d0 < hd; d0 += 8) {            /* 8 queries x 8 dims, 16 named accumulators */
+               float32x4_t c00 = vdupq_n_f32(0), c01 = c00, c10 = c00, c11 = c00, c20 = c00, c21 = c00;
+               float32x4_t c30 = c00, c31 = c00, c40 = c00, c41 = c00, c50 = c00, c51 = c00;
+               float32x4_t c60 = c00, c61 = c00, c70 = c00, c71 = c00;
                const float *vr = V + d0;
-               for (int s2 = 0; s2 < nmax; s2++, vr += vs) {
-                  float32x4_t v0 = vld1q_f32(vr), v1 = vld1q_f32(vr + 4), v2 = vld1q_f32(vr + 8), v3 = vld1q_f32(vr + 12);
-                  float32x4_t ww = vld1q_f32(pt + 4 * s2);
-                  c00 = vfmaq_laneq_f32(c00, v0, ww, 0); c01 = vfmaq_laneq_f32(c01, v1, ww, 0);
-                  c02 = vfmaq_laneq_f32(c02, v2, ww, 0); c03 = vfmaq_laneq_f32(c03, v3, ww, 0);
-                  c10 = vfmaq_laneq_f32(c10, v0, ww, 1); c11 = vfmaq_laneq_f32(c11, v1, ww, 1);
-                  c12 = vfmaq_laneq_f32(c12, v2, ww, 1); c13 = vfmaq_laneq_f32(c13, v3, ww, 1);
-                  c20 = vfmaq_laneq_f32(c20, v0, ww, 2); c21 = vfmaq_laneq_f32(c21, v1, ww, 2);
-                  c22 = vfmaq_laneq_f32(c22, v2, ww, 2); c23 = vfmaq_laneq_f32(c23, v3, ww, 2);
-                  c30 = vfmaq_laneq_f32(c30, v0, ww, 3); c31 = vfmaq_laneq_f32(c31, v1, ww, 3);
-                  c32 = vfmaq_laneq_f32(c32, v2, ww, 3); c33 = vfmaq_laneq_f32(c33, v3, ww, 3);
+               for (int s2 = 0; s2 < nmax; s2++, vr += hd) {
+                  float32x4_t v0 = vld1q_f32(vr), v1 = vld1q_f32(vr + 4);
+                  float32x4_t wa = vld1q_f32(pt + QB * s2), wb = vld1q_f32(pt + QB * s2 + 4);
+                  c00 = vfmaq_laneq_f32(c00, v0, wa, 0); c01 = vfmaq_laneq_f32(c01, v1, wa, 0);
+                  c10 = vfmaq_laneq_f32(c10, v0, wa, 1); c11 = vfmaq_laneq_f32(c11, v1, wa, 1);
+                  c20 = vfmaq_laneq_f32(c20, v0, wa, 2); c21 = vfmaq_laneq_f32(c21, v1, wa, 2);
+                  c30 = vfmaq_laneq_f32(c30, v0, wa, 3); c31 = vfmaq_laneq_f32(c31, v1, wa, 3);
+                  c40 = vfmaq_laneq_f32(c40, v0, wb, 0); c41 = vfmaq_laneq_f32(c41, v1, wb, 0);
+                  c50 = vfmaq_laneq_f32(c50, v0, wb, 1); c51 = vfmaq_laneq_f32(c51, v1, wb, 1);
+                  c60 = vfmaq_laneq_f32(c60, v0, wb, 2); c61 = vfmaq_laneq_f32(c61, v1, wb, 2);
+                  c70 = vfmaq_laneq_f32(c70, v0, wb, 3); c71 = vfmaq_laneq_f32(c71, v1, wb, 3);
                }
-               float32x4_t cc[QB][4] = {{c00, c01, c02, c03}, {c10, c11, c12, c13}, {c20, c21, c22, c23},
-                                        {c30, c31, c32, c33}};
+               float32x4_t cc[QB][2] = {{c00, c01}, {c10, c11}, {c20, c21}, {c30, c31},
+                                        {c40, c41}, {c50, c51}, {c60, c61}, {c70, c71}};
                for (int i = 0; i < nq; i++) {
                   float *o = out + (size_t)(t0 + i) * H * hd + (size_t)h * hd + d0;
-                  for (int c = 0; c < 4; c++)
-                     vst1q_f32(o + 4 * c, vmulq_n_f32(cc[i][c], inv[i]));
+                  vst1q_f32(o, vmulq_n_f32(cc[i][0], inv[i]));
+                  vst1q_f32(o + 4, vmulq_n_f32(cc[i][1], inv[i]));
                }
             }
             if (prof)
@@ -1519,6 +1544,12 @@ jbg_attention(const float *q, const float *k, const float *v, float *out, int T,
    if (prof)
       fprintf(stderr, "jbg_attention: K transpose %.2f ms; thread-summed: scores %.2f, softmax %.2f, PV %.2f ms; "
               "wall %.2f ms\n", (tk1 - tk0) * 1e3, ph[0] * 1e3, ph[1] * 1e3, ph[2] * 1e3, (now_s() - tk0) * 1e3);
+}
+
+EXPORT void
+jbg_attention(const float *q, const float *k, const float *v, float *out, int T, int S, int q0, int H, int KV, int hd)
+{
+   jbg_attention_c(q, k, v, out, T, S, q0, H, KV, hd, NULL, NULL, 0, 0, 0);
 }
 
 /* h[i] = gate[i] / (1 + exp(-gate[i])) * up[i]; gate / up are column blocks of gu [T, 2 * I] (NEON exp) */

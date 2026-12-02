@@ -136,6 +136,30 @@ plus measurements on this board.
     0.44 s wait, a second output-buffer set for the 0.33 s copies. 135M stays 1.24x (Q3, memory not an issue there).
   - **2026-12-02 Jordan: "Turn on --pair in Alta Chat" -> chat/engine.py ENGINE = jb_prefill-1bbe0063, PAIR = True**
     (NPU backend adds --pair; revert: PAIR = False, or ENGINE back to d56b97d3). First chat session on it not yet run.
+- **2026-12-02, glue speed-up (Jordan: "Speed up the glue next"), offline DONE, NPU ladder NOT run (needs OK):**
+  jb_prefill 20811b2f (llm/l3/jb_prefill-20811b2f.c + glue/jb_glue-20811b2f.c). Bar: every bit = 1bbe0063.
+  - Tool: `--glue-bench MS [--bench-p0 P]` = the real seg() glue with synthetic step outputs, weights freed, the NPU
+    emulated by a spin of MS ms scaled by each step's MACs (no NPU, no memory pressure). 1.7B profile at P = 300
+    (before): attention 1194 of 1903 ms glue per chunk (scores ~74, softmax 28, PV ~70 ms thread-summed per layer);
+    ffn ~360 ms spread evenly over transpose / scatter / silu / fwht / quant (no single hotspot; exact divisions stay).
+  - Changes: (1) attention in blocks of 8 queries (was 4): each K / V vector read from L2 serves 8 queries; same FMA
+    chains per element (the extra keys a block covers get weight exactly 0). (2) jbg_attention_c reads the cached
+    prefix straight from the fp16 / float cache (kv_load's separate widening pass per layer dropped). (3)
+    jbg_kv_store on 4 threads (disjoint rows).
+  - Bit-identity: S1 ref logits (256 rows) = d56b97d3; pair-test P 300 / 700 x kv16 0 / 1 = 1bbe0063;
+    compare_attention.py (new, 8 shapes incl. grouped heads, odd T / S, cache reads) identical; compare_libs.py all
+    kernels identical; pair-offline.sh 14/14 + serve --pair PASS (runs/offline-pair-135m-20261202-021605).
+  - Glue per 256-token chunk, GOMP_SPINCOUNT=3e7 (before -> after): 1.7B P=0 1045 -> 998, P=300 1903 -> 1544 ms
+    (attention 1194 -> 874, qkv+rope 133 -> 85); 135M P=0 276 -> 258, P=300 569 -> 450, P=700 938 -> 745 ms.
+  - Spin count (separate, Jordan's call, not applied): GOMP_SPINCOUNT=3e7 (workers spin ~42 ms before sleeping in
+    NPU gaps): 135M glue P=0 539 -> 258 ms, 135M decode 42-46 -> 38-39 ms/token; 1.7B ~7%.
+  - **NPU glue-ladder ALL PASSED** (Jordan's OK; runs/llm-glue-ladder-20261202-035447, VERDICT.txt): Q1-Q5 every
+    hash = the 1bbe0063 ladder run (135M + 1.7B, P 0 / 300), Q6 served ids =, Q7 old vs new back to back (135M pair at
+    P = 300): serial 1636 -> 1386 ms (-15%), paired 1409 -> 1232 ms (-13%), same hashes. Spin count on the NPU: serial
+    -6%, paired -1..2% only (the bench's 2x was an emulation artefact); CPU decode gain (~15%) stands.
+  - GOMP_SPINCOUNT=30000000 added to chat/engine.py CPU_ENV (Jordan: "Add the spin count to Alta Chat too").
+    App engine still 1bbe0063: switch to 20811b2f = Jordan's call. Next glue targets: softmax (28 ms / layer at
+    P = 300), the FFN tile steps.
 
 ## Resume here (2026-11-22: WHY wider jobs are slower; read before the evening section below)
 - **Cause found (CPU only, from the driver source + the offline runs' ML_DBG lines; no NPU job):** Mesa's NN config

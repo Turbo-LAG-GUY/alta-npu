@@ -1,0 +1,21 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend ref (CPU int8)
+loading layer 0 / 30 (0 ms, MemAvailable 2179 MB)
+loading layer 2 / 30 (197 ms, MemAvailable 2168 MB)
+loading layer 4 / 30 (394 ms, MemAvailable 2161 MB)
+loading layer 6 / 30 (602 ms, MemAvailable 2153 MB)
+loading layer 8 / 30 (804 ms, MemAvailable 2146 MB)
+loading layer 10 / 30 (982 ms, MemAvailable 2141 MB)
+loading layer 12 / 30 (1184 ms, MemAvailable 2133 MB)
+loading layer 14 / 30 (1381 ms, MemAvailable 2126 MB)
+loading layer 16 / 30 (1566 ms, MemAvailable 2124 MB)
+loading layer 18 / 30 (1785 ms, MemAvailable 2116 MB)
+loading layer 20 / 30 (1989 ms, MemAvailable 2109 MB)
+loading layer 22 / 30 (2183 ms, MemAvailable 2102 MB)
+loading layer 24 / 30 (2392 ms, MemAvailable 2096 MB)
+loading layer 26 / 30 (2576 ms, MemAvailable 2088 MB)
+loading layer 28 / 30 (2779 ms, MemAvailable 2081 MB)
+loaded 120 steps in 2995 ms
+pair-test: positions 0..300 decoded in 8323 ms (kv16 0); chunks at p0 = 300 and 556, 256 logits rows each
+pairing: second chunk's buffers 54.3 MB, read-out buffers 2 x 0.8 MB
+pair 1/1: serial 10033.7 ms (glue 2948.0), paired 10005.1 ms (glue 2937.4, NPU wait 0.0, read-out 0.0, submit 0.0) = 1.00x; logits A 7b193be191d5ce07 B ccffd0107547f2ff, cache rows 220857e62498207a: IDENTICAL to serial; argmax 260 / 260
+{"rep": 0, "serial_ms": 10033.7, "pair_ms": 10005.1, "speedup": 1.003, "glue_serial_ms": 2948.0, "glue_pair_ms": 2937.4, "wait_ms": 0.0, "readout_ms": 0.0, "submit_ms": 0.0, "identical": true, "logits_a": "7b193be191d5ce07", "logits_b": "ccffd0107547f2ff", "cache": "220857e62498207a", "total_ms": 32261.7}

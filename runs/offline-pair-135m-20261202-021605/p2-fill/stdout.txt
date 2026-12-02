@@ -1,0 +1,23 @@
+npu shim: fake GC8000 rev 0x7120 on renderD128, submits are not executed
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend npu (fake)
+/dev/dri/renderD128: etnaviv (fake NPU, submits are recorded, not executed)
+loading layer 0 / 30 (0 ms, MemAvailable 2174 MB)
+loading layer 2 / 30 (354 ms, MemAvailable 2155 MB)
+loading layer 4 / 30 (696 ms, MemAvailable 2141 MB)
+loading layer 6 / 30 (1038 ms, MemAvailable 2129 MB)
+loading layer 8 / 30 (1380 ms, MemAvailable 2114 MB)
+loading layer 10 / 30 (1721 ms, MemAvailable 2098 MB)
+loading layer 12 / 30 (2064 ms, MemAvailable 2085 MB)
+loading layer 14 / 30 (2420 ms, MemAvailable 2072 MB)
+loading layer 16 / 30 (2762 ms, MemAvailable 2056 MB)
+loading layer 18 / 30 (3118 ms, MemAvailable 2044 MB)
+loading layer 20 / 30 (3463 ms, MemAvailable 2031 MB)
+loading layer 22 / 30 (3819 ms, MemAvailable 2016 MB)
+loading layer 24 / 30 (4174 ms, MemAvailable 2002 MB)
+loading layer 26 / 30 (4528 ms, MemAvailable 1987 MB)
+loading layer 28 / 30 (4881 ms, MemAvailable 1975 MB)
+loaded + compiled 120 steps in 5238 ms
+pair-test: positions 0..0 decoded in 26 ms (kv16 0); chunks at p0 = 0 and 256, 256 logits rows each
+pairing: second chunk's buffers 53.9 MB, read-out buffers 2 x 0.8 MB
+pair 1/1: serial 10713.6 ms (glue 2824.2), paired 10454.2 ms (glue 2698.5, NPU wait 2.8, read-out 31.0, submit 107.4) = 1.02x; logits A 8a0f7605f554b486 B b6115caf4d3c9009, cache rows 4d7a060ee894b226: IDENTICAL to serial; argmax 269 / 284
+{"rep": 0, "serial_ms": 10713.6, "pair_ms": 10454.2, "speedup": 1.025, "glue_serial_ms": 2824.2, "glue_pair_ms": 2698.5, "wait_ms": 2.8, "readout_ms": 31.0, "submit_ms": 107.4, "identical": true, "logits_a": "8a0f7605f554b486", "logits_b": "b6115caf4d3c9009", "cache": "4d7a060ee894b226", "total_ms": 27559.1}

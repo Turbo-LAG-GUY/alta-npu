@@ -1,0 +1,13 @@
+glue-ladder.sh 2026-12-02 03:54 (Jordan: "OK, run the glue ladder"): ALL PASSED, 0 kernel warnings.
+jb_prefill 20811b2f (glue speed-ups) vs 1bbe0063 on the NPU:
+- Q1-Q5: every logits / cache hash = runs/llm-pair-ladder-20261202-004358 (the 1bbe0063 ladder), 135M and 1.7B, P 0 and 300.
+- Q6: --serve with / without --pair: same generated ids, = the 1bbe0063 run's.
+- Q7: 1bbe0063 and 20811b2f back to back, 135M, chunk pair at P = 300, 4 repeats each (first dropped): same hashes.
+  two chunks         serial  old -> new         paired  old -> new
+  app spin count     1635.5 -> 1385.9 (-15%)    1409.4 -> 1231.6 (-13%)
+  GOMP_SPINCOUNT=3e7 1521.7 -> 1308.0 (-14%)    1401.7 -> 1208.2 (-14%)
+  The glue bench predicted ~240 ms per two chunks at P = 300 (569 -> 450 per chunk); measured 250 (serial).
+- Spin count on the NPU (prompt chunks): serial -6/-7%, paired -1/-2% only (the pair's other stream keeps the workers
+  busy). The glue bench's ~2x for the 135M was an artefact of the emulated NPU; the CPU decode gain (42-46 -> 38-39
+  ms/token, --ref --generate, no emulation) stands.
+- Q4 1.7B timing (serial 22.4 s) is swap-bound (memwatch TIGHT before Q4): ignore; its hashes are fine.

@@ -1,0 +1,29 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend ref (CPU int8)
+loading layer 0 / 30 (0 ms, MemAvailable 2082 MB)
+loading layer 2 / 30 (206 ms, MemAvailable 2071 MB)
+loading layer 4 / 30 (418 ms, MemAvailable 2063 MB)
+loading layer 6 / 30 (629 ms, MemAvailable 2057 MB)
+loading layer 8 / 30 (835 ms, MemAvailable 2045 MB)
+loading layer 10 / 30 (1032 ms, MemAvailable 2038 MB)
+loading layer 12 / 30 (1236 ms, MemAvailable 2030 MB)
+loading layer 14 / 30 (1441 ms, MemAvailable 2021 MB)
+loading layer 16 / 30 (1646 ms, MemAvailable 2014 MB)
+loading layer 18 / 30 (1844 ms, MemAvailable 2007 MB)
+loading layer 20 / 30 (2041 ms, MemAvailable 2000 MB)
+loading layer 22 / 30 (2246 ms, MemAvailable 1992 MB)
+loading layer 24 / 30 (2464 ms, MemAvailable 1988 MB)
+loading layer 26 / 30 (2670 ms, MemAvailable 1981 MB)
+loading layer 28 / 30 (2877 ms, MemAvailable 1973 MB)
+loaded 120 steps in 3084 ms
+slot 0: 1024 positions, 23.6 MB of keys + values
+slot 1: 600 positions, 13.8 MB of keys + values
+pairing: second chunk's buffers 3.9 MB, read-out buffers 2 x 0.8 MB
+serve: listening on runs/offline-pair-135m-20261202-021605/serve-pair.sock {"backend": "cpu", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-135m", "layers": 30, "dim": 576, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 600], "offset_chunks": 1, "kv16": 1, "head8": 0, "max_s": 600, "mlock_mb": 0, "kv_files": 0, "pair": 1}
+serve: client connected
+serve: chunk pair at p0 = 0 and 256 in 7754 ms (chunk estimate 0 ms; NPU wait 0, read-out 0 ms)
+serve: slot 0 prompt 600 tokens (600 new: 3 chunks, 1 decode steps, cpu-chunk+decode) 11892 ms; 12 generated, 41.9 ms per token (length)
+serve: chunk pair at p0 = 0 and 256 in 7677 ms (chunk estimate 4112 ms; NPU wait 0, read-out 0 ms)
+serve: slot 1 prompt 400 tokens (400 new: 2 chunks, 1 decode steps, cpu-chunk+decode) 7700 ms; 12 generated, 40.5 ms per token (length)
+serve: slot 1 prompt 590 tokens (187 new: 1 chunks, 0 decode steps, cpu-chunk) 3950 ms; 11 generated, 36.8 ms per token (context)
+serve: slot 0 prompt 652 tokens (40 new: 0 chunks, 40 decode steps, decode) 1233 ms; 12 generated, 41.2 ms per token (length)
+serve: client gone

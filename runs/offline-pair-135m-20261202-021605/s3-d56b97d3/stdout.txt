@@ -1,0 +1,21 @@
+npu shim: fake GC8000 rev 0x7120 on renderD128, submits are not executed
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend npu (fake)
+/dev/dri/renderD128: etnaviv (fake NPU, submits are recorded, not executed)
+loading layer 0 / 30 (0 ms, MemAvailable 2160 MB)
+loading layer 2 / 30 (346 ms, MemAvailable 2150 MB)
+loading layer 4 / 30 (695 ms, MemAvailable 2143 MB)
+loading layer 6 / 30 (1035 ms, MemAvailable 2136 MB)
+loading layer 8 / 30 (1375 ms, MemAvailable 2121 MB)
+loading layer 10 / 30 (1715 ms, MemAvailable 2110 MB)
+loading layer 12 / 30 (2054 ms, MemAvailable 2103 MB)
+loading layer 14 / 30 (2411 ms, MemAvailable 2095 MB)
+loading layer 16 / 30 (2759 ms, MemAvailable 2088 MB)
+loading layer 18 / 30 (3110 ms, MemAvailable 2081 MB)
+loading layer 20 / 30 (3465 ms, MemAvailable 2072 MB)
+loading layer 22 / 30 (3812 ms, MemAvailable 2064 MB)
+loading layer 24 / 30 (4161 ms, MemAvailable 2057 MB)
+loading layer 26 / 30 (4525 ms, MemAvailable 2049 MB)
+loading layer 28 / 30 (4890 ms, MemAvailable 2042 MB)
+loaded + compiled 120 steps in 5248 ms
+chunk: 1493.4 ms = steps 55.8 (NPU incl. submit; read-out 18.0) + glue: embed 31.6, norm+quant 12.2, qkv+rope 38.0, attention 159.4, quantize 12.7, scatter 53.6, ffn 77.0, head 1034.6 ms; last token's argmax 6
+{"rep": 0, "wall_ms": 1493.4, "steps_ms": 55.8, "readout_ms": 18.0, "glue_ms": 1437.6, "head_ms": 1034.6, "argmax": 6, "same_as_rep0": true, "total_ms": 6771.6}
