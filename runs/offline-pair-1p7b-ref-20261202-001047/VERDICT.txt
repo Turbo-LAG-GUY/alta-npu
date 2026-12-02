@@ -1,0 +1,5 @@
+GUARD: thrashing, killing 105178
+FAIL 1.7B ref pair P=0 (rc 143)
+GUARD: thrashing, killing 105913
+FAIL 1.7B ref pair P=300 (rc 143)
+NOTE: both FAILs above are the memwatch guard killing the run (thrashing while loading the 1.7B; MemAvailable ~450 MB, another session compiling C++, Ghidra open), NOT a pair/serial mismatch: the comparison never ran. Rerun when the board has ~2.5 GB free, or rely on pair-ladder.sh Q4/Q5 (same check on the NPU).

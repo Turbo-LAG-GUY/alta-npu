@@ -1,0 +1,10 @@
+T1-1p7b-pair0 rep 0: serial   5194.5 (swap-in 18/s, blocked 1 s)  paired   4500.1 (swap-in 412/s, blocked 2 s) = 1.15x -> swap-bound
+T1-1p7b-pair0 rep 1: serial  29447.4 (swap-in 2036/s, blocked 28 s)  paired   9288.1 (swap-in 3372/s, blocked 4 s) = 3.17x -> swap-bound
+T1-1p7b-pair0 rep 2: serial   9766.2 (swap-in 1621/s, blocked 5 s)  paired   6700.0 (swap-in 345/s, blocked 4 s) = 1.46x -> swap-bound
+T1-1p7b-pair0 rep 3: serial   7393.9 (swap-in 830/s, blocked 4 s)  paired   4650.9 (swap-in 270/s, blocked 1 s) = 1.59x -> swap-bound
+T1-1p7b-pair0: NO clean repeat (all swap-bound)
+T2-1p7b-pair300 rep 0: serial   9147.9 (swap-in 3699/s, blocked 7 s)  paired   6083.8 (swap-in 1566/s, blocked 4 s) = 1.50x -> swap-bound
+T2-1p7b-pair300 rep 1: serial   6758.2 (swap-in 144/s, blocked 0 s)  paired   5913.9 (swap-in 8/s, blocked 0 s) = 1.14x -> swap-bound
+T2-1p7b-pair300 rep 2: serial   6620.5 (swap-in 12/s, blocked 0 s)  paired   5806.5 (swap-in 19/s, blocked 0 s) = 1.14x -> CLEAN
+T2-1p7b-pair300 rep 3: serial   6758.4 (swap-in 1/s, blocked 0 s)  paired   5785.0 (swap-in 0/s, blocked 0 s) = 1.17x -> CLEAN
+T2-1p7b-pair300 CLEAN MEDIAN (2 repeats): two chunks serial 6689.4 -> paired 5795.8 ms = 1.15x (glue 4832 -> 4900, NPU wait 444, read-out 338, submit 111 ms)

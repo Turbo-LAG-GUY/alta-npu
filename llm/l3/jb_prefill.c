@@ -40,6 +40,17 @@
  * glue/test_flip.c). Default: --readout copy (the Gallium read_output, as before).
  *   JB_OFFLINE_FILL=1 (with --offline only): the fake NPU's output buffers get the CPU reference's outputs, so an
  *     offline run checks the whole read-out path: both --readout modes must give the --ref logits bit for bit.
+ *
+ * 2026-12-01 (Jordan: the PS3 / Cell SPE comparison): PAIRED CHUNKS. chunk() is now seg() (the glue between two steps)
+ * run straight through, bit-identical to before; chunk_pair() interleaves two chunks A (p0) and B (p0 + T) step by
+ * step, so the CPU glue of one runs while the NPU computes the other's step (until now the NPU and the CPU took turns:
+ * 1.7B chunk ~0.84 s NPU + ~1.2 s glue). Uses the proven 256-token packs; each stream copies its outputs into its own
+ * buffer (the other stream reruns the same step into the same NPU buffers right after). Needs the cache.
+ *   --pair-test P --tokens IDS.i32 [--all] [--repeat N]: decode 0..P, then per repeat chunk(A) + chunk(B) and
+ *     chunk_pair(A, B); logits and cache rows must be bit-identical (rows poisoned before each run); times both.
+ *   --serve ... --pair: a prompt segment of >= T + 1 new tokens runs its first two chunks as a pair (when both fit the
+ *     slot without the near-end shift and the second is worth a chunk by the usual rule); PREFILL line unchanged, the
+ *     info JSON says "pair": 1. Off by default.
  */
 #include <stdarg.h>
 #include <ctype.h>
@@ -198,7 +209,7 @@ step_setup(struct step *S, struct pack *k, struct jba *aux, int layer, int T)
 /* CPU int8 reference of one step: every job's planar output [n, T] from the planar input [ic, T], the packs'
  * arithmetic exactly (int32 accumulation, round(acc * sx * sw / sy) + zy in double, clip) */
 static void
-ref_step(struct step *S, const int8_t *in, int T)
+ref_step(struct step *S, const int8_t *in, int T, int8_t *const *outs)   /* outs[j]: job j's [n, T] */
 {
    int16_t *x16 = malloc((size_t)S->ic * T * sizeof(int16_t));
    for (size_t i = 0; i < (size_t)S->ic * T; i++)
@@ -206,7 +217,7 @@ ref_step(struct step *S, const int8_t *in, int T)
    for (int j = 0; j < S->nj; j++) {
       int n = S->n[j], ic = S->wic[j];
       double scale = (double)S->sx * (double)S->sw[j] / (double)S->sy[j];
-      int8_t *out = (int8_t *)S->lv[j];
+      int8_t *out = outs[j];
 #pragma omp parallel for schedule(dynamic)
       for (int r = 0; r < n; r++) {
          int32_t acc[1024];
@@ -242,6 +253,33 @@ const void *etna_ml_subgraph_map_output(struct pipe_context *context, struct pip
                                         unsigned idx, unsigned *size, struct pipe_transfer **transfer,
                                         bool skip_fini);
 
+/* offline test hook (2026-11-30): the fake NPU computes nothing, so write the CPU reference's outputs into its output
+ * buffers as the NPU would (signed: level ^ 0x80), then poison the pack's buffers: every read-out must then give the
+ * --ref logits */
+static int
+offline_fill(struct ctx *c, struct step *S, const int8_t *in)
+{
+   struct pack *k = S->k;
+   int8_t *o8[64];
+   for (int j = 0; j < S->nj; j++)
+      o8[j] = (int8_t *)k->outs[j];
+   ref_step(S, in, c->T, o8);
+   for (unsigned o = 0; o < k->n_out && (int)o < S->nj; o++) {
+      unsigned sz = 0;
+      struct pipe_transfer *tr = NULL;
+      uint8_t *p = (uint8_t *)etna_ml_subgraph_map_output(c->pc, k->sg, k->out_idx[o], &sz, &tr, true);
+      size_t nb = (size_t)S->n[o] * c->T;
+      if (!p || tr || sz < nb) {
+         fprintf(stderr, "%s: output %u: offline fill failed\n", k->name, o);
+         return 3;
+      }
+      for (size_t i = 0; i < nb; i++)
+         p[i] = ((const uint8_t *)k->outs[o])[i] ^ (k->out_signed[o] ? 0x80 : 0);
+      memset(k->outs[o], 0x55, nb);
+   }
+   return 0;
+}
+
 static int
 run_step(struct ctx *c, struct step *S, int8_t *in)
 {
@@ -250,7 +288,10 @@ run_step(struct ctx *c, struct step *S, int8_t *in)
       S->lv[j] = S->k->outs[j];
    S->flip = 0;
    if (c->ref) {
-      ref_step(S, in, c->T);
+      int8_t *o8[64];
+      for (int j = 0; j < S->nj; j++)
+         o8[j] = (int8_t *)S->k->outs[j];
+      ref_step(S, in, c->T, o8);
       S->t_npu += now_ms() - a;
       return 0;
    }
@@ -268,24 +309,8 @@ run_step(struct ctx *c, struct step *S, int8_t *in)
       fprintf(stderr, "%s: fence wait timed out (3 s)\n", k->name);
       return 3;
    }
-   if (c->fill) {                 /* offline test hook (2026-11-30): the fake NPU computes nothing, so write the CPU
-                                   * reference's outputs into its output buffers as the NPU would (signed: level ^ 0x80),
-                                   * then poison the pack's buffers: both read-outs must then give the --ref logits */
-      ref_step(S, in, c->T);
-      for (unsigned o = 0; o < k->n_out && (int)o < S->nj; o++) {
-         unsigned sz = 0;
-         struct pipe_transfer *tr = NULL;
-         uint8_t *p = (uint8_t *)etna_ml_subgraph_map_output(c->pc, k->sg, k->out_idx[o], &sz, &tr, true);
-         size_t nb = (size_t)S->n[o] * c->T;
-         if (!p || tr || sz < nb) {
-            fprintf(stderr, "%s: output %u: offline fill failed\n", k->name, o);
-            return 3;
-         }
-         for (size_t i = 0; i < nb; i++)
-            p[i] = ((const uint8_t *)k->outs[o])[i] ^ (k->out_signed[o] ? 0x80 : 0);
-         memset(k->outs[o], 0x55, nb);
-      }
-   }
+   if (c->fill && offline_fill(c, S, in))
+      return 3;
    double b = now_ms();
    if (c->zero) {
       if ((int)k->n_out != S->nj) {
@@ -404,82 +429,105 @@ kv_load(const struct bufs *b, const void *base, int pos0, int n, int KV, int hd,
       }
 }
 
+/* ---- one chunk's state (2026-12-01): chunk() runs it straight through; chunk_pair() interleaves two of them, so the
+ * CPU glue of one chunk runs while the NPU computes the other's step (the PS3 / Cell SPE double-buffering idea) ---- */
+struct strm {
+   struct bufs *b;
+   struct jba *pr;                /* position 0's K / V (p0 = 0 only; NULL: from the cache) */
+   const int32_t *ids;
+   int nl, r0, p0;
+   const char *dump;
+   double *tp;                    /* [8]: embed, norm+quant, qkv+rope, attention, quantize, scatter, ffn, head (ms) */
+   const int8_t *lv[64];          /* the outputs of the stream's last step (chunk(): the step's lv; pair: in ob) */
+   int flip;
+   int8_t *ob;                    /* chunk_pair: this stream's copy of its last step's outputs */
+   struct pipe_fence_handle *fence;
+   double t_sub, t_wait, t_ro, t_inv;   /* chunk_pair: submit time; ms waiting for the NPU, copying out, submitting */
+};
+
 /* tokens ids[1..T] (position 0's K / V from the prompt file pr, or with pr NULL from the decode cache: --serve);
  * logits of nl tokens from row r0 (r0 <= 0: the last nl) into b->lg; tp[8] +=
  * embed, norm+quant, qkv+rope, attention, quantize, scatter, ffn, head (ms); returns 0 or a step's error.
  * p0 > 0 (offset chunk, needs the cache, pr NULL): rows 1..T are positions p0+1..p0+T, ids[j] = the token at p0+j,
- * keys / values 0..p0 come from the cache (b->kk / b->vv need p0+T+1 rows), and rows p0+1.. are stored back */
-static int
-chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, const int32_t *ids, int nl, int r0,
-      int p0, const char *dump, double tp[8])
+ * keys / values 0..p0 come from the cache (b->kk / b->vv need p0+T+1 rows), and rows p0+1.. are stored back.
+ * seg(i) is the glue between step i-1 (its outputs in st->lv / st->flip) and step i: i = 0 the embeddings and layer 0's
+ * first norm, i = 4L the last residual and the head. The 2026-11-26 chunk() split at its steps: same operations, same
+ * order, so chunk() is bit-identical to it (2026-12-01). */
+static void
+seg(const struct model *m, struct strm *st, int i)
 {
    const int L = m->L, D = m->D, H = m->H, KV = m->KV, hd = m->hd, I = m->I, V = m->V, T = m->T;
-   const int qpow2 = m->qpow2, bdown = m->bdown;
+   const int qpow2 = m->qpow2, bdown = m->bdown, p0 = st->p0;
    const float eps = m->eps, *Q = m->Q, *Hs = m->Hs, *normw = m->normw;
    const uint16_t *embed = m->embed;
    const double *inv_freq = m->inv_freq;
-   const int32_t *rope = m->rope;
+   const int32_t *rope = m->rope, *ids = st->ids;
    struct step *steps = m->steps;
+   struct bufs *b = st->b;
    float *x = b->x, *a0 = b->a0, *q = b->q, *kk = b->kk, *vv = b->vv, *att = b->att;
    int8_t *in = b->in;
-   double t0 = now_ms(), t;
+   double *tp = st->tp, t;
 
-   /* embeddings of tokens 1..T (bf16 -> fp32), the residual rotation Q */
-   for (int i = 0; i < T; i++) {
-      float *r = x + (size_t)(1 + i) * D;
-      const uint16_t *e = embed + (size_t)ids[1 + i] * D;
-      for (int d = 0; d < D; d++) {
-         uint32_t u = (uint32_t)e[d] << 16;
-         memcpy(&r[d], &u, 4);
-      }
-   }
-   if (qpow2) {
-      jbg_fwht(x + D, T, D, D, Q, 0);
-   } else {
-#pragma omp parallel
-      {
-         float *tmp = malloc((size_t)D * sizeof(float));
-#pragma omp for schedule(dynamic)
-         for (int i = 0; i < T; i++) {            /* x @ Q (dense): y[j] = sum_i x[i] Q[i][j] */
-            float *r = x + (size_t)(1 + i) * D;
-            for (int j = 0; j < D; j++)
-               tmp[j] = 0;
-            for (int ii = 0; ii < D; ii++) {
-               float xi = r[ii];
-               const float *qr = Q + (size_t)ii * D;
-               for (int j = 0; j < D; j++)
-                  tmp[j] += xi * qr[j];
-            }
-            memcpy(r, tmp, D * sizeof(float));
+   if (i == 0) {
+      double t0 = now_ms();
+      /* embeddings of tokens 1..T (bf16 -> fp32), the residual rotation Q */
+      for (int r = 0; r < T; r++) {
+         float *row = x + (size_t)(1 + r) * D;
+         const uint16_t *e = embed + (size_t)ids[1 + r] * D;
+         for (int d = 0; d < D; d++) {
+            uint32_t u = (uint32_t)e[d] << 16;
+            memcpy(&row[d], &u, 4);
          }
-         free(tmp);
       }
-   }
-   tp[0] += now_ms() - t0;
-
-   for (int l = 0; l < L; l++) {
-      struct step *Sq = &steps[4 * l], *So = &steps[4 * l + 1], *Sg = &steps[4 * l + 2], *Sd = &steps[4 * l + 3];
-      char nm[32];
+      if (qpow2) {
+         jbg_fwht(x + D, T, D, D, Q, 0);
+      } else {
+#pragma omp parallel
+         {
+            float *tmp = malloc((size_t)D * sizeof(float));
+#pragma omp for schedule(dynamic)
+            for (int r = 0; r < T; r++) {         /* x @ Q (dense): y[j] = sum_i x[i] Q[i][j] */
+               float *row = x + (size_t)(1 + r) * D;
+               for (int j = 0; j < D; j++)
+                  tmp[j] = 0;
+               for (int ii = 0; ii < D; ii++) {
+                  float xi = row[ii];
+                  const float *qr = Q + (size_t)ii * D;
+                  for (int j = 0; j < D; j++)
+                     tmp[j] += xi * qr[j];
+               }
+               memcpy(row, tmp, D * sizeof(float));
+            }
+            free(tmp);
+         }
+      }
+      tp[0] += now_ms() - t0;
       t = now_ms();
-      jbg_norm_quant(x, T, D, eps, Sq->sx, Sq->zx, in, a0);
+      jbg_norm_quant(x, T, D, eps, steps[0].sx, steps[0].zx, in, a0);
       tp[1] += now_ms() - t;
-      if (run_step(c, Sq, in))
-         return 3;
+      return;
+   }
+
+   const int l = (i - 1) / 4;
+   struct step *Sq = &steps[4 * l], *So = &steps[4 * l + 1], *Sg = &steps[4 * l + 2], *Sd = &steps[4 * l + 3];
+   char nm[32];
+   switch ((i - 1) % 4) {
+   case 0:                                       /* after qkv: RoPE, attention, o's input */
       t = now_ms();
-      jbg_qkv_rope_x(Sq->nj, Sq->lv, Sq->ts, Sq->js, Sq->n, Sq->rows, Sq->sy, Sq->zy, T, H, KV, hd, p0, inv_freq,
-                     rope[l], q, kk + (size_t)p0 * KV * hd, vv + (size_t)p0 * KV * hd, Sq->flip);   /* rows p0+1..p0+T */
+      jbg_qkv_rope_x(Sq->nj, st->lv, Sq->ts, Sq->js, Sq->n, Sq->rows, Sq->sy, Sq->zy, T, H, KV, hd, p0, inv_freq,
+                     rope[l], q, kk + (size_t)p0 * KV * hd, vv + (size_t)p0 * KV * hd, st->flip);   /* rows p0+1..p0+T */
       if (p0 > 0) {                               /* offset chunk: the cached prefix 0..p0 */
          kv_load(b, kv_layer(b, b->kc, l, KV, hd), 0, p0 + 1, KV, hd, kk);
          kv_load(b, kv_layer(b, b->vc, l, KV, hd), 0, p0 + 1, KV, hd, vv);
-      } else if (pr) {
+      } else if (st->pr) {
          snprintf(nm, sizeof(nm), "k0.%d", l);
-         memcpy(kk, need(pr, nm, 0), (size_t)KV * hd * sizeof(float));
+         memcpy(kk, need(st->pr, nm, 0), (size_t)KV * hd * sizeof(float));
          snprintf(nm, sizeof(nm), "v0.%d", l);
-         memcpy(vv, need(pr, nm, 0), (size_t)KV * hd * sizeof(float));
+         memcpy(vv, need(st->pr, nm, 0), (size_t)KV * hd * sizeof(float));
       } else {
-         for (int i = 0; i < KV * hd; i++) {
-            kk[i] = kv_get(b, b->kc, l, 0, i / hd, i % hd, KV, hd);
-            vv[i] = kv_get(b, b->vc, l, 0, i / hd, i % hd, KV, hd);
+         for (int e = 0; e < KV * hd; e++) {
+            kk[e] = kv_get(b, b->kc, l, 0, e / hd, e % hd, KV, hd);
+            vv[e] = kv_get(b, b->vc, l, 0, e / hd, e % hd, KV, hd);
          }
       }
       tp[2] += now_ms() - t;
@@ -498,33 +546,40 @@ chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, cons
       t = now_ms();
       jbg_quant_planar(att, T, H * hd, So->sx, So->zx, in);
       tp[4] += now_ms() - t;
-      if (run_step(c, So, in))
-         return 3;
+      return;
+   case 1:                                       /* after o: residual, gateup's input */
       t = now_ms();
-      jbg_scatter_jobs_x(So->nj, So->lv, So->ts, So->js, So->n, So->rows, So->sy, So->zy, x + D, T, D, 1, So->flip);
+      jbg_scatter_jobs_x(So->nj, st->lv, So->ts, So->js, So->n, So->rows, So->sy, So->zy, x + D, T, D, 1, st->flip);
       tp[5] += now_ms() - t;
       t = now_ms();
       jbg_norm_quant(x, T, D, eps, Sg->sx, Sg->zx, in, a0);
       tp[1] += now_ms() - t;
-      if (run_step(c, Sg, in))
-         return 3;
+      return;
+   case 2:                                       /* after gateup: SiLU x up, FWHT, down's input */
       t = now_ms();
-      jbg_ffn_fused_x(Sg->nj, Sg->lv, Sg->ts, Sg->js, Sg->n, Sg->rows, Sg->sy, Sg->zy, T, I, Hs, bdown, Sd->sx, Sd->zx, in,
-                      Sg->flip);
+      jbg_ffn_fused_x(Sg->nj, st->lv, Sg->ts, Sg->js, Sg->n, Sg->rows, Sg->sy, Sg->zy, T, I, Hs, bdown, Sd->sx, Sd->zx,
+                      in, st->flip);
       tp[6] += now_ms() - t;
-      if (run_step(c, Sd, in))
-         return 3;
+      return;
+   }
+   /* after down: residual; then the next layer's qkv input, or after the last layer the head */
+   t = now_ms();
+   jbg_scatter_jobs_x(Sd->nj, st->lv, Sd->ts, Sd->js, Sd->n, Sd->rows, Sd->sy, Sd->zy, x + D, T, D, 1, st->flip);
+   tp[5] += now_ms() - t;
+   if (st->dump) {
+      char path[512];
+      snprintf(path, sizeof(path), "%.400s/x.%d.f32", st->dump, l);
+      write_f32(path, x, (size_t)(T + 1) * D);
+   }
+   if (l + 1 < L) {
       t = now_ms();
-      jbg_scatter_jobs_x(Sd->nj, Sd->lv, Sd->ts, Sd->js, Sd->n, Sd->rows, Sd->sy, Sd->zy, x + D, T, D, 1, Sd->flip);
-      tp[5] += now_ms() - t;
-      if (dump) {
-         char path[512];
-         snprintf(path, sizeof(path), "%.400s/x.%d.f32", dump, l);
-         write_f32(path, x, (size_t)(T + 1) * D);
-      }
+      jbg_norm_quant(x, T, D, eps, steps[4 * (l + 1)].sx, steps[4 * (l + 1)].zx, in, a0);
+      tp[1] += now_ms() - t;
+      return;
    }
 
    /* final: Q back, RMSNorm with the weight, the tied head (bf16 embeddings) for the last token or all of them */
+   const int nl = st->nl, r0 = st->r0;
    t = now_ms();
    float *xf = b->xf;
    memcpy(xf, x + (size_t)(r0 > 0 ? r0 : T + 1 - nl) * D, (size_t)nl * D * sizeof(float));
@@ -532,11 +587,11 @@ chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, cons
       jbg_fwht(xf, nl, D, D, Q, 1);
    } else {
       float *tmp = malloc((size_t)D * sizeof(float));
-      for (int i = 0; i < nl; i++) {              /* x @ Q.T: y[j] = sum_i x[i] Q[j][i] */
-         float *r = xf + (size_t)i * D;
+      for (int r = 0; r < nl; r++) {              /* x @ Q.T: y[j] = sum_i x[i] Q[j][i] */
+         float *row = xf + (size_t)r * D;
          for (int j = 0; j < D; j++)
-            tmp[j] = dot_f32(r, Q + (size_t)j * D, D);
-         memcpy(r, tmp, D * sizeof(float));
+            tmp[j] = dot_f32(row, Q + (size_t)j * D, D);
+         memcpy(row, tmp, D * sizeof(float));
       }
       free(tmp);
    }
@@ -545,7 +600,206 @@ chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, cons
    head_logits(xf, nl, D, embed, V, lg);         /* bf16 rows widened in registers (2026-11-24: was a scalar
                                                    * widening loop, 0.9 GB/s); bit-identical to dot_f32 */
    tp[7] += now_ms() - t;
+}
+
+static int
+chunk(struct ctx *c, const struct model *m, struct bufs *b, struct jba *pr, const int32_t *ids, int nl, int r0,
+      int p0, const char *dump, double tp[8])
+{
+   struct strm st = {.b = b, .pr = pr, .ids = ids, .nl = nl, .r0 = r0, .p0 = p0, .dump = dump, .tp = tp};
+   const int n = 4 * m->L;
+   for (int i = 0;; i++) {
+      seg(m, &st, i);
+      if (i == n)
+         return 0;
+      struct step *S = &m->steps[i];
+      if (run_step(c, S, b->in))
+         return 3;
+      memcpy(st.lv, S->lv, sizeof(st.lv));
+      st.flip = S->flip;
+   }
+}
+
+/* chunk_pair's halves of run_step. A stream's outputs are copied into its own buffer (ob): the other stream runs the
+ * same step right after it, into the same NPU buffers, so they can't be read in place (no zero-copy read-out here). */
+static void
+strm_outs(const struct ctx *c, const struct step *S, const struct strm *st, int8_t **o)
+{
+   size_t off = 0;
+   for (int j = 0; j < S->nj; j++) {
+      o[j] = st->ob + off;
+      off += (size_t)S->n[j] * c->T;
+   }
+}
+
+static int
+step_submit(struct ctx *c, struct step *S, struct strm *st)
+{
+   st->t_sub = now_ms();
+   if (c->ref) {                                  /* CPU reference: computed right here, into the stream's buffer */
+      int8_t *o8[64];
+      strm_outs(c, S, st, o8);
+      ref_step(S, st->b->in, c->T, o8);
+      S->t_npu += now_ms() - st->t_sub;
+      return 0;
+   }
+   struct pack *k = S->k;
+   if ((int)k->n_out != S->nj) {
+      fprintf(stderr, "%s: %u outputs for %d jobs: no paired chunks\n", k->name, k->n_out, S->nj);
+      return 3;
+   }
+   void *in_buf = st->b->in;
+   c->pc->ml_subgraph_invoke(c->pc, k->sg, 1, &k->in_idx, &in_buf, &k->in_signed);
+   st->fence = NULL;
+   c->pc->flush(c->pc, &st->fence, 0);
+   st->t_inv += now_ms() - st->t_sub;
    return 0;
+}
+
+static int
+step_finish(struct ctx *c, struct step *S, struct strm *st)
+{
+   int8_t *o8[64];
+   strm_outs(c, S, st, o8);
+   for (int j = 0; j < S->nj; j++)
+      st->lv[j] = o8[j];
+   st->flip = 0;
+   if (c->ref)
+      return 0;
+   struct pack *k = S->k;
+   double a = now_ms();
+   bool done;
+   while (!(done = c->ps->fence_finish(c->ps, NULL, st->fence, 0)) && now_ms() - a < 3000)
+      ;
+   c->ps->fence_reference(c->ps, &st->fence, NULL);
+   if (!done) {
+      fprintf(stderr, "%s: fence wait timed out (3 s)\n", k->name);
+      return 3;
+   }
+   double b = now_ms();
+   st->t_wait += b - a;
+   if (c->fill && offline_fill(c, S, st->b->in))
+      return 3;
+   double r = now_ms();
+   c->pc->ml_subgraph_read_output(c->pc, k->sg, k->n_out, k->out_idx, (void **)o8, k->out_signed);
+   st->t_ro += now_ms() - r;
+   S->t_npu += b - st->t_sub;                     /* submit -> seen done (includes the other stream's glue) */
+   S->t_ro += now_ms() - r;
+   return 0;
+}
+
+/* two chunks interleaved step by step (2026-12-01, the PS3 / Cell double-buffering idea): A (p0) and B (p0 + T: its
+ * attention reads A's keys / values of the same layer from the cache, stored by A's glue, which always runs first).
+ * The NPU runs A's step i, then B's step i, then A's step i+1, ...; while it runs one stream's step, the CPU does the
+ * other stream's glue. Each stream sees the same steps, arithmetic and order as chunk(): logits and cache rows are
+ * bit-identical to chunk(A) then chunk(B) (--pair-test). Needs the cache; A and B have their own bufs (shared kc / vc). */
+static int
+chunk_pair(struct ctx *c, const struct model *m, struct strm *A, struct strm *B)
+{
+   const int n = 4 * m->L;
+   if (!A->b->kc || A->b->kc != B->b->kc || A->b->vc != B->b->vc || B->p0 != A->p0 + m->T || !A->ob || !B->ob ||
+       A->b->cap < B->p0 + m->T + 1) {
+      fprintf(stderr, "chunk_pair: needs a shared cache of >= %d positions, B at A's p0 + %d, and both read-out buffers\n",
+              B->p0 + m->T + 1, m->T);
+      return 2;
+   }
+   seg(m, A, 0);
+   if (step_submit(c, &m->steps[0], A))
+      return 3;
+   seg(m, B, 0);                                  /* B's embeddings while the NPU runs A's first step */
+   for (int i = 0; i < n; i++) {
+      if (step_finish(c, &m->steps[i], A) || step_submit(c, &m->steps[i], B))
+         return 3;
+      seg(m, A, i + 1);                           /* A's glue while the NPU runs B's step i */
+      if (step_finish(c, &m->steps[i], B))
+         return 3;
+      if (i + 1 < n && step_submit(c, &m->steps[i + 1], A))
+         return 3;
+      seg(m, B, i + 1);                           /* B's glue while the NPU runs A's step i+1 */
+   }
+   return 0;
+}
+
+/* chunk_pair's second stream (B): its own activations, the shared cache (kc / vc / cap / kv16 set per use), and one
+ * read-out buffer per stream (the largest step's outputs). --pair-test and --serve --pair. */
+struct pairing {
+   struct bufs b;
+   int8_t *oa, *ob;
+};
+
+static struct pairing *
+pairing_new(const struct model *m, int nl, int kvrows)
+{
+   const int D = m->D, H = m->H, KV = m->KV, hd = m->hd, I = m->I, T = m->T;
+   struct pairing *pg = calloc(1, sizeof(*pg));
+   size_t maxout = 0;
+   for (int p = 0; p < 4 * m->L; p++) {
+      size_t sz = 0;
+      for (int j = 0; j < m->steps[p].nj; j++)
+         sz += (size_t)m->steps[p].n[j] * T;
+      maxout = sz > maxout ? sz : maxout;
+   }
+   if (!pg)
+      return NULL;
+   pg->b.x = calloc((size_t)(T + 1) * D, sizeof(float));
+   pg->b.a0 = malloc((size_t)(I > D ? I : D) * sizeof(float));
+   pg->b.q = malloc((size_t)(T + 1) * H * hd * sizeof(float));
+   pg->b.kk = malloc((size_t)kvrows * KV * hd * sizeof(float));
+   pg->b.vv = malloc((size_t)kvrows * KV * hd * sizeof(float));
+   pg->b.att = malloc((size_t)T * H * hd * sizeof(float));
+   pg->b.xf = malloc((size_t)nl * D * sizeof(float));
+   pg->b.lg = malloc((size_t)nl * m->V * sizeof(float));
+   pg->b.in = malloc((size_t)(I > D ? I : D) * T);
+   pg->oa = malloc(maxout);
+   pg->ob = malloc(maxout);
+   if (!pg->b.x || !pg->b.a0 || !pg->b.q || !pg->b.kk || !pg->b.vv || !pg->b.att || !pg->b.xf || !pg->b.lg ||
+       !pg->b.in || !pg->oa || !pg->ob)
+      return NULL;
+   printf("pairing: second chunk's buffers %.1f MB, read-out buffers 2 x %.1f MB\n",
+          ((double)(T + 1) * D * 4 + (double)(I > D ? I : D) * 4 + (double)(T + 1) * H * hd * 4 +
+           2.0 * kvrows * KV * hd * 4 + (double)T * H * hd * 4 + (double)nl * D * 4 + (double)nl * m->V * 4 +
+           (double)(I > D ? I : D) * T) / 1e6, maxout / 1e6);
+   return pg;
+}
+
+/* the cache B shares with A (the current slot's) */
+static void
+pairing_share(struct pairing *pg, const struct bufs *a)
+{
+   pg->b.kc = a->kc;
+   pg->b.vc = a->vc;
+   pg->b.cap = a->cap;
+   pg->b.kv16 = a->kv16;
+}
+
+static struct pairing *serve_pairing;           /* --serve --pair: chunk_pair for two chunks in a row */
+
+/* --pair-test helpers: poison / hash the cache rows pos0 .. pos0+n-1 of every layer (keys and values) */
+static uint64_t
+fnv64(const void *p, size_t nbytes)
+{
+   const uint8_t *b = p;
+   uint64_t h = 1469598103934665603ULL;
+   for (size_t i = 0; i < nbytes; i++)
+      h = (h ^ b[i]) * 1099511628211ULL;
+   return h;
+}
+
+static uint64_t
+kv_rows(const struct bufs *b, int L, int KV, int hd, int pos0, int n, int poison)
+{
+   size_t es = b->kv16 ? 2 : 4, len = (size_t)n * hd * es;
+   uint64_t h = 0;
+   for (int c = 0; c < 2; c++)
+      for (int l = 0; l < L; l++)
+         for (int kh = 0; kh < KV; kh++) {
+            char *r = (char *)kv_layer(b, c ? b->vc : b->kc, l, KV, hd) + ((size_t)kh * b->cap + pos0) * hd * es;
+            if (poison)
+               memset(r, 0x7f, len);              /* fp32 3.4e38 / fp16 NaN: garbage attention if read */
+            else
+               h = h * 31 + fnv64(r, len);
+         }
+   return h;
 }
 
 /* ---- decode (2026-11-24): one token on the CPU, the float path of export_aux.py's position 0 (int8 weights x the
@@ -997,7 +1251,9 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
       maxcap = slots[i].cap > maxcap ? slots[i].cap : maxcap;
    int32_t *req = malloc((size_t)maxcap * sizeof(int32_t));
    int32_t *ids = malloc((size_t)(T + 1) * sizeof(int32_t));
+   int32_t *ids2 = malloc((size_t)(T + 1) * sizeof(int32_t));   /* --pair: the second chunk's */
    double chunk_est = 0, dec_est = 0;               /* running estimates (ms): one chunk, one decode step */
+   long npairs = 0;
    double t_start = now_ms();
    /* --ref never chunks (the CPU reference emulates the NPU's 8-bit arithmetic: slower and less exact than decode),
     * unless JB_SERVE_REF_CHUNK=1 (tests the serving loop's chunk path without the NPU) */
@@ -1021,8 +1277,8 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
       o += snprintf(sl_list + o, sizeof(sl_list) - o, "%s%d", i ? ", " : "", slots[i].cap);
    snprintf(info, sizeof(info), "{\"backend\": \"%s\", \"packs\": \"%s\", \"layers\": %d, \"dim\": %d, \"vocab\": %d, "
             "\"chunk\": %d, \"ctx\": %d, \"slots\": [%s], \"offset_chunks\": 1, \"kv16\": %d, \"head8\": %d, "
-            "\"max_s\": %.0f, \"mlock_mb\": %.0f, \"kv_files\": %d}", backend, pd, m->L, m->D, V, T, slots[0].cap,
-            sl_list, b->kv16, head_e8 != NULL, max_s, mlock_mb, kv_dir[0] != 0);
+            "\"max_s\": %.0f, \"mlock_mb\": %.0f, \"kv_files\": %d, \"pair\": %d}", backend, pd, m->L, m->D, V, T,
+            slots[0].cap, sl_list, b->kv16, head_e8 != NULL, max_s, mlock_mb, kv_dir[0] != 0, serve_pairing != NULL);
    status_write("ready %s", info);
    printf("serve: listening on %s %s\n", sock, info);
    fflush(stdout);
@@ -1183,6 +1439,40 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
             if (p0 + T + 1 > cap)                  /* near the slot's end: start earlier, recompute a few rows */
                p0 = cap - T - 1;
             int end = p0 + T + 1 < n ? p0 + T + 1 : n;   /* this chunk completes positions pos .. end-1 */
+            /* --pair (2026-12-01): this chunk and the next together (chunk_pair: one's glue while the NPU runs the
+             * other's step) when this one is full, the next is worth a chunk by the same rule, and both fit the slot
+             * without the near-end shift. Same logits and cache rows as the two chunks one after the other. */
+            if (serve_pairing && end < n && p0 + 2 * T + 1 <= cap) {
+               int segB = n - end < T ? n - end : T;
+               int useB = segB > 1 && (chunk_est > 0 && dec_est > 0 ? chunk_est < segB * dec_est : segB >= 16);
+               if (useB) {
+                  int p0B = end - 1, endB = p0B + T + 1 < n ? p0B + T + 1 : n;
+                  for (int i = 0; i <= T; i++) {
+                     ids[i] = req[p0 + i];               /* A is full: p0 + T < n */
+                     ids2[i] = p0B + i < n ? req[p0B + i] : 2;
+                  }
+                  pairing_share(serve_pairing, b);
+                  struct strm A = {.b = b, .ids = ids, .nl = 1, .r0 = T, .p0 = p0, .tp = tc, .ob = serve_pairing->oa};
+                  struct strm B = {.b = &serve_pairing->b, .ids = ids2, .nl = 1, .r0 = endB - 1 - p0B, .p0 = p0B,
+                                   .tp = tc, .ob = serve_pairing->ob};
+                  double t0 = now_ms();
+                  int rc = chunk_pair(c, m, &A, &B);
+                  if (rc) {
+                     conn_send(k, "ERR chunk failed (%d)\n", rc);
+                     failed = 1;
+                     break;
+                  }
+                  printf("serve: chunk pair at p0 = %d and %d in %.0f ms (chunk estimate %.0f ms; NPU wait %.0f, "
+                         "read-out %.0f ms)\n", p0, p0B, now_ms() - t0, chunk_est, A.t_wait + B.t_wait,
+                         A.t_ro + B.t_ro);
+                  if (endB == n)
+                     memcpy(lg, serve_pairing->b.lg, (size_t)V * sizeof(float));
+                  pos = endB;
+                  nchunk += 2;
+                  npairs++;
+                  continue;
+               }
+            }
             for (int i = 0; i <= T; i++)
                ids[i] = p0 + i < n ? req[p0 + i] : 2;     /* padding after the prompt (causal: never seen by it) */
             double t0 = now_ms();
@@ -1314,7 +1604,7 @@ int
 main(int argc, char **argv)
 {
    bool ref = true, offline = false, all = false, zero = false;
-   int repeat = 1, generate = 0, coef_check = 0, ctxn = 1024, offset_test = -1;
+   int repeat = 1, generate = 0, coef_check = 0, ctxn = 1024, offset_test = -1, pair_test = -1, pair_serve = 0;
    double max_s = 0;
    const char *teacher = NULL, *serve_sock = NULL, *slots_arg = NULL, *tokp = NULL;
    const char *pd = NULL, *auxp = NULL, *promptp = NULL, *outp = NULL, *dump = NULL;
@@ -1344,6 +1634,10 @@ main(int argc, char **argv)
          snprintf(kv_dir, sizeof(kv_dir), "%s", argv[++i]);
       else if (!strcmp(argv[i], "--offset-test") && i + 1 < argc)
          offset_test = atoi(argv[++i]);
+      else if (!strcmp(argv[i], "--pair-test") && i + 1 < argc)
+         pair_test = atoi(argv[++i]);
+      else if (!strcmp(argv[i], "--pair"))
+         pair_serve = 1;
       else if (!strcmp(argv[i], "--tokens") && i + 1 < argc)
          tokp = argv[++i];
       else if (!strcmp(argv[i], "--max-s") && i + 1 < argc)
@@ -1363,12 +1657,15 @@ main(int argc, char **argv)
       else
          promptp = argv[i];
    }
-   if (!pd || !auxp || (!promptp && !serve_sock && offset_test < 0) || (offset_test >= 0 && !tokp)) {
+   if (!pd || !auxp || (!promptp && !serve_sock && offset_test < 0 && pair_test < 0) ||
+       ((offset_test >= 0 || pair_test >= 0) && !tokp)) {
       fprintf(stderr, "usage: jb_prefill [--npu|--ref] [--readout copy|zero] [--offline] [--all] [--repeat N] [--generate N] [--teacher LOGITS] "
                       "[--dump DIR] [--out LOGITS] PACK_DIR AUX PROMPT\n"
-                      "       jb_prefill [--npu|--ref] --serve SOCKET [--ctx N | --slots N0,N1,..] [--max-s S] PACK_DIR AUX"
+                      "       jb_prefill [--npu|--ref] --serve SOCKET [--ctx N | --slots N0,N1,..] [--max-s S] [--pair] PACK_DIR AUX"
                       "  (chat engine)\n"
-                      "       jb_prefill [--npu|--ref] --offset-test P --tokens IDS.i32 PACK_DIR AUX  (offset chunk check)\n");
+                      "       jb_prefill [--npu|--ref] --offset-test P --tokens IDS.i32 PACK_DIR AUX  (offset chunk check)\n"
+                      "       jb_prefill [--npu|--ref] [--all] [--repeat N] --pair-test P --tokens IDS.i32 PACK_DIR AUX"
+                      "  (two chunks interleaved)\n");
       return 2;
    }
    static char stp[600];
@@ -1412,7 +1709,8 @@ main(int argc, char **argv)
    const int32_t *ids = idsr ? idsr->data : NULL;
    int32_t *tok = NULL;
    int ntok = 0;
-   if (offset_test >= 0) {
+   int need_tok = offset_test >= 0 ? offset_test + T + 1 : pair_test >= 0 ? pair_test + 2 * T + 1 : 0;
+   if (need_tok) {
       FILE *f = fopen(tokp, "rb");
       if (!f) {
          perror(tokp);
@@ -1427,9 +1725,9 @@ main(int argc, char **argv)
          return 2;
       }
       fclose(f);
-      if (ntok < offset_test + T + 1) {
-         fprintf(stderr, "--offset-test %d: needs %d token ids, %s has %d\n", offset_test, offset_test + T + 1, tokp,
-                 ntok);
+      if (ntok < need_tok) {
+         fprintf(stderr, "%s: needs %d token ids, %s has %d\n", offset_test >= 0 ? "--offset-test" : "--pair-test",
+                 need_tok, tokp, ntok);
          return 2;
       }
    }
@@ -1544,7 +1842,7 @@ main(int argc, char **argv)
             free(k->expected[k->out_idx[o]]);
             k->expected[k->out_idx[o]] = NULL;
          }
-         if (!ref && !offline_fill && ((!generate && !teacher && !serve_sock && offset_test < 0) || decode_coef))   /* decode from kept
+         if (!ref && !offline_fill && ((!generate && !teacher && !serve_sock && offset_test < 0 && pair_test < 0) || decode_coef))   /* decode from kept
                                                                                                   * weights: keep them */
             for (unsigned i = 0; i < k->n_t; i++)
                if (k->T[i].is_constant) {
@@ -1572,7 +1870,7 @@ main(int argc, char **argv)
 
    /* buffers: x [T+1, D] (row 0 unused: position 0 lives in the .jbp0 file), q / k / v [T+1, heads, hd] */
    size_t imax = (size_t)(I > D ? I : D) * T;
-   int nl = all || offset_test >= 0 ? T : 1;
+   int nl = all || offset_test >= 0 ? T : 1;   /* --pair-test: --all for every token's logits */
    struct bufs b = {
       .x = calloc((size_t)(T + 1) * D, sizeof(float)),
       .a0 = malloc((size_t)(I > D ? I : D) * sizeof(float)),
@@ -1586,7 +1884,7 @@ main(int argc, char **argv)
    };
    /* decode's GEMVs: int16 activations by default (135M: 56.9 -> 39.8 ms per token; teacher-forced logits vs float
     * activations KL 3e-8, top-1 100%, ppl 15.482 vs 15.481); JB_DECODE_Q16=0: float activations */
-   int dec = generate || teacher || serve_sock || offset_test >= 0;
+   int dec = generate || teacher || serve_sock || offset_test >= 0 || pair_test >= 0;
    if (dec && !(getenv("JB_DECODE_Q16") && !strcmp(getenv("JB_DECODE_Q16"), "0")))
       gemv_xq = malloc((size_t)(I > D ? I : D) * sizeof(int16_t));
    if (dec && decode_coef) {
@@ -1609,7 +1907,8 @@ main(int argc, char **argv)
             slots[i].cap = T + 1;
    }
    if (dec) {
-      b.cap = serve_sock ? slots[0].cap : offset_test >= 0 ? offset_test + T + 1 : T + 1 + generate;
+      b.cap = serve_sock ? slots[0].cap : offset_test >= 0 ? offset_test + T + 1 :
+              pair_test >= 0 ? pair_test + 2 * T + 1 : T + 1 + generate;
       /* JB_KV16=1: half-precision cache (half the attention's memory traffic; 135M teacher logits vs float KL 5e-7,
        * top-1 100%); default float (bit-identical), --serve: half unless JB_KV16=0 */
       b.kv16 = getenv("JB_KV16") ? atoi(getenv("JB_KV16")) > 0 : serve_sock != NULL;
@@ -1650,6 +1949,16 @@ main(int argc, char **argv)
       .embed = embed, .Q = Q, .Hs = Hs, .normw = normw, .inv_freq = inv_freq, .rope = rope, .steps = steps,
    };
    if (serve_sock) {
+      if (pair_serve) {                           /* the second chunk's buffers: keys / values for the largest slot */
+         int maxcap = 0;
+         for (int i = 0; i < nslots; i++)
+            maxcap = slots[i].cap > maxcap ? slots[i].cap : maxcap;
+         serve_pairing = pairing_new(&mdl, 1, maxcap);
+         if (!serve_pairing) {
+            fprintf(stderr, "--pair: out of memory\n");
+            return 2;
+         }
+      }
       char be[64];
       snprintf(be, sizeof(be), "%s%s", ref ? "cpu" : offline ? "npu-fake" : "npu", gemv_coef ? "+coef" : "");
       return chat_serve(serve_sock, max_s, &c, &mdl, &b, be, pd, slots, nslots);
@@ -1688,6 +1997,86 @@ main(int argc, char **argv)
       printf("offset-test: chunk at p0 = 0 in %.0f ms (attention %.1f ms)\n", now_ms() - t1, tc8[3]);
       cmp_logits("chunk p0=0", b.lg, ref0, T, V);
       return 0;
+   }
+   /* --pair-test P (2026-12-01): decode positions 0..P (the cached prefix); then, per repeat, chunk(A at p0 = P) and
+    * chunk(B at P + T) one after the other, and the same two as chunk_pair(): the pair's logits (hashes) and cache rows
+    * P+1..P+2T must be bit-identical to the serial run's. Those rows and the logits are poisoned before each run, so B
+    * only passes if the pair stored A's keys / values before B read them. */
+   if (pair_test >= 0) {
+      int P = pair_test;
+      struct dbufs d = dbufs_new(&mdl);
+      double tq[4] = {0}, g0 = now_ms();
+      gemv_ms = 0;
+      for (int pos = 0; pos <= P; pos++)
+         decode_step(&mdl, &b, &d, pos, tok[pos], NULL, tq);
+      printf("pair-test: positions 0..%d decoded in %.0f ms (kv16 %d); chunks at p0 = %d and %d, %d logits row%s each\n",
+             P, now_ms() - g0, b.kv16, P, P + T, nl, nl > 1 ? "s" : "");
+      struct pairing *pg = pairing_new(&mdl, nl, b.cap);
+      if (!pg) {
+         fprintf(stderr, "pair-test: out of memory\n");
+         return 2;
+      }
+      pairing_share(pg, &b);
+      struct bufs b2 = pg->b;                     /* B: its own activations, the same cache */
+      int8_t *obA = pg->oa, *obB = pg->ob;
+      const int r0 = nl > 1 ? 1 : 0;
+      const size_t lgb = (size_t)nl * V * sizeof(float);
+      int fails = 0;
+      for (int rep = 0; rep < repeat; rep++) {
+         double tA[8] = {0}, tB[8] = {0}, pA[8] = {0}, pB[8] = {0};
+         kv_rows(&b, L, KV, hd, P + 1, 2 * T, 1);
+         memset(b.lg, 0xff, lgb);
+         memset(b2.lg, 0xff, lgb);
+         double t0 = now_ms();
+         int rc = chunk(&c, &mdl, &b, NULL, tok + P, nl, r0, P, NULL, tA);
+         if (!rc)
+            rc = chunk(&c, &mdl, &b2, NULL, tok + P + T, nl, r0, P + T, NULL, tB);
+         if (rc)
+            return rc;
+         double ws = now_ms() - t0;
+         uint64_t sA = fnv64(b.lg, lgb), sB = fnv64(b2.lg, lgb), sK = kv_rows(&b, L, KV, hd, P + 1, 2 * T, 0);
+         int argA = argmax_f32(b.lg + (size_t)(nl - 1) * V, V), argB = argmax_f32(b2.lg + (size_t)(nl - 1) * V, V);
+
+         kv_rows(&b, L, KV, hd, P + 1, 2 * T, 1);
+         memset(b.lg, 0xff, lgb);
+         memset(b2.lg, 0xff, lgb);
+         struct strm A = {.b = &b, .ids = tok + P, .nl = nl, .r0 = r0, .p0 = P, .tp = pA, .ob = obA};
+         struct strm B = {.b = &b2, .ids = tok + P + T, .nl = nl, .r0 = r0, .p0 = P + T, .tp = pB, .ob = obB};
+         t0 = now_ms();
+         rc = chunk_pair(&c, &mdl, &A, &B);
+         if (rc)
+            return rc;
+         double wp = now_ms() - t0;
+         uint64_t qA = fnv64(b.lg, lgb), qB = fnv64(b2.lg, lgb), qK = kv_rows(&b, L, KV, hd, P + 1, 2 * T, 0);
+         int same = qA == sA && qB == sB && qK == sK;
+         double gs = 0, gp = 0;
+         for (int k = 0; k < 8; k++) {
+            gs += tA[k] + tB[k];
+            gp += pA[k] + pB[k];
+         }
+         double wait = A.t_wait + B.t_wait, ro = A.t_ro + B.t_ro, inv = A.t_inv + B.t_inv;
+         printf("pair %d/%d: serial %.1f ms (glue %.1f), paired %.1f ms (glue %.1f, NPU wait %.1f, read-out %.1f, "
+                "submit %.1f) = %.2fx; logits A %016llx B %016llx, cache rows %016llx: %s; argmax %d / %d\n",
+                rep + 1, repeat, ws, gs, wp, gp, wait, ro, inv, ws / wp, (unsigned long long)qA, (unsigned long long)qB,
+                (unsigned long long)qK, same ? "IDENTICAL to serial" : "DIFFERENT from serial", argA, argB);
+         printf("{\"rep\": %d, \"serial_ms\": %.1f, \"pair_ms\": %.1f, \"speedup\": %.3f, \"glue_serial_ms\": %.1f, "
+                "\"glue_pair_ms\": %.1f, \"wait_ms\": %.1f, \"readout_ms\": %.1f, \"submit_ms\": %.1f, \"identical\": %s, "
+                "\"logits_a\": \"%016llx\", \"logits_b\": \"%016llx\", \"cache\": \"%016llx\", \"total_ms\": %.1f}\n",
+                rep, ws, wp, ws / wp, gs, gp, wait, ro, inv, same ? "true" : "false", (unsigned long long)qA,
+                (unsigned long long)qB, (unsigned long long)qK, now_ms() - t_start);
+         fflush(stdout);
+         if (!same) {
+            if (qA != sA)
+               printf("pair-test: A's logits differ (serial %016llx)\n", (unsigned long long)sA);
+            if (qB != sB)
+               printf("pair-test: B's logits differ (serial %016llx)\n", (unsigned long long)sB);
+            if (qK != sK)
+               printf("pair-test: cache rows differ (serial %016llx)\n", (unsigned long long)sK);
+            fails++;
+            break;
+         }
+      }
+      return fails ? 4 : 0;
    }
    /* --repeat N: the same chunk N times in this process (steady state: the first pays page-ins of the mapped
     * embeddings and first touches of the NPU buffers); every repeat's logits must equal the first's */

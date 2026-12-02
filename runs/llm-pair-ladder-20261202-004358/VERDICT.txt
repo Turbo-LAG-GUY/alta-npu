@@ -1,0 +1,17 @@
+2026-12-02 llm/l3/pair-ladder.sh, jb_prefill 1bbe0063 (chunk_pair, two 256-token chunks interleaved), Jordan's OK.
+ALL 6 RUNGS PASSED, kernel warnings 0: pair = serial bit for bit on the NPU (logits + cache rows; Q1/Q2 every logits
+row; Q5 1.7B offset pair at P = 300); --serve --pair generated the same ids as --serve (Q6, 2 pairs used).
+TIMING (two chunks, serial -> paired):
+- 135M (Q3, 5 repeats, all clean): 1100-1306 -> 933-969 ms, median 1.24x.
+- 1.7B (Q4): ONLY repeat 3 is clean: 5934 -> 4302 ms = 1.38x. Repeats 1-2 were swap-bound (load left ~930 MB free;
+  serial 43.5 s / 35.6 s). timing.txt's "3.94x" is the median of repeats 2-3 and is WRONG: ignore it.
+- 1.7B offset P = 300 (Q5, 1 repeat, right after 78 s of decode in tight memory): 15.4 -> 28.6 s (paired glue 25.2 s vs
+  12.1 s). Not trusted either way; needs a clean rerun (--repeat 3 with ~2.5 GB free).
+- --serve 135M (Q6): 400-token prompt 1242 -> 1001 ms (1.24x); 600-token 3984 -> 1951 ms (the single server's first
+  request included its cold start: not a fair comparison).
+Q5 cause (memwatch-data/memwatch-20261201-224256-c27bdf87.csv, up 10400-10486 = from the end of its decode to the
+process exit): swap-in 1000-4100 pages/s, major faults up to 5900/s, up to 18 processes blocked, MemAvailable ~510-890
+MB; memwatch events.log: danger 00:50:56, thrashing 00:52:37 -> ok 00:54:05 (exit). Both its serial and paired runs
+were measured while thrashing: the 0.54x says nothing about pairing.
+CORRECTION (2026-12-02, runs/llm-pair-timing-1p7b-20261202-012441/VERDICT.txt): Q4 rep 3's serial part ran with 781
+swap-ins/s, so its 1.38x is flattered too. Clean 1.7B: 1.14-1.17x at P = 300; ~1.15-1.2x at P = 0.

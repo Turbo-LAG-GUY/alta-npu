@@ -1,0 +1,23 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend ref (CPU int8)
+loading layer 0 / 30 (0 ms, MemAvailable 1277 MB)
+loading layer 2 / 30 (183 ms, MemAvailable 1262 MB)
+loading layer 4 / 30 (395 ms, MemAvailable 1255 MB)
+loading layer 6 / 30 (583 ms, MemAvailable 1247 MB)
+loading layer 8 / 30 (773 ms, MemAvailable 1233 MB)
+loading layer 10 / 30 (956 ms, MemAvailable 1226 MB)
+loading layer 12 / 30 (1157 ms, MemAvailable 1218 MB)
+loading layer 14 / 30 (1351 ms, MemAvailable 1211 MB)
+loading layer 16 / 30 (1551 ms, MemAvailable 1201 MB)
+loading layer 18 / 30 (1744 ms, MemAvailable 1173 MB)
+loading layer 20 / 30 (1941 ms, MemAvailable 1185 MB)
+loading layer 22 / 30 (2143 ms, MemAvailable 1167 MB)
+loading layer 24 / 30 (2339 ms, MemAvailable 1147 MB)
+loading layer 26 / 30 (2542 ms, MemAvailable 1131 MB)
+loading layer 28 / 30 (2732 ms, MemAvailable 1134 MB)
+loaded 120 steps in 2923 ms
+pair-test: positions 0..0 decoded in 50 ms (kv16 0); chunks at p0 = 0 and 256, 256 logits rows each
+pairing: second chunk's buffers 53.9 MB, read-out buffers 2 x 0.8 MB
+pair 1/2: serial 12095.2 ms (glue 3229.2), paired 11633.7 ms (glue 3135.7, NPU wait 0.0, read-out 0.0, submit 0.0) = 1.04x; logits A 8a0f7605f554b486 B b6115caf4d3c9009, cache rows 4d7a060ee894b226: IDENTICAL to serial; argmax 269 / 284
+{"rep": 0, "serial_ms": 12095.2, "pair_ms": 11633.7, "speedup": 1.040, "glue_serial_ms": 3229.2, "glue_pair_ms": 3135.7, "wait_ms": 0.0, "readout_ms": 0.0, "submit_ms": 0.0, "identical": true, "logits_a": "8a0f7605f554b486", "logits_b": "b6115caf4d3c9009", "cache": "4d7a060ee894b226", "total_ms": 27621.7}
+pair 2/2: serial 12157.5 ms (glue 3296.4), paired 11857.5 ms (glue 3089.9, NPU wait 0.0, read-out 0.0, submit 0.0) = 1.03x; logits A 8a0f7605f554b486 B b6115caf4d3c9009, cache rows 4d7a060ee894b226: IDENTICAL to serial; argmax 269 / 284
+{"rep": 1, "serial_ms": 12157.5, "pair_ms": 11857.5, "speedup": 1.025, "glue_serial_ms": 3296.4, "glue_pair_ms": 3089.9, "wait_ms": 0.0, "readout_ms": 0.0, "submit_ms": 0.0, "identical": true, "logits_a": "8a0f7605f554b486", "logits_b": "b6115caf4d3c9009", "cache": "4d7a060ee894b226", "total_ms": 52480.5}

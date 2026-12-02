@@ -1,0 +1,32 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 30 (0 ms, MemAvailable 2050 MB)
+loading layer 2 / 30 (364 ms, MemAvailable 2040 MB)
+loading layer 4 / 30 (709 ms, MemAvailable 2034 MB)
+loading layer 6 / 30 (1060 ms, MemAvailable 2027 MB)
+loading layer 8 / 30 (1408 ms, MemAvailable 2019 MB)
+loading layer 10 / 30 (1753 ms, MemAvailable 2013 MB)
+loading layer 12 / 30 (2101 ms, MemAvailable 2006 MB)
+loading layer 14 / 30 (2454 ms, MemAvailable 1998 MB)
+loading layer 16 / 30 (2804 ms, MemAvailable 1992 MB)
+loading layer 18 / 30 (3149 ms, MemAvailable 1985 MB)
+loading layer 20 / 30 (3501 ms, MemAvailable 1977 MB)
+loading layer 22 / 30 (3861 ms, MemAvailable 1973 MB)
+loading layer 24 / 30 (4224 ms, MemAvailable 1964 MB)
+loading layer 26 / 30 (4578 ms, MemAvailable 1957 MB)
+loading layer 28 / 30 (4929 ms, MemAvailable 1949 MB)
+loaded + compiled 120 steps in 5295 ms
+slot 0: 1024 positions, 23.6 MB of keys + values
+slot 1: 600 positions, 13.8 MB of keys + values
+mlock: 39.0 MB of the engine's own memory locked (limit 494 MB) in 14 ms
+pairing: second chunk's buffers 3.9 MB, read-out buffers 2 x 0.8 MB
+serve: listening on /home/jordan/alta-npu/runs/llm-pair-ladder-20261202-004358/Q6-135m-serve-pair.sock {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-135m", "layers": 30, "dim": 576, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 600], "offset_chunks": 1, "kv16": 1, "head8": 0, "max_s": 600, "mlock_mb": 39, "kv_files": 0, "pair": 1}
+serve: client connected
+serve: chunk pair at p0 = 0 and 256 in 1081 ms (chunk estimate 0 ms; NPU wait 50, read-out 75 ms)
+serve: slot 0 prompt 600 tokens (600 new: 3 chunks, 1 decode steps, npu-chunk+decode) 1951 ms; 12 generated, 36.4 ms per token (length)
+serve: chunk pair at p0 = 0 and 256 in 977 ms (chunk estimate 849 ms; NPU wait 45, read-out 74 ms)
+serve: slot 1 prompt 400 tokens (400 new: 2 chunks, 1 decode steps, npu-chunk+decode) 1001 ms; 12 generated, 34.6 ms per token (length)
+serve: slot 1 prompt 590 tokens (187 new: 1 chunks, 0 decode steps, npu-chunk) 737 ms; 11 generated, 32.5 ms per token (context)
+serve: slot 0 prompt 652 tokens (40 new: 1 chunks, 0 decode steps, npu-chunk) 946 ms; 12 generated, 44.4 ms per token (length)
+serve: client gone
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261202-005441-Q6-135m-serve-pair

@@ -103,6 +103,10 @@ stay small per process (`proc_max_kib`), and show up in the AXI SRAM Monitor.
   unchanged. **Jordan 2026-12-01: "we could try it again but only after the compaction mechanism finishes"** (taken as
   the chat compaction / select work of the chat-select session). Build offline first (fake NPU, logits bit-identical
   to the serial engine), then a ladder with his OK.
+  **Jordan later on 12-01: "Nice now let's get back to that NPU 128 CPU 128 PS3 split idea" -> STARTED.** Built as
+  chunk_pair() in llm/l3/jb_prefill.c (256 + 256, the proven packs; each stream copies its outputs into its own buffer).
+  Status, files and the offline results: llm/DESIGN.md, the "2026-12-01/02, STARTED" bullet. NPU ladder
+  llm/l3/pair-ladder.sh waits for his OK.
 - **DMA engine (Jordan: "this SOC should have a dma system").** Every bus master has its own DMA (NPU, Mali, video,
   eMMC, USB, audio), but Linux registers no general memory-to-memory channel (/sys/class/dma empty, CONFIG_DMA_ENGINE=y).
   Two candidates found:

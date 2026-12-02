@@ -97,6 +97,45 @@ plus measurements on this board.
   read-out of a step the NPU reruns for the other chunk needs a second buffer or a copy. Model: 1.7B 1.4-1.6x for
   turns of >= 512 new tokens, 135M 10-20%. Details + the crypto-engine DMA candidate:
   research/axi-sram-consumers/HANDOFF.md "2026-12-01".
+- **2026-12-01/02, STARTED (Jordan: "Nice now let's get back to that NPU 128 CPU 128 PS3 split idea"): paired chunks
+  in llm/l3/jb_prefill.c**, offline only so far (the app's binary untouched).
+  - chunk() split into seg(m, strm, i) = the glue between NPU steps i-1 and i, run straight through (same operation
+    order); struct strm = one chunk's state (bufs, ids, p0, lv/flip, its own read-out buffer, fence, times).
+  - chunk_pair(c, m, A, B): B = the chunk at A.p0 + T. NPU order A_0 B_0 A_1 B_1 ...; the CPU does A's glue while the
+    NPU runs B's step and vice versa (step_submit = invoke + flush into the stream's fence, step_finish = fence wait +
+    ml_subgraph_read_output into the stream's buffer: a copy, because the other stream reruns the same subgraph next and
+    ETNA_ML_SHARE_TENSORS shares buffers). B's attention at layer l reads A's rows of layer l from the cache (kv_load),
+    stored by A's glue first, so it is bit-identical to chunk(A) then chunk(B).
+  - Starts with 256 + 256 (the proven packs); the 128 + 128 split waits until the 11-24 hang
+    (incidents/2026-11-24-0407-LLMH-H2-half-128) is understood. Same scheduler either way.
+  - --pair-test P --tokens IDS.i32 [--all] [--repeat N]: decode 0..P, then serial vs paired, logits + cache rows
+    poisoned before each run and hashed. --serve --pair: the server's prompt loop pairs two chunks when both fit the
+    slot without the near-end shift and the second is worth a chunk; info JSON "pair": 1. Off by default.
+  - Offline (llm/l3/pair-offline.sh, runs/offline-pair-135m-*): serial path = d56b97d3 (ref logits, both read-outs with
+    fill, all 121 fake submits byte-identical when run with the same env); pair = serial at P = 0 and 300 on --ref and
+    on the fake NPU (fill), same hashes; the paired fake submits are exactly the serial ones, A_i B_i interleaved.
+    Offline times mean nothing (fake NPU = instant). NPU: llm/l3/pair-ladder.sh, needs Jordan's OK.
+  - 2026-12-02: offline 16/16 PASS (runs/offline-pair-135m-20261202-000252) incl. P5/P6 = the app's settings (fp16
+    cache; --readout zero serial chunks + the pair's copies in one process) and llm/l3/serve-pair-offline.sh (--serve
+    --pair on --ref: generated ids identical, 2 pairs used). Binary pinned: npu-llm/bin/jb_prefill-1bbe0063 (source
+    llm/l3/jb_prefill-1bbe0063.c). 1.7B offline (--ref) NOT done: the memwatch guard killed it twice while loading
+    (board thrashing: another session's C++ build + Ghidra); rerun with ~2.5 GB free, or let the ladder's Q4/Q5 check it.
+  - **2026-12-02 NPU PASS 6/6 (pair-ladder, Jordan's OK, runs/llm-pair-ladder-20261202-004358, VERDICT.txt):** pair =
+    serial bit for bit on the NPU (135M P 0/300 every logits row, 1.7B P 0 x3 and P 300), --serve --pair same ids (2
+    pairs), 0 kernel warnings. Clean timing, two chunks: 135M 1.10-1.31 -> 0.93-0.97 s (median 1.24x); 1.7B 5.93 ->
+    4.30 s = 1.38x (Q4 repeat 3; repeats 1-2 and all of Q5 swap-bound: timing.txt's "3.94x" and Q5's "0.54x" are
+    invalid, memwatch shows 1000-4000 swap-ins/s during them). Server, 400-token prompt: 1242 -> 1001 ms.
+    Next: a clean 1.7B timing (P 0 and 300, --repeat 3, ~2.5 GB free); switching Alta Chat to 1bbe0063 + --pair is
+    Jordan's call (chat/engine.py: ENGINE + "--pair").
+  - **2026-12-02 clean 1.7B timing (llm/l3/pair-timing-1p7b.sh, runs/llm-pair-timing-1p7b-20261202-012441/VERDICT.txt):
+    the 1.38x above was NOT clean** (its serial part ran at 781 swap-ins/s). Clean: P = 300 6.62/6.76 -> 5.81/5.79 s =
+    1.14x / 1.17x; P = 0 ~5.2 -> ~4.3-4.5 s, ~1.15-1.2x (no fully clean repeat with ~2.1 GB free). All 8 bit-identical.
+    Why not 1.4-1.6x: with the app's env (no OMP_WAIT_POLICY=active) glue ~1.65 s per chunk (2.4 at P 300) vs NPU
+    ~0.95 s: glue-bound, and ~0.9 s per pair stays serial (read-out copies 0.33, waiting on the NPU 0.44 = per-step
+    imbalance, submits 0.11); glue ~3% slower beside the NPU. Levers: faster glue (helps both), reorder glue to cut the
+    0.44 s wait, a second output-buffer set for the 0.33 s copies. 135M stays 1.24x (Q3, memory not an issue there).
+  - **2026-12-02 Jordan: "Turn on --pair in Alta Chat" -> chat/engine.py ENGINE = jb_prefill-1bbe0063, PAIR = True**
+    (NPU backend adds --pair; revert: PAIR = False, or ENGINE back to d56b97d3). First chat session on it not yet run.
 
 ## Resume here (2026-11-22: WHY wider jobs are slower; read before the evening section below)
 - **Cause found (CPU only, from the driver source + the offline runs' ML_DBG lines; no NPU job):** Mesa's NN config

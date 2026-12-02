@@ -1,0 +1,16 @@
+PASS S1 ref = d56b97d3 ref
+PASS S2 fill copy = ref
+PASS S2 fill zero = ref
+PASS S3 fake copy = d56b97d3 new-copy
+PASS S3 121 fake submits byte-identical to d56b97d3
+PASS P1 ref pair P=0 = serial
+PASS P2 fake NPU + fill pair P=0 = serial
+PASS P2 hashes = P1 (fake NPU path = CPU reference)
+PASS P3 ref pair P=300 = serial
+PASS P4 fake NPU + fill pair P=300 = serial
+PASS P4 hashes = P3
+PASS serve --pair = single (2 pairs)
+PASS P5 ref pair P=300 kv16 = serial
+PASS P6 fake NPU + fill, kv16, --readout zero, pair P=300 = serial
+PASS P6 hashes = P5
+PASS serve --pair (see above)

@@ -1,0 +1,27 @@
+12727.86 int8 head: 100.7 MB built in 3062 ms (bf16 table pages dropped)
+12727.87 jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+12727.87 /dev/dri/renderD128: etnaviv
+12727.87 loading layer 0 / 24 (0 ms, MemAvailable 2292 MB)
+12727.88 loading layer 2 / 24 (5243 ms, MemAvailable 2026 MB)
+12727.88 loading layer 4 / 24 (10426 ms, MemAvailable 1889 MB)
+12727.89 loading layer 6 / 24 (15610 ms, MemAvailable 1760 MB)
+12727.89 loading layer 8 / 24 (20842 ms, MemAvailable 1636 MB)
+12727.89 loading layer 10 / 24 (26047 ms, MemAvailable 1487 MB)
+12727.90 loading layer 12 / 24 (31293 ms, MemAvailable 1348 MB)
+12727.90 loading layer 14 / 24 (36571 ms, MemAvailable 1175 MB)
+12727.91 loading layer 16 / 24 (41870 ms, MemAvailable 1161 MB)
+12727.91 loading layer 18 / 24 (47189 ms, MemAvailable 973 MB)
+12727.91 loading layer 20 / 24 (52592 ms, MemAvailable 989 MB)
+12727.92 loading layer 22 / 24 (57974 ms, MemAvailable 809 MB)
+12727.92 loaded + compiled 96 steps in 63297 ms
+12727.93 pair-test: positions 0..300 decoded in 79111 ms (kv16 1); chunks at p0 = 300 and 556, 1 logits row each
+12727.93 pairing: second chunk's buffers 22.0 MB, read-out buffers 2 x 4.2 MB
+12727.94 pair 1/4: serial 9147.9 ms (glue 7185.1), paired 6083.8 ms (glue 5168.7, NPU wait 468.0, read-out 329.7, submit 114.9) = 1.50x; logits A 72680b14b106d474 B c671d23bd685cd84, cache rows 217eefa6c5d67f77: IDENTICAL to serial; argmax 634 / 260
+12727.94 {"rep": 0, "serial_ms": 9147.9, "pair_ms": 6083.8, "speedup": 1.504, "glue_serial_ms": 7185.1, "glue_pair_ms": 5168.7, "wait_ms": 468.0, "readout_ms": 329.7, "submit_ms": 114.9, "identical": true, "logits_a": "72680b14b106d474", "logits_b": "c671d23bd685cd84", "cache": "217eefa6c5d67f77", "total_ms": 161834.5}
+12727.95 pair 2/4: serial 6758.2 ms (glue 4847.2), paired 5913.9 ms (glue 5038.3, NPU wait 435.5, read-out 323.9, submit 113.8) = 1.14x; logits A 72680b14b106d474 B c671d23bd685cd84, cache rows 217eefa6c5d67f77: IDENTICAL to serial; argmax 634 / 260
+12727.95 {"rep": 1, "serial_ms": 6758.2, "pair_ms": 5913.9, "speedup": 1.143, "glue_serial_ms": 4847.2, "glue_pair_ms": 5038.3, "wait_ms": 435.5, "readout_ms": 323.9, "submit_ms": 113.8, "identical": true, "logits_a": "72680b14b106d474", "logits_b": "c671d23bd685cd84", "cache": "217eefa6c5d67f77", "total_ms": 175141.0}
+12727.96 pair 3/4: serial 6620.5 ms (glue 4758.3), paired 5806.5 ms (glue 4910.1, NPU wait 437.7, read-out 346.3, submit 110.0) = 1.14x; logits A 72680b14b106d474 B c671d23bd685cd84, cache rows 217eefa6c5d67f77: IDENTICAL to serial; argmax 634 / 260
+12727.96 {"rep": 2, "serial_ms": 6620.5, "pair_ms": 5806.5, "speedup": 1.140, "glue_serial_ms": 4758.3, "glue_pair_ms": 4910.1, "wait_ms": 437.7, "readout_ms": 346.3, "submit_ms": 110.0, "identical": true, "logits_a": "72680b14b106d474", "logits_b": "c671d23bd685cd84", "cache": "217eefa6c5d67f77", "total_ms": 188182.1}
+12727.97 pair 4/4: serial 6758.4 ms (glue 4905.1), paired 5785.0 ms (glue 4890.8, NPU wait 450.2, read-out 329.3, submit 112.3) = 1.17x; logits A 72680b14b106d474 B c671d23bd685cd84, cache rows 217eefa6c5d67f77: IDENTICAL to serial; argmax 634 / 260
+12727.97 {"rep": 3, "serial_ms": 6758.4, "pair_ms": 5785.0, "speedup": 1.168, "glue_serial_ms": 4905.1, "glue_pair_ms": 4890.8, "wait_ms": 450.2, "readout_ms": 329.3, "submit_ms": 112.3, "identical": true, "logits_a": "72680b14b106d474", "logits_b": "c671d23bd685cd84", "cache": "217eefa6c5d67f77", "total_ms": 201339.5}
+12727.97 npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261202-012745-T2-1p7b-pair300

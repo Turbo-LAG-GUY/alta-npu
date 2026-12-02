@@ -1,0 +1,31 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 30 (0 ms, MemAvailable 1792 MB)
+loading layer 2 / 30 (356 ms, MemAvailable 1777 MB)
+loading layer 4 / 30 (706 ms, MemAvailable 1769 MB)
+loading layer 6 / 30 (1059 ms, MemAvailable 1761 MB)
+loading layer 8 / 30 (1400 ms, MemAvailable 1762 MB)
+loading layer 10 / 30 (1746 ms, MemAvailable 1753 MB)
+loading layer 12 / 30 (2098 ms, MemAvailable 1745 MB)
+loading layer 14 / 30 (2452 ms, MemAvailable 1736 MB)
+loading layer 16 / 30 (2811 ms, MemAvailable 1729 MB)
+loading layer 18 / 30 (3171 ms, MemAvailable 1718 MB)
+loading layer 20 / 30 (3526 ms, MemAvailable 1712 MB)
+loading layer 22 / 30 (3882 ms, MemAvailable 1703 MB)
+loading layer 24 / 30 (4248 ms, MemAvailable 1697 MB)
+loading layer 26 / 30 (4602 ms, MemAvailable 1690 MB)
+loading layer 28 / 30 (4950 ms, MemAvailable 1681 MB)
+loaded + compiled 120 steps in 5308 ms
+pair-test: positions 0..0 decoded in 25 ms (kv16 1); chunks at p0 = 0 and 256, 1 logits row each
+pairing: second chunk's buffers 3.2 MB, read-out buffers 2 x 0.8 MB
+pair 1/5: serial 1188.4 ms (glue 868.3), paired 969.1 ms (glue 801.0, NPU wait 50.1, read-out 74.0, submit 41.6) = 1.23x; logits A 6d53bd87a5069410 B 8e66635b133d49b6, cache rows 910cfc9b3288567f: IDENTICAL to serial; argmax 1195 / 284
+{"rep": 0, "serial_ms": 1188.4, "pair_ms": 969.1, "speedup": 1.226, "glue_serial_ms": 868.3, "glue_pair_ms": 801.0, "wait_ms": 50.1, "readout_ms": 74.0, "submit_ms": 41.6, "identical": true, "logits_a": "6d53bd87a5069410", "logits_b": "8e66635b133d49b6", "cache": "910cfc9b3288567f", "total_ms": 7577.7}
+pair 2/5: serial 1306.0 ms (glue 980.5), paired 939.6 ms (glue 777.0, NPU wait 46.7, read-out 69.9, submit 43.7) = 1.39x; logits A 6d53bd87a5069410 B 8e66635b133d49b6, cache rows 910cfc9b3288567f: IDENTICAL to serial; argmax 1195 / 284
+{"rep": 1, "serial_ms": 1306.0, "pair_ms": 939.6, "speedup": 1.390, "glue_serial_ms": 980.5, "glue_pair_ms": 777.0, "wait_ms": 46.7, "readout_ms": 69.9, "submit_ms": 43.7, "identical": true, "logits_a": "6d53bd87a5069410", "logits_b": "8e66635b133d49b6", "cache": "910cfc9b3288567f", "total_ms": 9897.8}
+pair 3/5: serial 1132.3 ms (glue 827.4), paired 937.3 ms (glue 780.5, NPU wait 41.3, read-out 73.0, submit 40.1) = 1.21x; logits A 6d53bd87a5069410 B 8e66635b133d49b6, cache rows 910cfc9b3288567f: IDENTICAL to serial; argmax 1195 / 284
+{"rep": 2, "serial_ms": 1132.3, "pair_ms": 937.3, "speedup": 1.208, "glue_serial_ms": 827.4, "glue_pair_ms": 780.5, "wait_ms": 41.3, "readout_ms": 73.0, "submit_ms": 40.1, "identical": true, "logits_a": "6d53bd87a5069410", "logits_b": "8e66635b133d49b6", "cache": "910cfc9b3288567f", "total_ms": 12041.1}
+pair 4/5: serial 1100.9 ms (glue 806.7), paired 933.2 ms (glue 769.1, NPU wait 48.5, read-out 72.2, submit 41.2) = 1.18x; logits A 6d53bd87a5069410 B 8e66635b133d49b6, cache rows 910cfc9b3288567f: IDENTICAL to serial; argmax 1195 / 284
+{"rep": 3, "serial_ms": 1100.9, "pair_ms": 933.2, "speedup": 1.180, "glue_serial_ms": 806.7, "glue_pair_ms": 769.1, "wait_ms": 48.5, "readout_ms": 72.2, "submit_ms": 41.2, "identical": true, "logits_a": "6d53bd87a5069410", "logits_b": "8e66635b133d49b6", "cache": "910cfc9b3288567f", "total_ms": 14150.3}
+pair 5/5: serial 1194.6 ms (glue 892.6), paired 966.4 ms (glue 808.7, NPU wait 44.0, read-out 70.2, submit 41.3) = 1.24x; logits A 6d53bd87a5069410 B 8e66635b133d49b6, cache rows 910cfc9b3288567f: IDENTICAL to serial; argmax 1195 / 284
+{"rep": 4, "serial_ms": 1194.6, "pair_ms": 966.4, "speedup": 1.236, "glue_serial_ms": 892.6, "glue_pair_ms": 808.7, "wait_ms": 44.0, "readout_ms": 70.2, "submit_ms": 41.3, "identical": true, "logits_a": "6d53bd87a5069410", "logits_b": "8e66635b133d49b6", "cache": "910cfc9b3288567f", "total_ms": 16386.4}
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261202-004517-Q3-135m-pair0-time

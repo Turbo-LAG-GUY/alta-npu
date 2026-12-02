@@ -1,0 +1,16 @@
+2026-12-02 llm/l3/pair-timing-1p7b.sh, jb_prefill 1bbe0063, 1.7B, Jordan's OK ("Closed Ghidra, run the clean 1.7B timing").
+CORRECTNESS: all 8 repeats pair = serial bit for bit, 0 kernel warnings.
+timing.txt's CLEAN / swap-bound labels are WRONG: npu-run passes the engine's output on only when it exits, so every
+repeat got the same uptime stamp. Redone by placing each repeat at npu-run's start (meta.txt) + its own total_ms,
+against memwatchd's per-second samples (swap-ins/s, seconds with a process blocked), serial and paired part apart:
+  T1 P=0   rep 0: 5194 -> 4500 ms 1.15x (serial clean 18/s; paired 412/s)       rep 1: swap-bound (29 s serial)
+           rep 2: 9766 -> 6700 (1621/s)  rep 3: 7394 -> 4651 (830/s serial)       -> no fully clean P=0 repeat
+  T2 P=300 rep 2: 6620 -> 5806 ms = 1.14x CLEAN   rep 3: 6758 -> 5785 ms = 1.17x CLEAN   (rep 1 1.14x, serial 144/s)
+Also redone for pair-ladder Q4: its "clean" rep 2 (5934 -> 4302, 1.38x) had 781 swap-ins/s in the serial part: the
+1.38x was flattered by a swap-slowed serial run. Best estimate at P=0: serial ~5.2 s, paired ~4.3-4.5 s = ~1.15-1.2x.
+WHY ONLY ~1.15-1.2x (my model said 1.4-1.6x): with the app's env (no OMP_WAIT_POLICY=active) the glue is ~1.65 s per
+chunk at P=0 (2.4 s at P=300) against ~0.95 s of NPU per chunk, so at most the NPU part can hide, and ~0.9 s per pair
+stays serial: read-out copies 0.33 s, CPU waiting on the NPU 0.44 s (per-step imbalance), submits 0.11 s; the glue also
+runs ~3% slower beside the NPU (shared DDR). paired ~= glue + 0.9 s; serial = glue + ~1.9 s.
+Biggest levers now: the glue itself (both modes); the 0.44 s wait (reorder the glue across steps); the 0.33 s copies
+(only with a second set of output buffers).

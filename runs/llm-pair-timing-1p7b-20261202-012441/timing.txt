@@ -1,0 +1,10 @@
+T1-1p7b-pair0 rep 0: serial   5194.5  paired   4500.1 ms = 1.15x  swap-in 144/s, blocked 2 s -> swap-bound
+T1-1p7b-pair0 rep 1: serial  29447.4  paired   9288.1 ms = 3.17x  swap-in 1294/s, blocked 18 s -> swap-bound
+T1-1p7b-pair0 rep 2: serial   9766.2  paired   6700.0 ms = 1.46x  swap-in 440/s, blocked 6 s -> swap-bound
+T1-1p7b-pair0 rep 3: serial   7393.9  paired   4650.9 ms = 1.59x  swap-in 522/s, blocked 4 s -> swap-bound
+T1-1p7b-pair0: NO clean repeat (all swap-bound)
+T2-1p7b-pair300 rep 0: serial   9147.9  paired   6083.8 ms = 1.50x  swap-in 81/s, blocked 0 s -> swap-bound
+T2-1p7b-pair300 rep 1: serial   6758.2  paired   5913.9 ms = 1.14x  swap-in 93/s, blocked 0 s -> swap-bound
+T2-1p7b-pair300 rep 2: serial   6620.5  paired   5806.5 ms = 1.14x  swap-in 93/s, blocked 0 s -> swap-bound
+T2-1p7b-pair300 rep 3: serial   6758.4  paired   5785.0 ms = 1.17x  swap-in 93/s, blocked 0 s -> swap-bound
+T2-1p7b-pair300: NO clean repeat (all swap-bound)

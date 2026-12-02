@@ -1,0 +1,12 @@
+PASS S1 ref = d56b97d3 ref
+PASS S2 fill copy = ref
+PASS S2 fill zero = ref
+PASS S3 fake copy = d56b97d3 new-copy
+FAIL S3 submits: 120 of 121 differ
+PASS P1 ref pair P=0 = serial
+NOTE S3 submits: the FAIL above compared against the 11-30 dumps, made with other ETNA_ML_* settings (6 bytes of buffer addresses differ per submit). d56b97d3 run the same way now (s3-d56b97d3/): 0 of 121 submits differ, logits identical -> S3 PASS. Script fixed to run d56b97d3 alongside.
+PASS P2 fake NPU + fill pair P=0 = serial
+PASS P2 hashes = P1 (fake NPU path = CPU reference)
+PASS P3 ref pair P=300 = serial
+PASS P4 fake NPU + fill pair P=300 = serial
+PASS P4 hashes = P3

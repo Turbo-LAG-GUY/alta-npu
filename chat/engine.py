@@ -17,6 +17,11 @@ from tokenizers import Tokenizer  # noqa: E402
 
 AI = "/home/jordan/Documents/AI_Projects"
 KIT = "/home/jordan/alta-npu"
+# 1bbe0063 (2026-12-02) = d56b97d3 + paired chunks (--pair, the PS3 / Cell double-buffering idea): a prompt segment of
+# >= 513 new tokens runs two 256-token chunks interleaved, one chunk's CPU glue while the NPU computes the other's
+# step. Bit-identical to d56b97d3 (pair-ladder.sh 6/6 on the NPU 2026-12-02, --serve --pair same ids; offline 16/16):
+# 135M 1.24x, 1.7B ~1.15x on those segments, nothing else changes; +~30 MB. Jordan switched the app to it 2026-12-02.
+# PAIR = False keeps 1bbe0063 without pairing (= d56b97d3's behaviour); ENGINE = d56b97d3 is the step back.
 # d56b97d3 (2026-11-30) = 9e792865 + --readout zero: the glue reads each NPU step's outputs where the NPU wrote them,
 # without the kernel's clean pass (zero-readout-ladder 9/9 PASS: logits bit-identical to 9e792865; read-out per
 # chunk 135M 39 -> 13 ms, 1.7B ~248 -> 54 ms). Jordan switched the app to it 2026-12-01.
@@ -24,7 +29,8 @@ KIT = "/home/jordan/alta-npu"
 # 399c19dd = 5947e6ad + --serve mlocks its own hot memory (int8 head, both slots' keys + values, the offset copies:
 # ~445 MB for the 1.7B, under the 470 MiB RLIMIT_MEMLOCK) so other programs swap instead of the engine; NPU-proven
 # 2026-11-29 (9-turn agent session, rc 0, trips 0). NPU mode keeps the proven binary until a session proves the new.
-ENGINE = AI + "/npu-llm/bin/jb_prefill-d56b97d3"
+ENGINE = AI + "/npu-llm/bin/jb_prefill-1bbe0063"
+PAIR = True                     # 1bbe0063 on: --pair (NPU backend only; the CPU backend doesn't chunk)
 ENGINE_PROVEN = AI + "/npu-llm/bin/jb_prefill-9e792865"   # proven in chat sessions on the NPU (399c19dd before it)
 # 5947e6ad: offset-ladder.sh 7/7 on 2026-11-26 (Jordan's OK; runs/llm-offset-ladder-20261126-214130): default path
 # bit-identical to the share ladder (135M, 1.7B), offset chunks vs decode no worse than the first chunk (1.7B p0=256
@@ -114,6 +120,8 @@ def start(model, backend):
         eng += ["--kv-dir", KVDIR]
         if backend == "npu":                                         # d56b97d3 on: zero-copy read-out
             eng += ["--readout", "zero"]
+            if PAIR and "d56b97d3" not in ENGINE:                    # 1bbe0063 on: paired chunks
+                eng += ["--pair"]
     eng += ["--max-s", str(SESSION_S), m["packs"], m["aux"]]
     if backend == "npu":
         cmd = ["env"] + NPU_ENV + CPU_ENV + m["env"] + ["NPU_DEADLINE=%d" % (SESSION_S + 1800),
