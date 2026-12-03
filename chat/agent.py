@@ -23,6 +23,7 @@ import concurrent.futures as cf
 from collections import Counter
 import json
 import os
+import math
 import re
 import sys
 import tempfile
@@ -73,7 +74,8 @@ LOCAL_CUES = re.compile(r"\b(my|our|we|mine|i|me|this board|the board|alta|npu|e
 # llama.cpp is a public project) + identifiers with an underscore (JB_HEAD8) that are not a public API's
 # (VK_KHR_dynamic_rendering is a Vulkan question for the web)
 OWN_SETUP = re.compile(r"\b(this board|the board|alta|npu|etnaviv|mesa|teflon|ladders?|root steps?|incidents?|"
-                       r"upscaler|a311d|jb_\w+|kernel|patch(es)?|notes?|logs?|runs?|progress|handoff|"
+                       r"upscaler|a311d|jb_\w+|kernel|patch(es)?|notes?|logs?|(the|my|this|that|last|latest) runs?|"
+                       r"progress|handoff|"
                        r"\d+(\.\d+)?[mb]|smollm\w*|alta chat|my (model|chat|setup|board|computer|system|files?)|"
                        r"soc|dma|sram|cma|emmc|mali|panfrost|panvk|memwatch|knowledge base|npu-run|npu-attempt)\b",
                        re.I)
@@ -144,7 +146,8 @@ def tools_json(topics):
 def load_settings():
     s = dict(tools=True, web="on", topics=DEFAULT_TOPICS, sources_tokens=None, k_files=4, k_web=4, fetch_pages=3,
              recent_policy="clean", release_search_models="auto", packs="on", kv_cache="on", pack_tokens=None,
-             source_select="window", check="on")
+             source_select="window", check="on", relevance="on", probe="on", drift_cut=0.1, unsupported_cut=0.2,
+             drop_cut=0.05)
     try:
         s.update(json.load(open(AGENT_CONFIG)))
     except (OSError, ValueError):
@@ -153,6 +156,58 @@ def load_settings():
 
 
 # ---------------------------------------------------------------- backends
+SOURCE_MARK = re.compile(r"^\[(\d+)\] \(from (.*)\)$", re.M)
+
+
+def _sig(z):
+    """a probe logit -> probability (None for "nan": a position without a state)"""
+    return None if z != z else 1.0 / (1.0 + math.exp(-max(-60.0, min(60.0, z))))
+
+
+def _short(text, n=90):
+    text = " ".join(text.split())
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + " ..."
+
+
+class SentenceProbe:
+    """reply sentences as they stream, as token spans for the topic probe's SCORE. The split is the training's
+    (probe_pc.sentences: after . ! ? + whitespace, or a line break; 3+ words)"""
+    BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
+
+    def __init__(self, base):
+        self.base = base                              # the position of reply token 0
+        self.ends, self.st, self.done, self.sent, self.by_tag = [], 0, 0, [], {}
+
+    def _span(self, a, b, text):
+        ks = [k for k, e in enumerate(self.ends) if e > a and (k == 0 or self.ends[k - 1] < b)]
+        if not ks or len(text.split()) < 3:
+            return None
+        x = dict(i=len(self.sent), tag="s%d" % len(self.sent), a=a, b=b, text=text.strip(), ta=self.base + ks[0],
+                 tb=self.base + ks[-1] + 1, subject=None, support=None)
+        self.sent.append(x)
+        self.by_tag[x["tag"]] = x
+        return x
+
+    def feed(self, text):
+        """the whole reply so far, after each token -> sentences that just ended"""
+        self.ends.append(len(text))
+        out = []
+        for m in self.BREAK.finditer(text, self.done):
+            seg = text[self.st:m.start()]
+            if seg.strip():
+                x = self._span(self.st, m.start(), seg)
+                if x:
+                    out.append(x)
+            self.st = self.done = m.end()
+        return out
+
+    def finish(self, text):
+        """after the reply: the last sentence, if it has 3+ words"""
+        seg = text[self.st:]
+        x = self._span(self.st, len(text), seg) if seg.strip() else None
+        return [x] if x else []
+
+
 class JbBackend:
     """the chat engine (jb_prefill --serve, engine.py Client); slot 0 = chat, slot 1 = planner"""
 
@@ -164,6 +219,17 @@ class JbBackend:
         self.held = {}                                      # what each slot holds, as far as this client knows
         # jb_prefill 9e3f5d40 --lora FILE@SLOT (2026-12-02): {"slot": adapter name}; slot 1 = the planner LoRA
         self.lora = dict(client.info.get("lora") or {})
+        # jb_prefill aaaf6fd4 --probe FILE (2026-12-03, PROBE-PLAN.md): {"name", "layer"}; {} = no probe
+        self.probe = dict(client.info.get("probe") or {})
+
+    def score_send(self, tag, spans):
+        """--probe: SCORE while a GEN streams (the answer comes as a SCORES event)"""
+        self.c.score_send(tag, spans)
+
+    def score(self, slot, tag, spans):
+        """--probe, between GENs"""
+        self._select(slot)
+        return self.c.score(tag, spans)
 
     def ctx(self, slot):
         return self.slots[min(slot, len(self.slots) - 1)]
@@ -480,10 +546,14 @@ class Agent:
     SEARCH_DEMOTE = ("*/runs/*", "web://*")
 
     def search_files(self, query, question):
-        hits = self._searcher().search(query, k=self.s["k_files"], exclude=self.SEARCH_EXCLUDE,
-                                       demote=self.SEARCH_DEMOTE)
+        s = self._searcher()
+        hits = s.search(query, k=self.s["k_files"], exclude=self.SEARCH_EXCLUDE, demote=self.SEARCH_DEMOTE)
+        if hasattr(s, "relevance"):                   # h["relevant"]: run_tools keeps only those (2026-12-03)
+            s.relevance(question or query, hits)
         return [dict(kind="file", title=h["path"].replace(kb.HOME, "~") + ":%d" % h["line"],
-                     ref=h["path"], line=h["line"], text=h["text"]) for h in hits]
+                     ref=h["path"], line=h["line"], text=h["text"], relevant=h.get("relevant", True),
+                     strong=h.get("strong"), tier=h.get("tier"), rerank=h.get("rerank"),
+                     coverage=h.get("coverage")) for h in hits]
 
     def web_search(self, query, question, emit):
         if kb.SECRET.search(query):
@@ -596,14 +666,31 @@ class Agent:
                     unseen = self._unseen_names(question)
                     local_style = [u for u in unseen if "_" in u or "/" in u]   # JB_HEAD8, a path: the web won't know
                     got = [] if unseen and not local_style else self.search_files(q, question)
+                    junk = [h for h in got if not h.get("relevant", True)] \
+                        if self.s.get("relevance", "on") == "on" else []
+                    if junk:
+                        # adapt to what is relevant (2026-12-03, Jordan: "the knowledge base shouldn't be so
+                        # limited just to this space"): hits that don't answer the question (timer.h for "systemd
+                        # timer", Newton's Opticks for "photosynthesis") never reach the model; with none left the
+                        # web is next, or the model's own knowledge
+                        got = [h for h in got if h not in junk]
+                        if not got:
+                            emit("tool_done", name, 0, "nothing relevant in the files (best was %s)" %
+                                 junk[0]["title"].rsplit("/", 1)[-1])
+                            if own_setup(question) or local_style:
+                                notes.append("files: nothing relevant found")
+                            if local_style or self.s["web"] == "off":
+                                continue
                     if not got and local_style:
                         emit("tool_done", name, 0, "nothing found locally (%s)" % ", ".join(local_style[:3]))
                         notes.append("files: nothing found for %s" % ", ".join(local_style[:3]))
                         continue
                     if not got and self.s["web"] != "off":
-                        why = ("never seen here: %s" % ", ".join(unseen[:3])) if unseen else "nothing found locally"
-                        emit("tool_done", name, 0, why)
-                        notes.append("files: %s" % why)
+                        why = ("never seen here: %s" % ", ".join(unseen[:3])) if unseen else \
+                            "nothing relevant locally" if junk else "nothing found locally"
+                        if not junk:
+                            emit("tool_done", name, 0, why)
+                            notes.append("files: %s" % why)
                         name = "web_search"
                         done.add((name, q.lower()))
                         emit("tool", name, q)
@@ -616,7 +703,8 @@ class Agent:
                         notes.append("web: %s" % e)
                         name = "search_files"
                         emit("tool", name, q)
-                        got = self.search_files(q, question)
+                        got = [h for h in self.search_files(q, question)
+                               if h.get("relevant", True) or self.s.get("relevance", "on") != "on"]
                 elif name == "read_file":
                     got = self.read_file(q, question)
                 else:
@@ -628,8 +716,12 @@ class Agent:
                 continue
             emit("tool_done", name, len(got), "%.1f s" % (time.monotonic() - t))
             sources += got
+            checked = self.s.get("relevance", "on") == "on" and got and got[0].get("strong") is not None
+            weak = not any(h.get("strong") for h in got) if checked else self._coverage(q, got[:2]) < 0.6
             if name == "search_files" and got and self.s["web"] != "off" and not self._own_turn and \
-                    not any(c.get("name") == "web_search" for c in calls) and self._coverage(q, got[:2]) < 0.6:
+                    not any(c.get("name") == "web_search" for c in calls) and weak:
+                # 2026-12-03: with kb.relevance() the test is "no hit is a strong match" (the reranker sure, or a
+                # name from the question in it); before, the best two hits' share of the query's words
                 # the best local hits lack some of the query's words: they mention it in passing at most (SearXNG
                 # in my own notes): the web too, listed after the local sources. Not for an own-setup question
                 # without a web cue (_own_turn, the questions localize keeps local): the planner LoRA's second
@@ -896,6 +988,33 @@ class Agent:
         return (m.get("content"), m.get("pack"), m.get("above"), m.get("prev_q"), tuple(m.get("notes") or []),
                 tuple((x.get("title"), x.get("text")) for x in m.get("sources") or []))
 
+    def _probe_source_spans(self, t, ids):
+        """the topic probe (2026-12-03): this turn's sources as token spans of ids (the answer prompt) -> (spans,
+        indices into t["sources"]); ([], []) when the current message can't be found exactly"""
+        r, text = t.get("_render_now"), t.get("_render_text")
+        if not r or text is None or not t.get("sources"):
+            return [], []
+        r = r[1]
+        start = len(ids) - len(self.enc("assistant\n")) - 1 - len(r)
+        enc = self.tk.encode("user\n" + text, add_special_tokens=False)
+        if start < 0 or ids[start:start + len(r)] != r or [IM_START] + enc.ids + [IM_END] + self.enc("\n") != r:
+            return [], []
+        sh = len("user\n")
+        marks = [(m.group(2), m.start()) for m in SOURCE_MARK.finditer(text)]
+        tail = text.find("\n\nIf the notes do not answer")
+        free = {}                                     # the block numbers its picks afresh: map back by title
+        for i, x in enumerate(t["sources"]):
+            free.setdefault(x.get("title"), []).append(i)
+        spans, which = [], []
+        for j, (title, st) in enumerate(marks):
+            end = marks[j + 1][1] if j + 1 < len(marks) else (tail if tail > st else len(text))
+            end = st + len(text[st:end].rstrip())
+            tk = [k for k, (x, y) in enumerate(enc.offsets) if x >= st + sh and y <= end + sh and y > x]
+            if tk and free.get(title):
+                spans.append((start + 1 + tk[0], start + 2 + tk[-1]))
+                which.append(free[title].pop(0))
+        return spans[:24], which[:24]
+
     def render(self, msgs):
         """earlier user messages are re-sent exactly as they were rendered when they were new (their source excerpts
         depend on that turn's query words): the engine's cached prefix then covers the whole earlier exchange
@@ -913,9 +1032,11 @@ class Agent:
                 if t is not None and i != cur and t.get("rendered") and t["rendered"][0] == sig:
                     ids += t["rendered"][1]
                     continue
-                r = self._msg("user", self._render_user(m))
+                txt = self._render_user(m)
+                r = self._msg("user", txt)
                 if t is not None and i == cur:
                     t["_render_now"] = (sig, r)
+                    t["_render_text"] = txt               # the topic probe maps its sources to token spans
                 ids += r
             else:                                     # the reply's own tokens while untouched: the engine's cache
                 r = [x for x in m["ids"] if x != IM_END] if m.get("ids") and m["content"] == m.get("orig") else \
@@ -1130,39 +1251,56 @@ class Agent:
                 auto = dict(kind=kind, picked=picked, why=why)
                 t["auto"] = kind
                 emit("autotune", kind, picked, why)
-            reply, cut = [], [None]
-
-            def on(kind, *a):
-                if kind == "TOK":
-                    reply.append(a[0])
-                    if auto and cut[0] is None:
-                        k = autotune.find_loop(reply)
-                        if k is not None:             # a runaway loop: stop the engine, keep one copy
-                            cut[0] = k
-                            try:
-                                self.be.stop()
-                            except Exception:  # noqa: BLE001
-                                pass
-                    emit("token", self.clean(self.dec(reply if cut[0] is None else reply[:cut[0]])))
-                elif kind == "PREFILL":
-                    emit("prefill", *a)
-            try:
-                max_new = min(ga.pop("max_new", self.max_new), self.be.ctx(0) - len(ids) - 1)
-                self.release_models()
-                if pack:                              # the pack's system message: saved once, swapped back in
-                    self._cache_event(0, *self.cache.prepare(0, self._msg("system", pack.system(self.system))))
-                toks, info = self.be.gen(0, ids, max_new, on_event=on, **ga)
-            except Exception as e:  # noqa: BLE001
-                t["reply_ids"] = list(reply)
-                t.pop("_render_now", None)
-                emit("error", str(e))
-                return self.dec(reply)
+            # the topic probe (jb_prefill --probe, 2026-12-03): the sources scored after PREFILL, each reply sentence
+            # when it ends; a sentence that leaves the question (subject < drift_cut, not the first) stops the reply.
+            # Sources it reads as off the question (_probe_drops) stop the first pass a token in: the answer is
+            # written again without them (the engine's cached prefix covers the prompt up to the first one dropped)
+            probe = bool(getattr(self.be, "probe", None)) and self.s.get("probe", "on") == "on"
+            want_new, dropped = ga.pop("max_new", self.max_new), []
+            for attempt in (0, 1):
+                reply, cut, cutwhy, drop = [], [None], [None], []
+                sp = SentenceProbe(len(ids)) if probe else None
+                src_spans, src_which = self._probe_source_spans(t, ids) if probe else ([], [])
+                t["probe"] = dict(sources=len(src_spans), sentences=sp.sent) if probe else None
+                toks, info = self._answer(t, ids, pack, ga, auto, emit, want_new, attempt, reply, cut, cutwhy, drop,
+                                          sp, src_spans, src_which)
+                if toks is None:
+                    return info
+                if cutwhy[0] != "drop":
+                    break
+                dropped = [t["sources"][i] for i in drop]
+                t["sources"] = [x for i, x in enumerate(t["sources"]) if i not in set(drop)]
+                emit("tool", "probe", "Left out %d source%s the model read as off the question: %s" % (
+                    len(dropped), "" if len(dropped) == 1 else "s", "; ".join(x.get("title", "?") for x in dropped)))
+                ids, res = self.build(self.be.ctx(0))
+                emit("sources", ([pack.source()] if pack else []) + t["sources"])
+            if dropped:
+                info["probe_dropped"] = [x.get("title") for x in dropped]
             if cut[0] is not None:
                 k = cut[0]
-                if k < len(toks) and self.dec([toks[k]]).strip() in (".", "!", "?", ".)", ".\""):
+                if cutwhy[0] == "loop" and k < len(toks) and self.dec([toks[k]]).strip() in (".", "!", "?", ".)", ".\""):
                     k += 1                            # the run started on the sentence's full stop: keep it
                 toks = toks[:k]
-                info["loop_cut"] = True
+                info["drift_cut" if cutwhy[0] == "drift" else "loop_cut"] = True
+            if sp is not None:                        # the last sentence (no break after it yet), then only the kept
+                rest = sp.finish(self.dec(toks)) if cut[0] is None else []
+                if rest:
+                    try:
+                        for x, tr in zip(rest, self.be.score(0, "end", [(x["ta"], x["tb"]) for x in rest])):
+                            x["subject"], x["support"] = _sig(tr[1]), _sig(tr[2])
+                    except Exception:  # noqa: BLE001
+                        pass
+                    dc = self.s.get("drift_cut", 0.1)
+                    for x in rest:                    # a last sentence that drifted: trimmed after the fact
+                        if dc and x["i"] > 0 and x["subject"] is not None and x["subject"] < dc:
+                            toks = toks[:sp.sent[x["i"] - 1]["tb"] - sp.base]
+                            info["drift_cut"] = True
+                            break
+                kept = len(self.dec(toks))
+                sp.sent[:] = [x for x in sp.sent if x["a"] < kept]
+                info["probe"] = dict(sources=[t["sources"][i].get("probe") for i in src_which],
+                                     sentences=[(x["subject"], x["support"]) for x in sp.sent], drift_cut=cutwhy[0] == "drift",
+                                     dropped=info.get("probe_dropped", []))
             if auto:
                 end = info.get("end")
                 self.tuner.observe(auto["kind"], len(toks), end[1] if end else "", cut[0] is not None,
@@ -1180,6 +1318,92 @@ class Agent:
             note = self._check_reply(t, pack, reply_text, text, emit)
             return reply_text + ("\n\n" + note if note else "")
 
+    def _probe_drops(self, t, which):
+        """the topic probe's source head (2026-12-03): the file hits it scores off the question (p < drop_cut) while
+        another of this turn's sources scores 0.5 or more. A hit the reranker is sure of (0.10+, the relevance gate's
+        own mark) stays; web pages and recalled turns stay (the probe was trained on file hits). Out of fold on 629
+        questions (PROBE-PLAN.md): of the 275 off-topic hits the relevance gate let through it leaves out 42, and 13
+        of its 437 good ones (no reranker exemption: 58 and 23)"""
+        dc = self.s.get("drop_cut", 0.05)
+        ps = [(i, t["sources"][i].get("probe")) for i in which]
+        if not dc or not ps or max(p or 0.0 for _, p in ps) < 0.5:
+            return []
+        return sorted(i for i, p in ps if p is not None and p < dc and t["sources"][i].get("kind") == "file"
+                      and (t["sources"][i].get("rerank") or 0.0) < 0.10)
+
+    def _answer(self, t, ids, pack, ga, auto, emit, want_new, attempt, reply, cut, cutwhy, drop, sp, src_spans,
+                src_which):
+        """one generation pass of the answer -> (toks, info); (None, partial reply text) after an engine error.
+        cut / cutwhy / drop are filled while it streams"""
+        def probe_event(tag, triples):
+            if tag == "src":
+                for i, tr in zip(src_which, triples):
+                    t["sources"][i]["probe"] = _sig(tr[0])
+                if attempt == 0 and cut[0] is None:
+                    drop[:] = self._probe_drops(t, src_which)
+                    if drop:
+                        cut[0], cutwhy[0] = 0, "drop"
+                        try:
+                            self.be.stop()
+                        except Exception:  # noqa: BLE001
+                            pass
+                return
+            x = sp.by_tag.get(tag)
+            if x is None or not triples:
+                return
+            x["subject"], x["support"] = _sig(triples[0][1]), _sig(triples[0][2])
+            dc = self.s.get("drift_cut", 0.1)
+            if dc and x["i"] > 0 and x["subject"] is not None and x["subject"] < dc and cut[0] is None:
+                # cut right after the last kept sentence: a list number between them ("2.") goes too (the
+                # first live stop, 2026-12-03, ended the reply on a dangling "2.")
+                cut[0], cutwhy[0] = sp.sent[x["i"] - 1]["tb"] - sp.base, "drift"
+                try:
+                    self.be.stop()
+                except Exception:  # noqa: BLE001
+                    pass
+
+        def on(kind, *a):
+            if kind == "SCORES":
+                probe_event(*a)
+                return
+            if kind == "TOK":
+                reply.append(a[0])
+                if sp is not None and cut[0] is None:
+                    for x in sp.feed(self.dec(reply)):
+                        try:
+                            self.be.score_send(x["tag"], [(x["ta"], x["tb"])])
+                        except Exception:  # noqa: BLE001
+                            pass
+                if auto and cut[0] is None:
+                    k = autotune.find_loop(reply)
+                    if k is not None:                 # a runaway loop: stop the engine, keep one copy
+                        cut[0], cutwhy[0] = k, "loop"
+                        try:
+                            self.be.stop()
+                        except Exception:  # noqa: BLE001
+                            pass
+                emit("token", self.clean(self.dec(reply if cut[0] is None else reply[:cut[0]])))
+            elif kind == "PREFILL":
+                emit("prefill", *a)
+                if src_spans:
+                    try:
+                        self.be.score_send("src", src_spans)
+                    except Exception:  # noqa: BLE001
+                        pass
+
+        try:
+            max_new = min(want_new, self.be.ctx(0) - len(ids) - 1)
+            if attempt == 0:
+                self.release_models()
+                if pack:                              # the pack's system message: saved once, swapped back in
+                    self._cache_event(0, *self.cache.prepare(0, self._msg("system", pack.system(self.system))))
+            return self.be.gen(0, ids, max_new, on_event=on, **ga)
+        except Exception as e:  # noqa: BLE001
+            t["reply_ids"] = list(reply)
+            t.pop("_render_now", None)
+            emit("error", str(e))
+            return None, self.dec(reply)
+
     def _check_reply(self, t, pack, reply, question, emit):
         """certainty.check() on the reply against what it was given (this turn's sources, the pack, and on a follow-up
         the last turn's): the level goes to the UI (emit "certainty"); a note for the reader when it is not sure. The
@@ -1195,6 +1419,16 @@ class Agent:
             lp = self._packs().get(last["pack"]) if last.get("pack") else None
             texts += [lp.text] if lp else []
         res = certainty.check(reply, texts, question)
+        pr = t.get("probe")
+        if pr and texts and res["level"] in ("sure", "unsure"):
+            # the topic probe's support head (2026-12-03): sentences the notes don't back. It only lowers the level
+            # (91% of the sentences it flags at p < 0.2 were unsupported for the judge; AUC per reply 0.88 vs 0.60)
+            scored = [x for x in pr["sentences"] if x.get("support") is not None]
+            low = [x for x in scored if x["support"] < self.s.get("unsupported_cut", 0.2)]
+            res = dict(res, probe=dict(scored=len(scored), unsupported=[x["text"] for x in low]))
+            if low:
+                res.update(level="unsure", why="%d of %d sentences aren't backed by the sources" % (
+                    len(low), len(scored)))
         if res["level"] == "unchecked" and own_setup(question) and not SMALLTALK.match(question):
             # about the user's own setup, and nothing from the notes: the model's general knowledge can't know it
             res = dict(res, level="unsure", why="about your setup, answered without your notes")
@@ -1209,6 +1443,10 @@ class Agent:
                     "or what it's part of?")
         elif res["level"] == "unsure" and res["missing"]:
             note = "Not sure: the sources don't mention %s." % ", ".join(res["missing"][:3])
+        elif res["level"] == "unsure" and res.get("probe", {}).get("unsupported"):
+            u = res["probe"]["unsupported"]
+            note = "Not sure: the sources don't back %s: \u201c%s\u201d" % (
+                "this part" if len(u) == 1 else "these %d parts" % len(u), _short(u[0]))
         elif res["level"] == "unsure" and res["why"].startswith("it gives"):
             t["clarify"] = "context"
             what = {"number": "a number", "name": "a name"}.get(certainty.wants(question), "the specifics")

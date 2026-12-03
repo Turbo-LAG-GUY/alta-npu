@@ -1,0 +1,605 @@
+{
+ "model": "SmolLM2 1.7B",
+ "backend": "npu",
+ "engine": {
+  "backend": "npu+coef",
+  "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4",
+  "layers": 24,
+  "dim": 2048,
+  "vocab": 49152,
+  "chunk": 256,
+  "ctx": 1024,
+  "slots": [
+   1024,
+   640
+  ],
+  "offset_chunks": 1,
+  "kv16": 1,
+  "head8": 1,
+  "max_s": 10800,
+  "mlock_mb": 445,
+  "kv_files": 1,
+  "pair": 1,
+  "lora": {
+   "1": "planner-qv-r8-v2"
+  },
+  "probe": {
+   "name": "topic-l16.jba",
+   "layer": 16
+  }
+ },
+ "load_s": 85.02171569901111,
+ "load_mem": {
+  "min_avail_mb": 515,
+  "swap_used_mb": 1728,
+  "swap_in_pages": 47483,
+  "swap_out_pages": 29824
+ },
+ "turns": [
+  {
+   "turn": 1,
+   "question": "What does JB_HEAD8 do?",
+   "seconds": 133.9,
+   "reply": "Based on the provided information, JB_HEAD8 refers to John Beebe's 8-function model. It was mentioned in the context of the chat agent's code and was used for testing purposes. The notes did not provide enough information to directly answer the question, but it seems that JB_HEAD8 was used as an example or reference in the context of the chat agent's development. If you have more specific questions related to JB_HEAD8, please let me know!\n\nNot sure: the sources don't back these 3 parts: \u201cBased on the provided information, JB_HEAD8 refers to John Beebe's 8-function model.\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8 function'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"JB_HEAD8 function\"}}]</tool_call>  [own setup, no web cue: web_search -> search_files]",
+     "31.629999508993933"
+    ],
+    [
+     "tool",
+     "search_files",
+     "JB_HEAD8 function"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "31.0 s"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"3 of 4 sentences aren't backed by the sources\", 'specifics': [('name', '8-function'), ('proper', 'Beebe')], 'missing': [], 'probe': {'scored': 4, 'unsupported': [\"Based on "
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 18,
+     "prefill_ms": 11522.6,
+     "path": "npu-chunk+decode",
+     "new": 18,
+     "chunks": 1,
+     "decode_steps": 1,
+     "why": "stop",
+     "generated": 36,
+     "ms_per_token": 355.0,
+     "wall_s": 24.36
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 612,
+     "prefill_ms": 18464.3,
+     "path": "npu-chunk+decode",
+     "new": 612,
+     "chunks": 3,
+     "decode_steps": 1,
+     "why": "stop",
+     "generated": 101,
+     "ms_per_token": 336.3,
+     "wall_s": 52.65
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 468,
+    "swap_used_mb": 1819,
+    "swap_in_pages": 106038,
+    "swap_out_pages": 178403
+   }
+  },
+  {
+   "turn": 2,
+   "question": "How big is the NPU's on-chip SRAM?",
+   "seconds": 175.5,
+   "reply": "Based on the provided notes, it appears that the NPU's on-chip SRAM is designed for efficient memory management within the processor. Specifically, the notes mention that the NPU utilizes a dual-bank SRAM design implemented in sram_top.sv, which allows for separate memory banks with distinct sizes and purposes. However, there is no information available about the size or capacity of the on-chip SRAM. Therefore, we cannot provide an accurate answer to your question regarding the size of the NPU's on-chip SRAM.\n\nI couldn't find this in the sources. Can you tell me more: where it is, or what it's part of?",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'NPU on-chip SRAM size'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"NPU on-chip SRAM size\"}}]</tool_call>",
+     "25.68038785700628"
+    ],
+    [
+     "tool",
+     "search_files",
+     "NPU on-chip SRAM size"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "0",
+     "nothing relevant in the files (best was sram.yaml:1)"
+    ],
+    [
+     "tool",
+     "web_search",
+     "NPU on-chip SRAM size"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "73.2 s"
+    ],
+    [
+     "compaction",
+     "1280 -> 587"
+    ],
+    [
+     "certainty",
+     "{'level': 'dont_know', 'why': \"the sources don't answer it\", 'specifics': [('name', 'sram_top')], 'missing': []}"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 22,
+     "prefill_ms": 13872.9,
+     "path": "npu-chunk",
+     "new": 19,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 38,
+     "ms_per_token": 292.8,
+     "wall_s": 25.08
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 588,
+     "prefill_ms": 22325.5,
+     "path": "npu-chunk",
+     "new": 564,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 112,
+     "ms_per_token": 320.3,
+     "wall_s": 58.44
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 624,
+    "swap_used_mb": 1872,
+    "swap_in_pages": 213139,
+    "swap_out_pages": 203175
+   }
+  },
+  {
+   "turn": 3,
+   "question": "Which CPU cores does the Alta Chat engine run on?",
+   "seconds": 84.1,
+   "reply": "The Alta Chat engine runs on four CPU cores. It uses the NPU to process certain tasks and also has an additional 8-bit LLM engine that can be used when needed.\n\nNot sure: the sources don't back these 2 parts: \u201cThe Alta Chat engine runs on four CPU cores.\u201d",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "Alta Chat"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "0",
+     "they don't mention cores: searching instead"
+    ],
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'Alta Chat engine CPU cores'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"Alta Chat engine CPU cores\"}}]</tool_call>",
+     "18.78342248199624"
+    ],
+    [
+     "tool",
+     "search_files",
+     "Alta Chat engine CPU cores"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "20.2 s"
+    ],
+    [
+     "compaction",
+     "1983 -> 615"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"2 of 2 sentences aren't backed by the sources\", 'specifics': [('name', '8-bit')], 'missing': [], 'probe': {'scored': 2, 'unsupported': ['The Alta Chat engine runs on four C"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 21,
+     "prefill_ms": 7975.1,
+     "path": "decode",
+     "new": 18,
+     "chunks": 0,
+     "decode_steps": 18,
+     "why": "stop",
+     "generated": 36,
+     "ms_per_token": 282.5,
+     "wall_s": 18.16
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 616,
+     "prefill_ms": 18719.9,
+     "path": "npu-chunk",
+     "new": 592,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 40,
+     "ms_per_token": 354.3,
+     "wall_s": 32.99
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 702,
+    "swap_used_mb": 1844,
+    "swap_in_pages": 102433,
+    "swap_out_pages": 95980
+   }
+  },
+  {
+   "turn": 4,
+   "question": "Why did the half ladder hang the NPU?",
+   "seconds": 145.5,
+   "reply": "The half ladder hung the NPU because it was unable to compile and submit all 16 steps of both 128-token sets during the fake-NPU checks before the ladder. The NPU executes nothing in this situation, making it unaware of the hang.\n\nNot sure: the sources don't back this part: \u201cThe NPU executes nothing in this situation, making it unaware of the hang.\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'half ladder NPU hang'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"half ladder NPU hang\"}}]</tool_call>",
+     "16.9559591349971"
+    ],
+    [
+     "tool",
+     "search_files",
+     "half ladder NPU hang"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "61.5 s"
+    ],
+    [
+     "compaction",
+     "2586 -> 580"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"1 of 2 sentences aren't backed by the sources\", 'specifics': [('number', '16'), ('number', '128'), ('name', '128-token')], 'missing': [], 'probe': {'scored': 2, 'unsupporte"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 19,
+     "prefill_ms": 6306.3,
+     "path": "decode",
+     "new": 16,
+     "chunks": 0,
+     "decode_steps": 16,
+     "why": "stop",
+     "generated": 35,
+     "ms_per_token": 290.4,
+     "wall_s": 16.48
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 581,
+     "prefill_ms": 24035.0,
+     "path": "npu-chunk",
+     "new": 557,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 57,
+     "ms_per_token": 328.0,
+     "wall_s": 42.85
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 555,
+    "swap_used_mb": 1878,
+    "swap_in_pages": 188803,
+    "swap_out_pages": 153382
+   }
+  },
+  {
+   "turn": 5,
+   "question": "How much free memory does the 1.7B model need?",
+   "seconds": 143.7,
+   "reply": "Based on the provided notes, it seems that the 1.7B model requires approximately 2.5 GB of free memory for optimal performance. However, if the available memory is below this threshold, the model may swap and respond slower due to increased latency. Two settings can help mitigate this issue:\n\n1. `ETNA_ML_SHARE_TENSORS=1` (mesa-llm): This setting enables a single set of NPU input and output buffers for all layers in the model.\n2. `JB_HEAD8=1` (1.7B only): This setting creates an 8-bit copy of the word table, reducing memory usage by half.\n\nThese adjustments should improve the model's performance when dealing with large amounts of text data.\n\nNot sure: the sources don't back these 5 parts: \u201cHowever, if the available memory is below this threshold, the model may swap and respond ...\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': '1.7B model free memory'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"1.7B model free memory\"}}]</tool_call>",
+     "24.005873088011867"
+    ],
+    [
+     "tool",
+     "search_files",
+     "1.7B model free memory"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "18.5 s"
+    ],
+    [
+     "compaction",
+     "3244 -> 619"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"5 of 6 sentences aren't backed by the sources\", 'specifics': [('number', '2.5'), ('name', 'ETNA_ML_SHARE_TENSORS'), ('name', 'JB_HEAD8'), ('name', '8-bit')], 'missing': [],"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 23,
+     "prefill_ms": 12458.5,
+     "path": "npu-chunk",
+     "new": 20,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 37,
+     "ms_per_token": 291.9,
+     "wall_s": 23.31
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 620,
+     "prefill_ms": 21289.5,
+     "path": "npu-chunk",
+     "new": 596,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 165,
+     "ms_per_token": 335.6,
+     "wall_s": 77.13
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 649,
+    "swap_used_mb": 1939,
+    "swap_in_pages": 141006,
+    "swap_out_pages": 144811
+   }
+  },
+  {
+   "turn": 6,
+   "question": "What does memwatch do?",
+   "seconds": 112.1,
+   "reply": "Memwatch is a tool designed to monitor and manage memory usage in Python applications. It can be used to detect memory leaks, identify potential issues with memory management, and provide insights into how memory is being utilized within an application. Memwatch achieves this through its ability to observe system calls made by the program it's monitoring, allowing it to track changes in memory usage over time.\n\nNot sure: the sources don't back these 3 parts: \u201cMemwatch is a tool designed to monitor and manage memory usage in Python applications.\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'memwatch functionality'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"memwatch functionality\"}}]</tool_call>  [own setup, no web cue: web_search -> search_files]",
+     "16.998716335001518"
+    ],
+    [
+     "tool",
+     "search_files",
+     "memwatch functionality"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "3",
+     "37.7 s"
+    ],
+    [
+     "compaction",
+     "3733 -> 346"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"3 of 3 sentences aren't backed by the sources\", 'specifics': [], 'missing': [], 'probe': {'scored': 3, 'unsupported': ['Memwatch is a tool designed to monitor and manage me"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 15,
+     "prefill_ms": 6039.7,
+     "path": "decode",
+     "new": 12,
+     "chunks": 0,
+     "decode_steps": 12,
+     "why": "stop",
+     "generated": 33,
+     "ms_per_token": 289.6,
+     "wall_s": 15.76
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 347,
+     "prefill_ms": 18367.9,
+     "path": "npu-chunk",
+     "new": 323,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 76,
+     "ms_per_token": 315.4,
+     "wall_s": 42.38
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 706,
+    "swap_used_mb": 1866,
+    "swap_in_pages": 127154,
+    "swap_out_pages": 107361
+   }
+  },
+  {
+   "turn": 7,
+   "question": "What does rsync --delete do?",
+   "seconds": 86.7,
+   "reply": "Based on the provided notes, rsync's --delete option removes files from the destination host once they have been removed from the source host. This can help prevent unnecessary file copies by removing files that no longer exist on the source side. However, it requires specifying either --delete-during or --delete-before to determine whether to remove files during or before the copy process.\n\nNot sure: the sources don't back this part: \u201cThis can help prevent unnecessary file copies by removing files that no longer exist on ...\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'web_search', 'arguments': {'query': 'rsync --delete usage'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"rsync --delete usage\"}}]</tool_call>",
+     "16.646565787988948"
+    ],
+    [
+     "tool",
+     "web_search",
+     "rsync --delete usage"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "17.7 s"
+    ],
+    [
+     "compaction",
+     "4201 -> 411"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"1 of 3 sentences aren't backed by the sources\", 'specifics': [], 'missing': [], 'probe': {'scored': 3, 'unsupported': ['This can help prevent unnecessary file copies by rem"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 17,
+     "prefill_ms": 4683.7,
+     "path": "decode",
+     "new": 12,
+     "chunks": 0,
+     "decode_steps": 12,
+     "why": "stop",
+     "generated": 35,
+     "ms_per_token": 289.1,
+     "wall_s": 14.9
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 412,
+     "prefill_ms": 15281.1,
+     "path": "npu-chunk",
+     "new": 386,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 76,
+     "ms_per_token": 305.7,
+     "wall_s": 38.64
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 733,
+    "swap_used_mb": 1887,
+    "swap_in_pages": 87963,
+    "swap_out_pages": 86631
+   }
+  },
+  {
+   "turn": 8,
+   "question": "How do I make a systemd timer run every hour?",
+   "seconds": 105.8,
+   "reply": "To create a systemd timer that runs every hour, you can use the following command:\n\n```bash\nsystemctl start hourly-timer\n```\n\nThis will start an hourly timer service which will run at 00:00 and then again at 01:00, 02:00, etc., until 23:00.\n\nNot sure: the sources don't mention 00, 01, 02.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'web_search', 'arguments': {'query': 'make systemd timer run every hour'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"make systemd timer run every hour\"}}]</tool_call>",
+     "18.82712081199861"
+    ],
+    [
+     "tool",
+     "web_search",
+     "make systemd timer run every hour"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "0",
+     "web search failed: No results found."
+    ],
+    [
+     "tool",
+     "search_files",
+     "make systemd timer run every hour"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "1",
+     "32.6 s"
+    ],
+    [
+     "compaction",
+     "4660 -> 402"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"3 of 3 sentences aren't backed by the sources\", 'specifics': [('number', '00'), ('number', '01'), ('number', '02'), ('number', '23')], 'missing': ['00', '01', '02', '23'], "
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 21,
+     "prefill_ms": 7601.1,
+     "path": "decode",
+     "new": 18,
+     "chunks": 0,
+     "decode_steps": 18,
+     "why": "stop",
+     "generated": 37,
+     "ms_per_token": 288.7,
+     "wall_s": 18.45
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 403,
+     "prefill_ms": 16631.1,
+     "path": "npu-chunk",
+     "new": 379,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "user",
+     "generated": 101,
+     "ms_per_token": 306.6,
+     "wall_s": 47.91
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 696,
+    "swap_used_mb": 1861,
+    "swap_in_pages": 116897,
+    "swap_out_pages": 87407
+   }
+  }
+ ]
+}

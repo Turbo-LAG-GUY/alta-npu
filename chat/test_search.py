@@ -306,5 +306,88 @@ class Localize(unittest.TestCase):
                          ["search_files", "web_search"])
 
 
+class RelevanceGate(unittest.TestCase):
+    """run_tools keeps only the file hits kb.relevance() marks relevant; none left -> the web, or the model's own
+    knowledge (2026-12-03, Jordan: "knowledge base shouldn't be so limited just to this space")"""
+
+    def run_tools(self, hits, question, web="on", relevance="on"):
+        ag = A.Agent(None, TOK, settings=dict(A.load_settings(), web=web, relevance=relevance), store=False,
+                     planner="rules")
+        web_q = []
+        ag._unseen_names = lambda q: []
+        ag.search_files = lambda q, question: [dict(h) for h in hits]
+        ag.web_search = lambda q, question, emit: web_q.append(q) or [dict(title="web://x", text="from the web")]
+        ag._own_turn = A.own_setup(question)                         # as turn() sets it
+        got, notes = ag.run_tools([dict(name="search_files", arguments=dict(query=question))], question,
+                                  lambda *x: None)
+        return [g["title"] for g in got], web_q, notes
+
+    JUNK = [dict(title="~/x/timer.h:1", text="struct timer {", relevant=False, strong=False),
+            dict(title="~/x/make.sh:1", text="make all", relevant=False, strong=False)]
+    GOOD = dict(title="~/n/notes.md:1", text="The 1.7B needs about 2.5 GB.", relevant=True, strong=True)
+    WEAK = dict(title="~/n/cma.md:1", text="The TV display leaks CMA memory.", relevant=True, strong=False)
+
+    def test_junk_never_reaches_the_model_and_the_web_is_next(self):
+        got, web, notes = self.run_tools(self.JUNK, "How do I make a systemd timer run every hour?")
+        self.assertEqual((got, web, notes), (["web://x"], ["How do I make a systemd timer run every hour?"], []))
+
+    def test_web_off_leaves_the_models_own_knowledge(self):
+        got, web, notes = self.run_tools(self.JUNK, "What is the difference between a process and a thread?",
+                                         web="off")
+        self.assertEqual((got, web, notes), ([], [], []))         # no "nothing found" note: the model just answers
+
+    def test_own_setup_says_nothing_was_found(self):
+        got, web, notes = self.run_tools(self.JUNK, "How big is the NPU's on-chip SRAM?", web="off")
+        self.assertEqual((got, notes), ([], ["files: nothing relevant found"]))
+
+    def test_relevant_hits_stay_and_junk_goes(self):
+        got, web, _ = self.run_tools(self.JUNK + [self.GOOD], "How much free memory does the 1.7B model need?")
+        self.assertEqual((got, web), (["~/n/notes.md:1"], []))
+
+    def test_a_weak_match_gets_the_web_too_unless_own_setup(self):
+        got, web, _ = self.run_tools([self.WEAK], "What does the Linux memory allocator do?")
+        self.assertEqual(got, ["web://x", "~/n/cma.md:1"])           # the web first, the note after it
+        got, web, _ = self.run_tools([self.WEAK], "What leaks CMA memory on the TV display?")
+        self.assertEqual((got, web), (["~/n/cma.md:1"], []))         # own setup: the note alone
+
+    def test_switch_off_keeps_everything(self):
+        got, _, _ = self.run_tools(self.JUNK, "How do I make a systemd timer run every hour?", relevance="off")
+        self.assertEqual(got[-2:], ["~/x/timer.h:1", "~/x/make.sh:1"])
+
+    def test_run_as_a_verb_is_not_own_setup(self):
+        self.assertFalse(A.own_setup("How do I make a systemd timer run every hour?"))
+        self.assertTrue(A.own_setup("Why did the last run hang?"))
+
+
+class RelevanceLive(unittest.TestCase):
+    """kb.relevance() on the board's knowledge base: notes, man pages, and questions nothing on the board answers"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.s = kb.Searcher()
+
+    def kept(self, q):
+        hits = self.s.relevance(q, self.s.search(q, k=4, exclude=A.Agent.SEARCH_EXCLUDE,
+                                                 demote=A.Agent.SEARCH_DEMOTE))
+        return [h["path"] for h in hits if h["relevant"]]
+
+    def test_own_notes_stay(self):
+        self.assertTrue(any("README" in p or "memory" in p for p in self.kept(
+            "How much free memory does the 1.7B model need?")))
+        self.assertTrue(self.kept("What does GOMP_SPINCOUNT do in Alta Chat?"))   # reranker 0.001, the name counts
+
+    def test_man_pages_answer_general_questions(self):
+        self.assertTrue(any(p.startswith("/usr/share/man/") for p in self.kept("What does rsync --delete do?")))
+
+    def test_nothing_on_the_board_answers_these(self):
+        for q in ("What is photosynthesis?", "Who wrote Pride and Prejudice?", "How do I bake sourdough bread?"):
+            self.assertEqual(self.kept(q), [], q)
+
+    def test_vendored_code_is_not_own_notes(self):
+        p = kb.HOME + "/xash3d-fwgs/3rdparty/libbacktrace/libbacktrace/Isaac.Newton-Opticks.txt"
+        if os.path.exists(p):
+            self.assertEqual(kb.tier_of(p), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

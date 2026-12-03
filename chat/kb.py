@@ -57,7 +57,7 @@ QUERY_PREFIX = "Represent this sentence for searching relevant passages: "     #
 DIM = 384
 
 DEFAULTS = dict(first_roots=[HOME + "/alta-npu", HOME + "/.claude/projects/*/memory", HOME + "/Documents/AI_Projects"],
-                roots=[HOME, "/etc", "/usr/share/doc", "/opt", "/usr/local", "/srv"],
+                roots=[HOME, "/etc", "/usr/share/doc", "/usr/share/man", "/opt", "/usr/local", "/srv"],
                 extra_roots=[HOME + "/.claude/projects/*/memory"],          # Claude's notes on the projects
                 deny=[], max_bytes=4_000_000)
 
@@ -103,6 +103,23 @@ LOW_VALUE_DIRS = ("/runs/", "/.local/share/", "/var/log/", "/.wine/", "/.minecra
                   "/devcoredumps/")                         # keyword only even if they are docs
 LOW_VALUE_NAME = re.compile(r"^(stdout|stderr|strace|kernel|meta|dmesg|journal|build|configure)[._-].*|.*\.log$", re.I)
 BUILD_MARKERS = ("build.ninja", "CMakeCache.txt", "config.status")
+# reference documentation (2026-12-03, Jordan: "knowledge base shouldn't be so limited just to this space"): man pages
+# (English, sections 1 commands, 2 system calls, 5 file formats, 7 overviews, 8 admin), package docs and a kernel
+# tree's Documentation/. Tier 1: searched for plain questions too, keyword only, the relevance check decides
+MAN_RE = re.compile(r"^/usr/share/man/man[12578]/[^/]+\.[0-9]\w*\.gz$")
+MAN_DIRS = re.compile(r"man[12578]")
+# vendored code inside a repo of yours is still someone else's (xash3d-fwgs/3rdparty/... held Newton's Opticks)
+VENDORED = {"3rdparty", "third_party", "third-party", "thirdparty", "vendor", "subprojects", "node_modules"}
+
+
+def is_reference(path):
+    if MAN_RE.match(path):
+        return True
+    base, ext = os.path.basename(path), os.path.splitext(path)[1].lower()
+    if path.startswith("/usr/share/doc/"):
+        return (ext in DOC_EXT or base.startswith("README")) and \
+            not re.match(r"(copyright|changelog|news|license)", base, re.I)
+    return "/Documentation/" in path and ext in (".rst", ".txt")
 
 
 _CFG = None
@@ -144,20 +161,29 @@ def _repo_owner(d):
     if d in _repo_cache:
         return _repo_cache[d]
     g = os.path.join(d, ".git")
-    if os.path.exists(g):
-        conf = ""
+    if os.path.basename(d) in VENDORED and d != HOME:
+        r = "upstream"
+    elif os.path.exists(g):
+        conf = None
         try:
             if os.path.isdir(g):
                 conf = open(os.path.join(g, "config"), errors="replace").read()
-            else:                                    # worktree: "gitdir: <main>/.git/worktrees/x"
-                gd = open(g).read().split("gitdir:", 1)[1].strip()
-                common = os.path.normpath(os.path.join(gd, "..", ".."))
-                conf = open(os.path.join(common, "config"), errors="replace").read()
+            else:
+                # a .git file: a worktree ("gitdir: <main>/.git/worktrees/x": the config is two up) or a submodule
+                # ("gitdir: ../../.git/modules/x", relative to d: its own config). Before 2026-12-03 the relative
+                # path was read from the wrong directory, so every submodule counted as Jordan's own
+                gd = os.path.normpath(os.path.join(d, open(g).read().split("gitdir:", 1)[1].strip()))
+                if "/worktrees/" in gd:
+                    gd = os.path.normpath(os.path.join(gd, "..", ".."))
+                conf = open(os.path.join(gd, "config"), errors="replace").read()
         except (OSError, IndexError):
             pass
-        urls = re.findall(r"url\s*=\s*(\S+)", conf)
-        own = not urls or any("Turbo-LAG-GUY" in u for u in urls) or d == HOME + "/alta-npu"
-        r = "mine" if own else "upstream"
+        if conf is None:                             # unreadable: whatever holds it decides
+            r = _repo_owner(os.path.dirname(d)) if d not in ("/", HOME) else "mine"
+        else:
+            urls = re.findall(r"url\s*=\s*(\S+)", conf)
+            own = not urls or any("Turbo-LAG-GUY" in u for u in urls) or d == HOME + "/alta-npu"
+            r = "mine" if own else "upstream"
     elif d in ("/", HOME) or not d.startswith("/"):
         r = "mine"
     elif any(os.path.exists(os.path.join(d, f)) for f in ("COPYING", "LICENSE", "MAINTAINERS", "VERSION")) and \
@@ -177,6 +203,8 @@ def tier_of(path):
     upstream code, wherever the copy sits"""
     if path.startswith(("chat://", "web://", "note://")):
         return 0
+    if is_reference(path):
+        return 1
     if not path.startswith(HOME + "/") or _repo_owner(os.path.dirname(path)) != "mine":
         return 2
     ext = os.path.splitext(path)[1].lower()
@@ -190,8 +218,21 @@ def is_text_name(name):
     return ext.lower() in TEXT_EXT or ext in TEXT_EXT or name in TEXT_NAMES or name.startswith("README")
 
 
+def read_man(path):
+    """a man page -> plain text (man -l renders it; col -bx drops the overstrike bold)"""
+    try:
+        r = subprocess.run(["sh", "-c", 'man -l -E UTF-8 "$1" 2>/dev/null | col -bx', "sh", path],
+                           capture_output=True, timeout=60, env=dict(os.environ, MANWIDTH="100"))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    t = r.stdout.decode("utf-8", "replace")
+    return t if t.strip() else None
+
+
 def read_text(path, size):
     """file -> str, or None if binary / unreadable"""
+    if MAN_RE.match(path):
+        return read_man(path)
     if path.lower().endswith(".pdf"):
         try:
             r = subprocess.run(["pdftotext", "-q", "-enc", "UTF-8", path, "-"], capture_output=True, timeout=60)
@@ -564,8 +605,10 @@ def walk(roots, max_bytes, log=None):
                     continue
                 dn[:] = sorted(d for d in dn if not os.path.islink(os.path.join(dp, d))
                                and not denied(os.path.join(dp, d)))
+                if dp == "/usr/share/man":               # English man pages, the useful sections
+                    dn[:] = [d for d in dn if MAN_DIRS.fullmatch(d)]
                 for f in fn:
-                    if not is_text_name(f) and "." in f:
+                    if not is_text_name(f) and "." in f and not MAN_RE.match(os.path.join(dp, f)):
                         continue
                     p = os.path.join(dp, f)
                     if DENY_FILE.search(f):
@@ -597,14 +640,16 @@ def busy():
     return ""
 
 
-def index(embed_after=True, keywords=True, limit_s=None, log=print):
+def index(embed_after=True, keywords=True, limit_s=None, log=print, only=None):
+    """only: index just these roots (e.g. /usr/share/man) and remove nothing: files outside them weren't seen"""
     c = cfg()
     db = connect()
     t0 = time.monotonic()
     run = int(time.time())
     if keywords:
         n_new = n_seen = n_skip = 0
-        roots = c.get("first_roots", []) + c["roots"] + c["extra_roots"]     # your own material first
+        finished = True
+        roots = only or c.get("first_roots", []) + c["roots"] + c["extra_roots"]     # your own material first
         last = time.monotonic()
         for p, st in walk(roots, c["max_bytes"]):
             n_seen += 1
@@ -628,9 +673,13 @@ def index(embed_after=True, keywords=True, limit_s=None, log=print):
                     (n_seen, n_new, n_skip, time.monotonic() - t0))
             if limit_s and time.monotonic() - t0 > limit_s:
                 log("  time limit: stopping the keyword pass early (no deletions this run)")
-                db.commit()
+                finished = False
                 break
-        else:
+        db.commit()
+        if finished and only:                        # a partial pass: it saw only its roots, so it removes nothing
+            log("keyword pass over %s done: %d files seen, %d (re)indexed, %d skipped, %.0f s" %
+                (" ".join(only), n_seen, n_new, n_skip, time.monotonic() - t0))
+        elif finished:
             gone = [r[0] for r in db.execute("SELECT path FROM files WHERE seen<? AND path NOT LIKE '%://%'", (run,))]
             for p in gone:
                 remove_path(db, p)
@@ -716,6 +765,9 @@ STOP = set("a an the and or but if of to in on at by for with from as is are was
            "please tell show find give any some all".split())
 
 
+# relevance(): a reranker score this high counts as relevant on its own (half of it, with the question's words)
+RELEVANT = 0.10
+
 # question words that ask HOW something is, not WHAT: no weight in _coordinate (in a code-heavy index "big" is rarer
 # than "sram", and kernel sources with "big"-endian took the NPU SRAM question, 2026-12-02)
 QWORDS = set("big bigger small smaller fast faster slow slower quick quickly much many large long short size sized "
@@ -797,6 +849,8 @@ class Searcher:
         if self._v is None or mt != self._vt:
             self._v = (np.load(VEC, mmap_mode="r"), np.load(VEC_IDS))
             self._vt = mt
+            t = self._tiers(int(c) for c in self._v[1])
+            self._vtier = np.array([t.get(int(c), 2) for c in self._v[1]], dtype=np.int8)
         return self._v
 
     def _total(self):
@@ -872,6 +926,39 @@ class Searcher:
                 have[cid] = sum(idf[t] for t in terms if t in toks)
         order = {c: r for r, c in enumerate(ids)}
         return sorted(ids, key=lambda c: (-round(have.get(c, 0), 3), order[c]))
+
+    def _df(self, t):
+        c = self.__dict__.setdefault("_dfc", {})
+        if t not in c:
+            c[t] = (self.db.execute("SELECT doc FROM fts_vocab WHERE term=?", (t,)).fetchone() or (0,))[0]
+        return c[t]
+
+    def relevance(self, question, hits):
+        """marks each hit h["relevant"] for the question (2026-12-03, Jordan: the model should adapt to the most
+        relevant info, not only this project's notes). The jina-tiny reranker alone can't tell: real answers in the
+        notes scored 0.001-0.17 (GOMP_SPINCOUNT 0.001) and Newton's Opticks 0.087 for "What is photosynthesis?".
+        Relevant = it holds a name from the question (GOMP_SPINCOUNT, 1.7B) and half the question's weighted words;
+        or the reranker is sure (RELEVANT); or it holds 60% of the question's words, weighted by rarity, and is one
+        of your notes (tier 0) or the reranker half-agrees on a question of two or more words. Measured with
+        test_relevance_eval.py (the search eval's 36 questions, reference and general-knowledge questions)"""
+        terms = [t for t in _terms(question) if len(t) >= 3 and t not in QWORDS and t not in FILLER]
+        names = _names(question)
+        tot = self._total()
+        idf = {t: math.log(1 + tot / (1 + self._df(t))) for t in terms}
+        for h in hits:
+            body = ("%s %s %s" % (h.get("heading") or "", h.get("text") or "", h.get("path") or "")).lower()
+            toks = set(re.findall(r"[a-z0-9_]{2,}", body))
+
+            def has(w):
+                return w in toks or any(x.startswith(w[:max(4, len(w) - 2)]) for x in toks)
+            cov = sum(idf[t] for t in terms if has(t)) / sum(idf.values()) if terms else 0.0
+            rr = h.get("rerank") or 0.0
+            name = any(_has_name(body, n) for n in names)
+            h["coverage"] = round(cov, 2)
+            h["strong"] = bool((name and cov >= 0.5) or rr >= RELEVANT)     # no web needed next to it
+            h["relevant"] = bool(h["strong"] or
+                                 (cov >= 0.6 and (h.get("tier") == 0 or (len(terms) >= 2 and rr >= RELEVANT / 2))))
+        return hits
 
     def _tiers(self, ids):
         out = {}
@@ -959,7 +1046,16 @@ class Searcher:
             sc = np.empty(len(ids), dtype=np.float32)
             for i in range(0, len(ids), 65536):
                 sc[i:i + 65536] = np.asarray(V[i:i + 65536], dtype=np.float32) @ q
-            add(cut([int(ids[j]) for j in np.argsort(-sc)[:n_cand * over]], 1.5), "meaning")
+            # your notes (tier 0) and reference docs (tier 1: only they have vectors there, made on the PC by
+            # remote_embed.py, 2026-12-03) each get their own list, so 83k reference vectors don't push your notes
+            # out of the candidates (one shared list cost 1-2 of the search eval's answers). Same weight: 1.0 for
+            # reference found 5 of test_relevance_eval's 10 reference answers, 1.5 found 7, notes unchanged.
+            # Vectors stay when a document leaves those tiers (retier): their rows are skipped
+            for tier, w in ((0, 1.5), (1, 1.5)):
+                rows = np.flatnonzero(self._vtier == tier)
+                if len(rows):
+                    best = rows[np.argsort(-sc[rows])[:n_cand * over]]
+                    add(cut([int(ids[j]) for j in best], w), "meaning")
             if debug is not None:
                 debug["meaning"] = [int(ids[j]) for j in np.argsort(-sc)[:400]]
         hits, per = [], {}
@@ -987,12 +1083,14 @@ class Searcher:
                 break
         if debug is not None:
             debug["pool"] = [h["id"] for h in hits]
+        tiers = self._tiers(h["id"] for h in hits)
+        for h in hits:
+            h["tier"] = tiers.get(h["id"])
         if use_rerank and len(hits) > 2:
             rq = rerank_query or query
             docs = [("%s\n%s" % (h["heading"], h["text"]) if h["heading"] else h["text"]) for h in hits]
             rs = rerank(rq, [_window(d, _terms(rq), 600) if window else d[:600] for d in docs])
             order = sorted(range(len(hits)), key=lambda i: -rs[i])
-            tiers = self._tiers(h["id"] for h in hits)
             for rank, i in enumerate(order):         # blend: the tiny reranker alone over-trusts surface words
                 hits[i]["rerank"] = rs[i]
                 hits[i]["score"] = 1 / (10 + rank) + 1 / (10 + i) + (0.03 if tiers.get(hits[i]["id"]) == 0 else 0)
@@ -1051,6 +1149,7 @@ def main(argv):
     a.add_argument("--no-embed", action="store_true")
     a.add_argument("--embed-only", action="store_true")
     a.add_argument("--limit-s", type=float)
+    a.add_argument("--only", nargs="+", help="index just these roots, remove nothing (e.g. /usr/share/man)")
     a = sp.add_parser("search")
     a.add_argument("query")
     a.add_argument("-k", type=int, default=5)
@@ -1062,7 +1161,7 @@ def main(argv):
     a.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "index":
-        index(embed_after=not a.no_embed, keywords=not a.embed_only, limit_s=a.limit_s,
+        index(embed_after=not a.no_embed, keywords=not a.embed_only, limit_s=a.limit_s, only=a.only,
               log=lambda s: print(time.strftime("%H:%M:%S"), s, flush=True))
     elif a.cmd == "search":
         t = time.monotonic()

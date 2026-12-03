@@ -272,10 +272,19 @@ class Window(Adw.ApplicationWindow):
         self.check_sw.connect("notify::active", lambda w, _p: self.agent_settings.__setitem__(
             "check", "on" if w.get_active() else "off"))
         g.attach(self.check_sw, 1, r + 2, 1, 1)
-        g.attach(Gtk.Label(label="System prompt", xalign=0), 0, r + 3, 2, 1)
+        lab = Gtk.Label(label="Topic check (NPU probe)", xalign=0)
+        lab.set_tooltip_text("A small net reads the 1.7B's own state: leaves out sources that are off the question, "
+                             "stops a reply that drifts off it, and names sentences the sources don't back "
+                             "(1.7B on the probe engine only)")
+        g.attach(lab, 0, r + 3, 1, 1)
+        self.probe_sw = Gtk.Switch(active=self.agent_settings.get("probe", "on") == "on", halign=Gtk.Align.END)
+        self.probe_sw.connect("notify::active", lambda w, _p: self.agent_settings.__setitem__(
+            "probe", "on" if w.get_active() else "off"))
+        g.attach(self.probe_sw, 1, r + 3, 1, 1)
+        g.attach(Gtk.Label(label="System prompt", xalign=0), 0, r + 4, 2, 1)
         self.sys_entry = Gtk.Entry(text=A.CHAT_SYSTEM, width_chars=40)
         self.sys_entry.set_tooltip_text("Takes effect with the next new chat")
-        g.attach(self.sys_entry, 0, r + 4, 2, 1)
+        g.attach(self.sys_entry, 0, r + 5, 2, 1)
         pop.set_child(g)
         return pop
 
@@ -514,6 +523,8 @@ class Window(Adw.ApplicationWindow):
                 GLib.idle_add(self.update_bot, bot, a[0])
             elif kind == "status":
                 GLib.idle_add(self.stats.set_text, a[0])
+            elif kind == "tool" and a[0] == "probe":  # the topic probe left sources out (2026-12-03): a plain line
+                GLib.idle_add(self.add_step, bot, a[0], a[1], steps)
             elif kind == "tool":
                 what = {"search_files": "Searching your files for", "web_search": "Searching the web for",
                         "read_file": "Reading", "recall": "Looking back:"}.get(a[0], a[0])
@@ -532,6 +543,7 @@ class Window(Adw.ApplicationWindow):
             elif kind == "end":
                 info["end"] = a[0].get("end")
                 info["loop_cut"] = a[0].get("loop_cut")
+                info["drift_cut"] = a[0].get("drift_cut")  # the topic probe stopped it (2026-12-03)
                 info["n"] = a[1]
             elif kind == "certainty":
                 info["certainty"] = a[0]
@@ -585,6 +597,8 @@ class Window(Adw.ApplicationWindow):
                    "context": " · context full"}.get(e[1], "")
             if info.get("loop_cut"):
                 why = " · stopped a repeat loop"
+            if info.get("drift_cut"):
+                why = " · stopped: it drifted off the question"
             if info.get("auto"):
                 why += " · auto: " + T.LABEL.get(info["auto"], info["auto"])
             cert = info.get("certainty")

@@ -1,0 +1,8 @@
+client single rc=0
+client pair rc=0
+pairs logged: single 0, pair 2
+{"step": "slot0 600", "prefill": ["11991.2", "cpu-chunk+decode", "600", "3", "1"], "out": [378, 452, 8677, 314, 2724, 288, 198, 10554, 374, 3629, 23, 4766]}
+{"step": "slot1 400", "prefill": ["7797.8", "cpu-chunk+decode", "400", "2", "1"], "out": [28, 314, 441, 253, 910, 282, 198, 18, 607, 2845, 274, 18]}
+{"step": "slot1 590 (+190: shifted chunk)", "prefill": ["4033.7", "cpu-chunk", "187", "1", "0"], "out": [3904, 28, 355, 582, 338, 314, 198, 16571, 411, 253, 595
+{"step": "slot0 continue (+52)", "prefill": ["1188.0", "decode", "40", "0", "40"], "out": [8677, 288, 325, 253, 476, 30711, 327, 260, 198, 293, 609, 3197]}
+PASS serve --pair: generated ids identical to the single-chunk server, 2 pairs used

@@ -58,6 +58,16 @@ CHECK_TURNS = ["Why does it hang?",                                   # dangling
                "Which CPU cores does the Alta Chat engine run on?",   # name: "CPU cores" alone isn't one
                "What did memwatch report last night?",                # likely not in the sources: asks for context
                "thanks"]                                              # not merged into the old question
+# the topic probe (PROBE-PLAN.md, 2026-12-03, Jordan's OK: "after the engine change you can run the NPU"): questions whose
+# PC replies drifted or made things up (JB_HEAD8, SRAM size, CPU cores), own notes, a man page, the 8-bit flag
+PROBE_TURNS = ["What does JB_HEAD8 do?",
+               "How big is the NPU's on-chip SRAM?",
+               "Which CPU cores does the Alta Chat engine run on?",
+               "Why did the half ladder hang the NPU?",
+               "How much free memory does the 1.7B model need?",
+               "What does memwatch do?",
+               "What does rsync --delete do?",
+               "How do I make a systemd timer run every hour?"]
 
 
 def meminfo():
@@ -111,6 +121,7 @@ class Logged:
             if user:
                 user(*ev)
         toks, info = self.be.gen(slot, ids, max_new, on_event=on, **kw)
+        rec["_info"] = info                           # agent.py adds the topic probe's scores after this returns
         e = info.get("end")
         if e:
             rec.update(why=e[1], generated=e[2], ms_per_token=e[3])
@@ -124,12 +135,15 @@ def main():
     ap.add_argument("--model", default="SmolLM2 1.7B")
     ap.add_argument("--backend", default="npu", choices=["npu", "cpu"])
     ap.add_argument("--max-new", type=int, default=200)
-    ap.add_argument("--turns", choices=["agent", "cag", "check"], default="agent")
+    ap.add_argument("--turns", choices=["agent", "cag", "check", "probe"], default="agent")
+    ap.add_argument("--probe", action="store_true", help="engine.PROBE_ENGINE with the topic probe (engine.PROBE_FILE)")
     ap.add_argument("--trial-engine", action="store_true",
                     help="NPU mode with engine.ENGINE although it is not proven on the NPU yet (needs Jordan's OK)")
     a = ap.parse_args()
     if a.trial_engine:
         E.NEW_ENGINE_NPU_PROVEN = True
+    if a.probe:
+        E.PROBE = True
     out = os.path.join(E.KIT, "runs", "chat-agent-" + time.strftime("%Y%m%d-%H%M%S"))
     os.makedirs(out)
     logf = open(os.path.join(out, "session.log"), "w")
@@ -147,8 +161,8 @@ def main():
     smp.start()
     a0, sw0, _, _ = meminfo()
     log("start: %s on %s (%s), MemAvailable %d MB, swap used %d MB" % (
-        a.model, a.backend, os.path.basename(E.ENGINE if a.backend != "npu" or E.NEW_ENGINE_NPU_PROVEN
-                                             else E.ENGINE_PROVEN), a0, sw0))
+        a.model, a.backend, os.path.basename((E.PROBE_ENGINE if E.PROBE else E.ENGINE) if a.backend != "npu" or
+                                             E.NEW_ENGINE_NPU_PROVEN else E.ENGINE_PROVEN), a0, sw0))
     t0 = time.monotonic()
     r = E.start(a.model, a.backend)
     if r.returncode:
@@ -173,7 +187,7 @@ def main():
                  max_new=a.max_new)
     results = dict(model=a.model, backend=a.backend, engine=c.info, load_s=load_s, load_mem=snap, turns=[])
     reply = ""
-    for i, q in enumerate({"cag": CAG_TURNS, "check": CHECK_TURNS}.get(a.turns, TURNS), 1):
+    for i, q in enumerate({"cag": CAG_TURNS, "check": CHECK_TURNS, "probe": PROBE_TURNS}.get(a.turns, TURNS), 1):
         if q == "<pick>":
             m = re.search(r"mean: the (\S+) \w+", reply)
             q = "the %s one" % m.group(1) if m else "the first one"
@@ -202,6 +216,15 @@ def main():
                     cl["slot"], cl["prompt_tokens"], cl.get("new"), cl.get("path"), cl.get("chunks"),
                     cl.get("decode_steps"), cl.get("prefill_ms", 0), cl.get("generated", 0),
                     cl.get("ms_per_token", 0), cl["wall_s"]))
+            pr = cl.pop("_info", {}).get("probe")
+            if pr:
+                cl["probe"] = pr
+                f = lambda v: "-" if v is None else "%.2f" % v  # noqa: E731
+                log("   probe: sources %s; sentences (subject, support) %s%s" % (
+                    " ".join(f(v) for v in pr["sources"]), " ".join("(%s, %s)" % (f(x), f(y)) for x, y in
+                                                                   pr["sentences"]),
+                    "; STOPPED: drifted" if pr.get("drift_cut") else "") +
+                    ("; left out: %s" % "; ".join(pr["dropped"]) if pr.get("dropped") else ""))
         log("   memory: MemAvailable min %d MB, swap used %d MB, swap-ins %d / outs %d pages" % (
             snap["min_avail_mb"], snap["swap_used_mb"], snap["swap_in_pages"], snap["swap_out_pages"]))
         log("   reply: " + reply.replace("\n", " ")[:600])

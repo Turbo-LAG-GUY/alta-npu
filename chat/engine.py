@@ -43,6 +43,15 @@ ENGINE = AI + "/npu-llm/bin/jb_prefill-9e3f5d40"
 # the planner LoRA (lora/export_adapter.py): the 1.7B's planner slot (1) runs it and agent.py drops the planner's system
 # prompt when the engine reports it (info "lora": {"1": ...}); False = today's prompt again
 PLANNER_LORA = True
+# aaaf6fd4 (2026-12-03, chat/PROBE-PLAN.md) = 9e3f5d40 + --probe FILE: the topic probe (three small heads on layer 16's
+# state: source about the question / reply sentence on subject / backed by the notes), SCORE requests in serve. Without
+# --probe every bit = 9e3f5d40 (lora-offline.sh 4/4). NPU: probe_serve_test.py (scores = the PC simulator's, r 0.99) and
+# two 8-turn agent sessions (runs/chat-agent-20261203-052331, -054322). Jordan switched the app to it 2026-12-03 ("Do 1
+# 2 and 3"). PROBE = True runs PROBE_ENGINE with the probe (agent.py then scores sources and reply sentences); False =
+# ENGINE (9e3f5d40) as before.
+PROBE = True
+PROBE_ENGINE = AI + "/npu-llm/bin/jb_prefill-aaaf6fd4"
+PROBE_FILE = AI + "/npu-llm/models/jb/probe/topic-l16.jba"
 PAIR = True                    # 1bbe0063 and later: --pair (NPU backend only; the CPU backend doesn't chunk)
 ENGINE_PROVEN = AI + "/npu-llm/bin/jb_prefill-9e792865"   # proven in chat sessions on the NPU (399c19dd before it)
 # 5947e6ad: offset-ladder.sh 7/7 on 2026-11-26 (Jordan's OK; runs/llm-offset-ladder-20261126-214130): default path
@@ -132,7 +141,9 @@ def start(model, backend):
         except FileNotFoundError:
             pass
     new = backend != "npu" or NEW_ENGINE_NPU_PROVEN
-    eng = [ENGINE if new else ENGINE_PROVEN, "--npu" if backend == "npu" else "--ref", "--serve", SOCK]
+    probe = new and PROBE and os.path.exists(PROBE_FILE) and os.access(PROBE_ENGINE, os.X_OK)
+    eng = [(PROBE_ENGINE if probe else ENGINE) if new else ENGINE_PROVEN, "--npu" if backend == "npu" else "--ref",
+           "--serve", SOCK]
     eng += ["--slots", "%d,%d" % (m["ctx"], m["planner"])]          # both binaries have slots (5947e6ad on)
     if new:                                                          # 9e792865 on: SAVE / LOAD
         os.makedirs(KVDIR, mode=0o700, exist_ok=True)
@@ -143,6 +154,8 @@ def start(model, backend):
                 eng += ["--pair"]
         if PLANNER_LORA and m.get("lora") and os.path.exists(m["lora"]):   # 9e3f5d40 on: the planner LoRA, slot 1
             eng += ["--lora", m["lora"] + "@1"]
+        if probe and model == "SmolLM2 1.7B":                        # aaaf6fd4: the topic probe (made for the 1.7B)
+            eng += ["--probe", PROBE_FILE]
     eng += ["--max-s", str(SESSION_S), m["packs"], m["aux"]]
     if backend == "npu":
         cmd = ["env"] + NPU_ENV + CPU_ENV + m["env"] + ["NPU_DEADLINE=%d" % (SESSION_S + 1800),
@@ -184,7 +197,8 @@ class Client:
         self.s.sendall((line + "\n").encode())
 
     def gen(self, ids, max_new=256, temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, seed=0):
-        """yields ("PREFILL", ms, path, new) / ("TOK", id) / ("END", reason, n, ms_per_token, prefill_ms)"""
+        """yields ("PREFILL", ms, path, new) / ("TOK", id) / ("END", reason, n, ms_per_token, prefill_ms); with
+        --probe also ("SCORES", tag, [[source, subject, support] logits per span]) for SCOREs sent while it streams"""
         self.send("GEN %d %g %d %g %g %d %d %s" % (max_new, temp, top_k, top_p, rep_pen, seed, len(ids),
                                                     " ".join(map(str, ids))))
         while True:
@@ -199,6 +213,8 @@ class Client:
             elif w[0] == "END":
                 yield ("END", w[1], int(w[2]), float(w[3]), float(w[4]))
                 return
+            elif w[0] == "SCORES":
+                yield ("SCORES", w[1], self._triples(w[2:]))
             elif w[0] == "ERR":
                 raise RuntimeError(ln[4:].strip())
 
@@ -229,6 +245,24 @@ class Client:
 
     def stop(self):
         self.send("STOP")
+
+    @staticmethod
+    def _triples(w):
+        v = [float(x) for x in w]                    # "nan": a position without a state
+        return [v[i:i + 3] for i in range(0, len(v), 3)]
+
+    def score_send(self, tag, spans):
+        """--probe: ask for the heads on token spans [(a, b), ..] (positions a..b-1 of the current slot; <= 24).
+        During a GEN the answer comes as its ("SCORES", tag, ..) event once the positions are decoded"""
+        self.send("SCORE %s %s" % (tag, " ".join("%d %d" % (a, b) for a, b in spans[:24])))
+
+    def score(self, tag, spans):
+        """--probe, between GENs: -> [[source, subject, support] logits] per span"""
+        self.score_send(tag, spans)
+        ln = self.f.readline().decode().split()
+        if not ln or ln[0] != "SCORES":
+            raise RuntimeError("engine said: " + " ".join(ln))
+        return self._triples(ln[2:])
 
     def quit(self):
         try:

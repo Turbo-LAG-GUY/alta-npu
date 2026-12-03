@@ -1,0 +1,844 @@
+{
+ "model": "SmolLM2 1.7B",
+ "backend": "npu",
+ "engine": {
+  "backend": "npu+coef",
+  "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4",
+  "layers": 24,
+  "dim": 2048,
+  "vocab": 49152,
+  "chunk": 256,
+  "ctx": 1024,
+  "slots": [
+   1024,
+   640
+  ],
+  "offset_chunks": 1,
+  "kv16": 1,
+  "head8": 1,
+  "max_s": 10800,
+  "mlock_mb": 445,
+  "kv_files": 1,
+  "pair": 1,
+  "lora": {
+   "1": "planner-qv-r8-v2"
+  },
+  "probe": {
+   "name": "topic-l16.jba",
+   "layer": 16
+  }
+ },
+ "load_s": 133.12411534399143,
+ "load_mem": {
+  "min_avail_mb": 340,
+  "swap_used_mb": 2338,
+  "swap_in_pages": 79283,
+  "swap_out_pages": 125269
+ },
+ "turns": [
+  {
+   "turn": 1,
+   "question": "What does JB_HEAD8 do?",
+   "seconds": 200.3,
+   "reply": "Based on the provided information, JB_HEAD8 refers to John Beebe's 8-function model. It was mentioned in the context of the chat agent's code and was used for testing purposes. The notes did not provide enough information to directly answer the question, but it seems that JB_HEAD8 was used as an example or reference in the context of the chat agent's development. If you have more specific questions related to JB_HEAD8, please let me know!\n\nNot sure: the sources don't back these 3 parts: \u201cBased on the provided information, JB_HEAD8 refers to John Beebe's 8-function model.\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8 function'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"JB_HEAD8 function\"}}]</tool_call>  [own setup, no web cue: web_search -> search_files]",
+     "73.01623722699878"
+    ],
+    [
+     "tool",
+     "search_files",
+     "JB_HEAD8 function"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "28.0 s"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"3 of 4 sentences aren't backed by the sources\", 'specifics': [('name', '8-function'), ('proper', 'Beebe')], 'missing': [], 'probe': {'scored': 4, 'unsupported': [\"Based on "
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 18,
+     "prefill_ms": 49217.7,
+     "path": "npu-chunk+decode",
+     "new": 18,
+     "chunks": 1,
+     "decode_steps": 1,
+     "why": "stop",
+     "generated": 36,
+     "ms_per_token": 446.3,
+     "wall_s": 65.36
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 612,
+     "prefill_ms": 25145.3,
+     "path": "npu-chunk+decode",
+     "new": 612,
+     "chunks": 3,
+     "decode_steps": 1,
+     "why": "stop",
+     "generated": 101,
+     "ms_per_token": 450.7,
+     "wall_s": 71.15,
+     "probe": {
+      "sources": [
+       0.9982052622181599,
+       0.7999368947557589,
+       0.5200143001482955,
+       0.9551866208793225
+      ],
+      "sentences": [
+       [
+        0.9597939058460777,
+        0.19724546720890507
+       ],
+       [
+        0.5090989953717757,
+        0.1325612616569828
+       ],
+       [
+        0.6233754070083957,
+        0.21821482110747792
+       ],
+       [
+        0.38482928364754654,
+        0.0026003642410357434
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 304,
+    "swap_used_mb": 2500,
+    "swap_in_pages": 115647,
+    "swap_out_pages": 236925
+   }
+  },
+  {
+   "turn": 2,
+   "question": "How big is the NPU's on-chip SRAM?",
+   "seconds": 350.1,
+   "reply": "Based on the provided notes, it appears that the NPU's on-chip SRAM is designed to be used for data storage within the processor. Specifically:\n\n1. The NPU utilizes a dual-bank SRAM design implemented in sram_top.sv.\n2. This module encapsulates two independent memory banks with distinct sizes and purposes.\n3. Each of the SRAMs will have data width as 16 bits and memory size as 32,768 bytes.\n4. Each of the SRAMs will be used for the data memory.\n\nHowever, there is no information about the exact size or capacity of the on-chip SRAM. Therefore, we cannot provide an accurate answer regarding the size of the NPU's on-chip SRAM.\n\nNot sure: the sources don't back these 3 parts: \u201cBased on the provided notes, it appears that the NPU's on-chip SRAM is designed to be ...\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'NPU on-chip SRAM size'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"NPU on-chip SRAM size\"}}]</tool_call>",
+     "23.14425931799633"
+    ],
+    [
+     "tool",
+     "search_files",
+     "NPU on-chip SRAM size"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "0",
+     "nothing relevant in the files (best was sram.yaml:1)"
+    ],
+    [
+     "tool",
+     "web_search",
+     "NPU on-chip SRAM size"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "142.9 s"
+    ],
+    [
+     "compaction",
+     "1278 -> 585"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"3 of 7 sentences aren't backed by the sources\", 'specifics': [('number', '16'), ('number', '32,768'), ('name', 'sram_top')], 'missing': [], 'probe': {'scored': 7, 'unsuppor"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 22,
+     "prefill_ms": 10603.0,
+     "path": "decode",
+     "new": 19,
+     "chunks": 0,
+     "decode_steps": 19,
+     "why": "stop",
+     "generated": 38,
+     "ms_per_token": 299.0,
+     "wall_s": 22.05
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 586,
+     "prefill_ms": 77912.4,
+     "path": "npu-chunk+decode",
+     "new": 562,
+     "chunks": 2,
+     "decode_steps": 50,
+     "why": "stop",
+     "generated": 165,
+     "ms_per_token": 383.5,
+     "wall_s": 141.58,
+     "probe": {
+      "sources": [
+       0.0434883451121253,
+       0.9403635729088079,
+       0.9603992109806151,
+       0.001291059740137396
+      ],
+      "sentences": [
+       [
+        0.7731527934427511,
+        0.1745525154927816
+       ],
+       [
+        0.9473249369439981,
+        0.1559205556057102
+       ],
+       [
+        0.42328561011684734,
+        0.951630160325818
+       ],
+       [
+        0.4759186460338403,
+        0.2241576053704259
+       ],
+       [
+        0.4869029966318662,
+        0.5752490303799579
+       ],
+       [
+        0.8820200402806776,
+        0.21163468096649876
+       ],
+       [
+        0.9878607770771942,
+        0.008451700471612948
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 373,
+    "swap_used_mb": 2273,
+    "swap_in_pages": 381878,
+    "swap_out_pages": 291049
+   }
+  },
+  {
+   "turn": 3,
+   "question": "Which CPU cores does the Alta Chat engine run on?",
+   "seconds": 160.8,
+   "reply": "The Alta Chat engine runs on four A73 cores. This information can be found in the README file of the Alta Chat topic pack.\n\nNot sure: the sources don't back these 2 parts: \u201cThe Alta Chat engine runs on four A73 cores.\u201d",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "Alta Chat"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "0",
+     "they don't mention cores: searching instead"
+    ],
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'Alta Chat engine CPU cores'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"Alta Chat engine CPU cores\"}}]</tool_call>",
+     "25.50299477399676"
+    ],
+    [
+     "tool",
+     "search_files",
+     "Alta Chat engine CPU cores"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "48.3 s"
+    ],
+    [
+     "compaction",
+     "2036 -> 615"
+    ],
+    [
+     "tool",
+     "probe",
+     "Left out 2 sources the model read as off the question: ~/alta-npu/chat/README.md:6; ~/alta-npu/llm/DESIGN.md:295"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"2 of 2 sentences aren't backed by the sources\", 'specifics': [('name', 'A73'), ('acronym', 'README')], 'missing': [], 'probe': {'scored': 2, 'unsupported': ['The Alta Chat "
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 21,
+     "prefill_ms": 8976.6,
+     "path": "decode",
+     "new": 18,
+     "chunks": 0,
+     "decode_steps": 18,
+     "why": "stop",
+     "generated": 36,
+     "ms_per_token": 346.9,
+     "wall_s": 23.62
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 616,
+     "prefill_ms": 33214.5,
+     "path": "npu-chunk",
+     "new": 592,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "user",
+     "generated": 5,
+     "ms_per_token": 1007.6,
+     "wall_s": 38.65
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 488,
+     "prefill_ms": 3783.2,
+     "path": "npu-chunk",
+     "new": 221,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 32,
+     "ms_per_token": 369.0,
+     "wall_s": 15.63,
+     "probe": {
+      "sources": [
+       0.8839008163086346,
+       0.01680055619246435
+      ],
+      "sentences": [
+       [
+        0.9996164665074455,
+        0.00017555194650783603
+       ],
+       [
+        0.9764224421086171,
+        0.004096163089172705
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": [
+       "~/alta-npu/chat/README.md:6",
+       "~/alta-npu/llm/DESIGN.md:295"
+      ]
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 380,
+    "swap_used_mb": 2272,
+    "swap_in_pages": 191198,
+    "swap_out_pages": 131907
+   }
+  },
+  {
+   "turn": 4,
+   "question": "Why did the half ladder hang the NPU?",
+   "seconds": 279.8,
+   "reply": "The half ladder hung the NPU because it was unable to compile and submit all 16 steps of both 128-token sets during the fake-NPU checks before the ladder. The NPU executes nothing in this situation, making it unaware of the hang.\n\nNot sure: the sources don't back this part: \u201cThe NPU executes nothing in this situation, making it unaware of the hang.\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'half ladder NPU hang'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"half ladder NPU hang\"}}]</tool_call>",
+     "18.780835040000966"
+    ],
+    [
+     "tool",
+     "search_files",
+     "half ladder NPU hang"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "57.0 s"
+    ],
+    [
+     "compaction",
+     "2503 -> 580"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"1 of 2 sentences aren't backed by the sources\", 'specifics': [('number', '16'), ('number', '128'), ('name', '128-token')], 'missing': [], 'probe': {'scored': 2, 'unsupporte"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 19,
+     "prefill_ms": 6872.9,
+     "path": "decode",
+     "new": 16,
+     "chunks": 0,
+     "decode_steps": 16,
+     "why": "stop",
+     "generated": 35,
+     "ms_per_token": 307.7,
+     "wall_s": 17.68
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 581,
+     "prefill_ms": 63326.7,
+     "path": "npu-chunk",
+     "new": 557,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 57,
+     "ms_per_token": 444.1,
+     "wall_s": 89.11,
+     "probe": {
+      "sources": [
+       0.018818814436036613,
+       0.199343906805308,
+       0.7418679525509357,
+       0.2594556003258896
+      ],
+      "sentences": [
+       [
+        0.9938357164474105,
+        0.4023218519664967
+       ],
+       [
+        0.9968992323990786,
+        0.08815286107414702
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 316,
+    "swap_used_mb": 2378,
+    "swap_in_pages": 306629,
+    "swap_out_pages": 270851
+   }
+  },
+  {
+   "turn": 5,
+   "question": "How much free memory does the 1.7B model need?",
+   "seconds": 202.4,
+   "reply": "Based on the provided notes, it seems that the 1.7B model requires approximately 2.5 GB of free memory for optimal performance. However, if the available memory is below this threshold, the model may swap and respond slower due to increased latency. Two settings can help mitigate this issue:\n\n1. `ETNA_ML_SHARE_TENSORS=1` (mesa-llm): This setting enables a single set of NPU input and output buffers for all layers in the model.\n2. `JB_HEAD8=1` (1.7B only): This setting creates an 8-bit copy of the word table, reducing memory usage by half.\n\nThese adjustments should improve the model's performance when dealing with large amounts of text data.\n\nNot sure: the sources don't back these 5 parts: \u201cHowever, if the available memory is below this threshold, the model may swap and respond ...\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': '1.7B model free memory'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"1.7B model free memory\"}}]</tool_call>",
+     "45.70380200399086"
+    ],
+    [
+     "tool",
+     "search_files",
+     "1.7B model free memory"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "23.2 s"
+    ],
+    [
+     "compaction",
+     "3161 -> 619"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"5 of 6 sentences aren't backed by the sources\", 'specifics': [('number', '2.5'), ('name', 'ETNA_ML_SHARE_TENSORS'), ('name', 'JB_HEAD8'), ('name', '8-bit')], 'missing': [],"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 23,
+     "prefill_ms": 10385.6,
+     "path": "decode",
+     "new": 20,
+     "chunks": 0,
+     "decode_steps": 20,
+     "why": "stop",
+     "generated": 37,
+     "ms_per_token": 350.9,
+     "wall_s": 23.5
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 620,
+     "prefill_ms": 40192.8,
+     "path": "npu-chunk",
+     "new": 596,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 165,
+     "ms_per_token": 357.6,
+     "wall_s": 99.56,
+     "probe": {
+      "sources": [
+       0.9999309216424306,
+       0.9034011622346626,
+       0.03833141832157667,
+       0.7750413891889273
+      ],
+      "sentences": [
+       [
+        0.9979710381546583,
+        0.9905308325025759
+       ],
+       [
+        0.9991493000374569,
+        0.19741969887786887
+       ],
+       [
+        0.9011439268218306,
+        0.11138216948022485
+       ],
+       [
+        0.25259873643442265,
+        0.11179854844333198
+       ],
+       [
+        0.735284142877392,
+        0.03816955405332451
+       ],
+       [
+        0.706552756741416,
+        0.001228662109389618
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 382,
+    "swap_used_mb": 2475,
+    "swap_in_pages": 220702,
+    "swap_out_pages": 192949
+   }
+  },
+  {
+   "turn": 6,
+   "question": "What does memwatch do?",
+   "seconds": 132.9,
+   "reply": "Memwatch is a tool designed to monitor memory usage in real time by continuously observing system memory changes. It can be used as a daemon or as part of a training process using Python scripts like memwatch.py. The tool provides features such as swap-in, refault, I/O-wait, and probe mechanisms to detect potential issues with memory management.\n\nNot sure: the sources don't back these 3 parts: \u201cMemwatch is a tool designed to monitor memory usage in real time by continuously ...\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'memwatch functionality'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"memwatch functionality\"}}]</tool_call>  [own setup, no web cue: web_search -> search_files]",
+     "19.821152978009195"
+    ],
+    [
+     "tool",
+     "search_files",
+     "memwatch functionality"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "3",
+     "26.9 s"
+    ],
+    [
+     "compaction",
+     "3650 -> 346"
+    ],
+    [
+     "tool",
+     "probe",
+     "Left out 1 source the model read as off the question: ~/alta-npu/memwatch/model.txt:1"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"3 of 3 sentences aren't backed by the sources\", 'specifics': [], 'missing': [], 'probe': {'scored': 3, 'unsupported': ['Memwatch is a tool designed to monitor memory usage "
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 15,
+     "prefill_ms": 8171.1,
+     "path": "decode",
+     "new": 12,
+     "chunks": 0,
+     "decode_steps": 12,
+     "why": "stop",
+     "generated": 33,
+     "ms_per_token": 314.1,
+     "wall_s": 18.58
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 347,
+     "prefill_ms": 32842.2,
+     "path": "npu-chunk",
+     "new": 323,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "user",
+     "generated": 3,
+     "ms_per_token": 880.8,
+     "wall_s": 35.59
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 288,
+     "prefill_ms": 2563.6,
+     "path": "npu-chunk",
+     "new": 112,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 75,
+     "ms_per_token": 298.5,
+     "wall_s": 24.95,
+     "probe": {
+      "sources": [
+       0.8870443783293044,
+       0.9951979559640697
+      ],
+      "sentences": [
+       [
+        0.9789008994604695,
+        0.0032696412870366655
+       ],
+       [
+        0.9780136108486551,
+        0.0077606366386205675
+       ],
+       [
+        0.9418488965532118,
+        0.16617251953679368
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": [
+       "~/alta-npu/memwatch/model.txt:1"
+      ]
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 398,
+    "swap_used_mb": 2295,
+    "swap_in_pages": 164188,
+    "swap_out_pages": 149238
+   }
+  },
+  {
+   "turn": 7,
+   "question": "What does rsync --delete do?",
+   "seconds": 120.7,
+   "reply": "Based on the provided notes, rsync's --delete option removes files from the destination host once they have been removed from the source host. This can help prevent unnecessary file copies by removing files that no longer exist on the source side. However, it requires specifying either --delete-during or --delete-before to determine whether to remove files during or before the copy process.\n\nNot sure: the sources don't back this part: \u201cThis can help prevent unnecessary file copies by removing files that no longer exist on ...\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'web_search', 'arguments': {'query': 'rsync --delete usage'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"rsync --delete usage\"}}]</tool_call>",
+     "18.414287624997087"
+    ],
+    [
+     "tool",
+     "web_search",
+     "rsync --delete usage"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "27.1 s"
+    ],
+    [
+     "compaction",
+     "4058 -> 411"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"1 of 3 sentences aren't backed by the sources\", 'specifics': [], 'missing': [], 'probe': {'scored': 3, 'unsupported': ['This can help prevent unnecessary file copies by rem"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 17,
+     "prefill_ms": 7577.9,
+     "path": "decode",
+     "new": 12,
+     "chunks": 0,
+     "decode_steps": 12,
+     "why": "stop",
+     "generated": 35,
+     "ms_per_token": 290.5,
+     "wall_s": 17.76
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 412,
+     "prefill_ms": 30572.6,
+     "path": "npu-chunk",
+     "new": 386,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 76,
+     "ms_per_token": 347.1,
+     "wall_s": 57.12,
+     "probe": {
+      "sources": [
+       0.8475095323601739,
+       0.9991664641817591,
+       0.9628809691163127,
+       0.9830151038882405
+      ],
+      "sentences": [
+       [
+        0.8398886751677804,
+        0.7862890379265076
+       ],
+       [
+        0.9757455088266778,
+        0.026560772158128604
+       ],
+       [
+        0.6088783840199717,
+        0.6951695389279258
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 453,
+    "swap_used_mb": 2369,
+    "swap_in_pages": 120978,
+    "swap_out_pages": 157029
+   }
+  },
+  {
+   "turn": 8,
+   "question": "How do I make a systemd timer run every hour?",
+   "seconds": 155.5,
+   "reply": "To create a systemd timer that runs every hour, follow these steps:\n\n1. Open the terminal and navigate to the directory where you want to create the timer file using the `cd` command. For example, if you want to create it in the home directory, type `cd ~/`.\n\nNot sure: the sources don't back these 3 parts: \u201cTo create a systemd timer that runs every hour, follow these steps:\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'web_search', 'arguments': {'query': 'make systemd timer run every hour'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"make systemd timer run every hour\"}}]</tool_call>",
+     "27.133842729992466"
+    ],
+    [
+     "tool",
+     "web_search",
+     "make systemd timer run every hour"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "58.0 s"
+    ],
+    [
+     "compaction",
+     "4290 -> 175"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"3 of 3 sentences aren't backed by the sources\", 'specifics': [], 'missing': [], 'probe': {'scored': 3, 'unsupported': ['To create a systemd timer that runs every hour, foll"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 21,
+     "prefill_ms": 14749.9,
+     "path": "npu-chunk",
+     "new": 18,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 37,
+     "ms_per_token": 311.2,
+     "wall_s": 26.31
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 176,
+     "prefill_ms": 18304.0,
+     "path": "npu-chunk",
+     "new": 152,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "user",
+     "generated": 85,
+     "ms_per_token": 354.1,
+     "wall_s": 48.92,
+     "probe": {
+      "sources": [
+       0.20107324918638192
+      ],
+      "sentences": [
+       [
+        0.5567296748585598,
+        0.00024220108903557247
+       ],
+       [
+        0.20497264364045947,
+        0.00032398153516464723
+       ],
+       [
+        0.6704232557768058,
+        0.0021210938707991144
+       ]
+      ],
+      "drift_cut": true,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 503,
+    "swap_used_mb": 2363,
+    "swap_in_pages": 194385,
+    "swap_out_pages": 152880
+   }
+  }
+ ]
+}

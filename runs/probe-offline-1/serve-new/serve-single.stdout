@@ -1,0 +1,26 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend ref (CPU int8)
+loading layer 0 / 30 (0 ms, MemAvailable 2015 MB)
+loading layer 2 / 30 (205 ms, MemAvailable 2004 MB)
+loading layer 4 / 30 (396 ms, MemAvailable 1997 MB)
+loading layer 6 / 30 (621 ms, MemAvailable 1989 MB)
+loading layer 8 / 30 (822 ms, MemAvailable 1981 MB)
+loading layer 10 / 30 (1030 ms, MemAvailable 1976 MB)
+loading layer 12 / 30 (1234 ms, MemAvailable 1967 MB)
+loading layer 14 / 30 (1445 ms, MemAvailable 1962 MB)
+loading layer 16 / 30 (1662 ms, MemAvailable 1954 MB)
+loading layer 18 / 30 (1870 ms, MemAvailable 1947 MB)
+loading layer 20 / 30 (2061 ms, MemAvailable 1940 MB)
+loading layer 22 / 30 (2267 ms, MemAvailable 1932 MB)
+loading layer 24 / 30 (2492 ms, MemAvailable 1926 MB)
+loading layer 26 / 30 (2687 ms, MemAvailable 1918 MB)
+loading layer 28 / 30 (2888 ms, MemAvailable 1911 MB)
+loaded 120 steps in 3100 ms
+slot 0: 1024 positions, 23.6 MB of keys + values
+slot 1: 600 positions, 13.8 MB of keys + values
+serve: listening on /home/jordan/alta-npu/runs/probe-offline-1/serve-new/serve-single.sock {"backend": "cpu", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-135m", "layers": 30, "dim": 576, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 600], "offset_chunks": 1, "kv16": 1, "head8": 0, "max_s": 600, "mlock_mb": 0, "kv_files": 0, "pair": 0, "lora": {}}
+serve: client connected
+serve: slot 0 prompt 600 tokens (600 new: 2 chunks, 88 decode steps, cpu-chunk+decode) 10687 ms; 12 generated, 42.5 ms per token (length)
+serve: slot 1 prompt 400 tokens (400 new: 2 chunks, 1 decode steps, cpu-chunk+decode) 7861 ms; 12 generated, 37.4 ms per token (length)
+serve: slot 1 prompt 590 tokens (187 new: 1 chunks, 0 decode steps, cpu-chunk) 4046 ms; 11 generated, 35.4 ms per token (context)
+serve: slot 0 prompt 652 tokens (40 new: 0 chunks, 40 decode steps, decode) 1221 ms; 12 generated, 60.3 ms per token (length)
+serve: client gone

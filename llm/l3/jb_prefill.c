@@ -67,6 +67,20 @@
  *   No --lora: the same bits as before (jbg_qkv_rope_x = jbg_qkv_rope_add with no addend).
  *   JB_SERVE_REF_CHUNK=2: like 1, and every prompt segment of 2+ new tokens is a chunk (tests the 8-bit chunk path on
  *     short prompts, which the timing rule would give to decode).
+ *
+ * 2026-12-03 (Alta Chat topic probe, ~/alta-npu/chat/PROBE-PLAN.md; Jordan: "a small neural net to help the model stay
+ * on topic"): --probe FILE. Three small MLP heads (chat/probe_export.py) read the state entering layer `layer` (x /
+ * rms(x), the residual after `layer` layers): is a source passage about the question, is a reply sentence about the
+ * thing asked, is it backed by the notes. --serve keeps every computed position's state per slot ([cap, D] floats):
+ * the chunk path at the end of layer `layer` - 1 (after the down scatter: the NPU's output, no extra NPU job; per
+ * stream, so --pair too), decode at the start of layer `layer` (the same rmsnorm). A request
+ *   SCORE tag a b [a b ..]   (positions a..b-1 of this connection's slot; at most 24 spans)
+ * is answered "SCORES tag" + per span the three heads' logits (source subject support; "nan nan nan": a position has no
+ * state: LOADed from a file, or not computed yet). Between GENs at once; during generation (read between tokens, like
+ * STOP) as soon as the span's last position is decoded, the rest before END. Cost: the span's mean, one FWHT (Q back),
+ * 3 x hidden x D multiply-adds. The info JSON gains "probe": {"name", "layer"}.
+ *   --probe-check: the C heads on the file's test state (rotated forward, then back) against numpy's scores; then exit.
+ *   No --probe: every hook is skipped (b->prec NULL), the same bits as before. Needs a power-of-two D (FWHT Q).
  */
 #include <stdarg.h>
 #include <ctype.h>
@@ -401,6 +415,8 @@ struct bufs {
    int cap, kv16;
    const struct lora *lora;                       /* the LoRA side path of the current slot (NULL: none) */
    float *ladd;                                   /* its qkv addend [T, (H + 2 KV) hd] (allocated on first use) */
+   float *prec;                                   /* --probe: the current slot's states [cap, D] (NULL: none) */
+   uint8_t *pval;                                 /* their valid flags [cap] */
 };
 
 /* ---- LoRA side path (2026-12-02; see the header). Cost per token and layer: R x D + sum n_t r_t multiply-adds
@@ -556,6 +572,118 @@ lora_check(struct lora *lo, int L, int D, int oc)
    printf("lora-check %s: %s, worst rel error %.2e over %d layers\n", lo->name, worst < 1e-4 ? "PASS" : "FAIL", worst,
           L);
    return worst < 1e-4 ? 0 : 1;
+}
+
+/* ---- topic probe (2026-12-03; see the header) ---- */
+#define PROBE_HEADS 3
+#define PROBE_SPANS 24
+static const char *probe_heads[PROBE_HEADS] = {"source", "subject", "support"};
+struct probe {
+   char name[64];
+   int layer, hid;
+   const float *w1[PROBE_HEADS], *b1[PROBE_HEADS], *w2[PROBE_HEADS], *b2[PROBE_HEADS];
+   struct jba f;
+};
+static struct probe *probe;                       /* --probe FILE (NULL: none) */
+
+static const float *
+probe_rec(struct probe *p, const char *head, const char *what, size_t n, const char *path)
+{
+   char nm[48];
+   snprintf(nm, sizeof(nm), "%s%s%s", head, head[0] ? "." : "", what);
+   struct rec *r = find(&p->f, nm);
+   if (!r || r->dtype != 0 || r->nbytes != n * sizeof(float)) {
+      fprintf(stderr, "%s: record %s missing or not %zu floats\n", path, nm, n);
+      return NULL;
+   }
+   return need(&p->f, nm, 0);
+}
+
+static struct probe *
+probe_load(const char *path, int L, int D)
+{
+   struct probe *p = calloc(1, sizeof(*p));
+   if (!p || !read_jba(path, &p->f))
+      return NULL;
+   struct rec *c = find(&p->f, "cfg");
+   const int32_t *cfg = c && c->dtype == 2 && c->nbytes == 4 * sizeof(int32_t) ? need(&p->f, "cfg", 2) : NULL;
+   if (!cfg || cfg[0] < 1 || cfg[0] >= L || cfg[1] != D || cfg[2] < 1 || cfg[3] != PROBE_HEADS) {
+      fprintf(stderr, "%s: not a probe for this model (needs layer 1..%d, D %d, %d heads)\n", path, L - 1, D,
+              PROBE_HEADS);
+      return NULL;
+   }
+   p->layer = cfg[0];
+   p->hid = cfg[2];
+   for (int h = 0; h < PROBE_HEADS; h++)
+      if (!(p->w1[h] = probe_rec(p, probe_heads[h], "w1", (size_t)p->hid * D, path)) ||
+          !(p->b1[h] = probe_rec(p, probe_heads[h], "b1", p->hid, path)) ||
+          !(p->w2[h] = probe_rec(p, probe_heads[h], "w2", p->hid, path)) ||
+          !(p->b2[h] = probe_rec(p, probe_heads[h], "b2", 1, path)))
+         return NULL;
+   const char *base = strrchr(path, '/');
+   snprintf(p->name, sizeof(p->name), "%s", base ? base + 1 : path);
+   return p;
+}
+
+/* the heads on the mean state of positions a..b-1 (rows of prec: rotated x / rms(x)) -> out[PROBE_HEADS] (logits);
+ * -1 when a position has no state */
+static int
+probe_score(const struct probe *p, int D, const float *Q, const float *prec, const uint8_t *pval, int a, int b,
+            float *out)
+{
+   double *acc = calloc(D, sizeof(double));
+   float *v = malloc((size_t)D * sizeof(float));
+   int rc = 0;
+   for (int t = a; t < b && !rc; t++) {
+      if (!pval[t]) {
+         rc = -1;
+         break;
+      }
+      const float *r = prec + (size_t)t * D;
+      for (int d = 0; d < D; d++)
+         acc[d] += r[d];
+   }
+   if (!rc) {
+      for (int d = 0; d < D; d++)
+         v[d] = (float)(acc[d] / (b - a));
+      jbg_fwht(v, 1, D, D, Q, 1);                 /* Q back: the model's own basis (the mean commutes with it) */
+      for (int h = 0; h < PROBE_HEADS; h++) {
+         double s = p->b2[h][0];
+         for (int j = 0; j < p->hid; j++) {
+            float z = p->b1[h][j] + dot_f32(p->w1[h] + (size_t)j * D, v, D);
+            s += (double)p->w2[h][j] * (0.5f * z * (1.0f + erff(z * 0.70710678f)));   /* exact GELU */
+         }
+         out[h] = (float)s;
+      }
+   }
+   free(acc);
+   free(v);
+   return rc;
+}
+
+/* --probe-check: the file's test state (the model's basis), rotated forward like the engine's rows, through
+ * probe_score, against numpy's scores */
+static int
+probe_check(struct probe *p, int D, const float *Q)
+{
+   const float *x = probe_rec(p, "", "check.x", D, "probe"), *y = probe_rec(p, "", "check.y", PROBE_HEADS, "probe");
+   if (!x || !y)
+      return 1;
+   float *rows = malloc((size_t)2 * D * sizeof(float)), out[PROBE_HEADS];
+   uint8_t val[2] = {1, 1};
+   memcpy(rows, x, (size_t)D * sizeof(float));
+   memcpy(rows + D, x, (size_t)D * sizeof(float));
+   jbg_fwht(rows, 2, D, D, Q, 0);
+   probe_score(p, D, Q, rows, val, 0, 2, out);
+   double worst = 0;
+   for (int h = 0; h < PROBE_HEADS; h++) {
+      double e = fabs(out[h] - y[h]) / fmax(1.0, fabs(y[h]));
+      worst = e > worst ? e : worst;
+      printf("probe-check: %-8s C %.5f numpy %.5f\n", probe_heads[h], out[h], y[h]);
+   }
+   free(rows);
+   printf("probe-check %s: %s, worst rel error %.2e\n", p->name, worst < 1e-3 ? "PASS" : "FAIL", worst);
+   return worst < 1e-3 ? 0 : 1;
 }
 
 /* JB_HEAD8=1 (2026-11-24): the tied head from an int8 copy of the table (per-row scales), for the chunk's logits and
@@ -763,6 +891,10 @@ seg(const struct model *m, struct strm *st, int i)
    t = now_ms();
    jbg_scatter_jobs_x(Sd->nj, st->lv, Sd->ts, Sd->js, Sd->n, Sd->rows, Sd->sy, Sd->zy, x + D, T, D, 1, st->flip);
    tp[5] += now_ms() - t;
+   if (b->prec && probe && l == probe->layer - 1) {   /* --probe: the state entering layer `layer`, positions p0+1.. */
+      jbg_rmsnorm(x + D, NULL, b->prec + (size_t)(p0 + 1) * D, T, D, eps);
+      memset(b->pval + p0 + 1, 1, T);
+   }
    if (st->dump) {
       char path[512];
       snprintf(path, sizeof(path), "%.400s/x.%d.f32", st->dump, l);
@@ -968,6 +1100,8 @@ pairing_share(struct pairing *pg, const struct bufs *a)
    pg->b.cap = a->cap;
    pg->b.kv16 = a->kv16;
    pg->b.lora = a->lora;
+   pg->b.prec = a->prec;                          /* --probe: B's rows go to the same slot's states */
+   pg->b.pval = a->pval;
 }
 
 static struct pairing *serve_pairing;           /* --serve --pair: chunk_pair for two chunks in a row */
@@ -1062,6 +1196,10 @@ decode_step(const struct model *m, struct bufs *b, struct dbufs *d, int pos, int
       const struct step *Sq = &steps[4 * l], *So = &steps[4 * l + 1], *Sg = &steps[4 * l + 2], *Sd = &steps[4 * l + 3];
       void *kc = kv_layer(b, b->kc, l, KV, hd), *vc = kv_layer(b, b->vc, l, KV, hd);
       jbg_rmsnorm(d->x, NULL, d->a, 1, D, m->eps);
+      if (b->prec && probe && l == probe->layer) {   /* --probe: this position's state entering layer `layer` */
+         memcpy(b->prec + (size_t)pos * D, d->a, (size_t)D * sizeof(float));
+         b->pval[pos] = 1;
+      }
       gemv_step(Sq, d->a, d->y, (H + 2 * KV) * hd, 0);
       if (b->lora)
          lora_row(b->lora, l, d->a, d->y, D);
@@ -1277,6 +1415,8 @@ struct slot {
    int cap, ncached;
    int32_t *cid;                                   /* the cached positions' token ids */
    const struct lora *lora;                        /* --lora FILE@k: this slot's adapter (NULL: none) */
+   float *prec;                                    /* --probe: each position's state [cap, D] */
+   uint8_t *pval;                                  /* 1: prec row computed for the cached token there */
 };
 
 /* a slot's SAVE / LOAD fingerprint: the model's, and the adapter's when the slot has one (files saved without it stay
@@ -1444,6 +1584,57 @@ kv_load_file(struct slot *sl, const struct model *m, int esz, const char *name, 
    return NULL;
 }
 
+/* --probe: answer "SCORE tag a b [a b ..]" (slot sl) once every span ends at or before `upto`; final: now, "nan" for
+ * spans past it. Returns 1 = not yet (the caller keeps the line and asks again after the next decoded token). */
+static int
+probe_reply(struct conn *k, const char *ln, const struct slot *sl, int D, const float *Q, int upto, int final)
+{
+   char tag[32], out[1000];
+   int o = 0, ab[2 * PROBE_SPANS], n = 0;
+   if (!probe) {
+      conn_send(k, "ERR no --probe\n");
+      return 0;
+   }
+   if (sscanf(ln + 6, "%31s %n", tag, &o) < 1) {
+      conn_send(k, "ERR SCORE tag a b [a b ..]\n");
+      return 0;
+   }
+   for (const char *p = ln + 6 + o;;) {
+      char *e;
+      long v = strtol(p, &e, 10);
+      if (e == p)
+         break;
+      if (n == 2 * PROBE_SPANS) {
+         n = -1;
+         break;
+      }
+      ab[n++] = (int)v;
+      p = e;
+   }
+   if (n <= 0 || n % 2) {
+      conn_send(k, "ERR SCORE tag a b [a b ..] (1..%d spans)\n", PROBE_SPANS);
+      return 0;
+   }
+   for (int i = 0; i < n; i += 2)
+      if (ab[i] < 0 || ab[i] >= ab[i + 1] || ab[i + 1] > sl->cap) {
+         conn_send(k, "ERR SCORE %s: bad span %d %d\n", tag, ab[i], ab[i + 1]);
+         return 0;
+      }
+   if (!final)
+      for (int i = 0; i < n; i += 2)
+         if (ab[i + 1] > upto)
+            return 1;
+   int w = snprintf(out, sizeof(out), "SCORES %s", tag);
+   for (int i = 0; i < n; i += 2) {
+      float sc[PROBE_HEADS];
+      int bad = ab[i + 1] > upto || probe_score(probe, D, Q, sl->prec, sl->pval, ab[i], ab[i + 1], sc);
+      for (int h = 0; h < PROBE_HEADS; h++)
+         w += bad ? snprintf(out + w, sizeof(out) - w, " nan") : snprintf(out + w, sizeof(out) - w, " %.4f", sc[h]);
+   }
+   conn_send(k, "%s\n", out);
+   return 0;
+}
+
 static int
 chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m, struct bufs *b, const char *backend,
       const char *pd, struct slot *slots, int nslots)
@@ -1481,17 +1672,19 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
       perror("serve: socket");
       return 2;
    }
-   char sl_list[256] = "", lo_list[400] = "", info[960];
+   char sl_list[256] = "", lo_list[400] = "", info[1100], pr_info[120] = "";
    for (int i = 0, o = 0; i < nslots && o < (int)sizeof(sl_list) - 16; i++)
       o += snprintf(sl_list + o, sizeof(sl_list) - o, "%s%d", i ? ", " : "", slots[i].cap);
+   if (probe)                                     /* only with --probe: the READY line is unchanged without it */
+      snprintf(pr_info, sizeof(pr_info), ", \"probe\": {\"name\": \"%.60s\", \"layer\": %d}", probe->name, probe->layer);
    for (int i = 0, o = 0; i < nslots && o < (int)sizeof(lo_list) - 80; i++)   /* "lora": {"slot": "name", ..} */
       if (slots[i].lora)
          o += snprintf(lo_list + o, sizeof(lo_list) - o, "%s\"%d\": \"%s\"", o ? ", " : "", i, slots[i].lora->name);
    snprintf(info, sizeof(info), "{\"backend\": \"%s\", \"packs\": \"%s\", \"layers\": %d, \"dim\": %d, \"vocab\": %d, "
             "\"chunk\": %d, \"ctx\": %d, \"slots\": [%s], \"offset_chunks\": 1, \"kv16\": %d, \"head8\": %d, "
-            "\"max_s\": %.0f, \"mlock_mb\": %.0f, \"kv_files\": %d, \"pair\": %d, \"lora\": {%s}}", backend, pd, m->L,
-            m->D, V, T, slots[0].cap, sl_list, b->kv16, head_e8 != NULL, max_s, mlock_mb, kv_dir[0] != 0,
-            serve_pairing != NULL, lo_list);
+            "\"max_s\": %.0f, \"mlock_mb\": %.0f, \"kv_files\": %d, \"pair\": %d, \"lora\": {%s}%s}", backend, pd,
+            m->L, m->D, V, T, slots[0].cap, sl_list, b->kv16, head_e8 != NULL, max_s, mlock_mb, kv_dir[0] != 0,
+            serve_pairing != NULL, lo_list, pr_info);
    status_write("ready %s", info);
    printf("serve: listening on %s %s\n", sock, info);
    fflush(stdout);
@@ -1559,6 +1752,8 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
             } else {
                int cnt = 0;
                err = kv_load_file(sl, m, esz, ln + 5, &cnt);
+               if (sl->pval)                       /* --probe: a loaded prefix comes without states */
+                  memset(sl->pval, 0, sl->cap);
                if (!err)
                   conn_send(k, "OK %d %.1f\n", cnt, now_ms() - t0);
             }
@@ -1578,6 +1773,10 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
             }
             cur = want;
             conn_send(k, "OK %d %d %d\n", cur, slots[cur].cap, slots[cur].ncached);
+            continue;
+         }
+         if (!strncmp(ln, "SCORE ", 6)) {          /* --probe */
+            probe_reply(k, ln, sl, m->D, m->Q, sl->ncached, 1);
             continue;
          }
          int max_new, top_k, n;
@@ -1616,6 +1815,8 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
          b->vc = sl->vc;
          b->cap = cap;
          b->lora = sl->lora;                       /* and its adapter */
+         b->prec = sl->prec;                       /* and its probe states (NULL: no --probe) */
+         b->pval = sl->pval;
 
          /* prompt: reuse the cached prefix; then, segment by segment, the cheaper of an NPU chunk (T positions
           * wherever they fall: offset chunks) and CPU decode steps */
@@ -1724,6 +1925,8 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
          const char *why = "length";
          double tg = now_ms();
          int dropped = 0;
+         char *pend[8];                            /* --probe: SCOREs waiting for their positions */
+         int npend = 0;
          while (gen < max_new) {
             int tok = sample(lg, V, cid, gpos, temp, top_k, top_p, rep_pen);
             gen++;
@@ -1749,12 +1952,29 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
                why = "user";
                break;
             }
+            if (r2 == 1 && !strncmp(stl, "SCORE ", 6) && probe_reply(k, stl, sl, m->D, m->Q, gpos, 0)) {
+               if (npend < 8)
+                  pend[npend++] = strdup(stl);
+               else
+                  probe_reply(k, stl, sl, m->D, m->Q, gpos, 1);
+            }
             double t0 = now_ms();
             decode_step(m, b, &d, gpos, tok, lg, tp);
             double dm = now_ms() - t0;
             dec_est = 0.8 * dec_est + 0.2 * dm;
             cid[gpos++] = tok;
             sl->ncached = gpos;
+            for (int q = 0; q < npend;)            /* --probe: queued SCOREs whose positions now exist, in order */
+               if (!probe_reply(k, pend[q], sl, m->D, m->Q, gpos, 0)) {
+                  free(pend[q]);
+                  memmove(pend + q, pend + q + 1, (size_t)(--npend - q) * sizeof(*pend));
+               } else
+                  q++;
+         }
+         for (int q = 0; q < npend; q++) {         /* the rest now ("nan" past the last decoded position) */
+            if (!dropped)
+               probe_reply(k, pend[q], sl, m->D, m->Q, gpos, 1);
+            free(pend[q]);
          }
          if (dropped)
             break;
@@ -1826,7 +2046,8 @@ main(int argc, char **argv)
    const char *teacher = NULL, *serve_sock = NULL, *slots_arg = NULL, *tokp = NULL;
    const char *pd = NULL, *auxp = NULL, *promptp = NULL, *outp = NULL, *dump = NULL;
    const char *lora_arg[8];                       /* --lora FILE[@SLOT] */
-   int nlora = 0, lora_chk = 0;
+   int nlora = 0, lora_chk = 0, probe_chk = 0;
+   const char *probe_arg = NULL;                  /* --probe FILE */
    for (int i = 1; i < argc; i++) {
       if (!strcmp(argv[i], "--npu"))
          ref = false;
@@ -1866,6 +2087,10 @@ main(int argc, char **argv)
       }
       else if (!strcmp(argv[i], "--lora-check"))
          lora_chk = 1;
+      else if (!strcmp(argv[i], "--probe") && i + 1 < argc)
+         probe_arg = argv[++i];
+      else if (!strcmp(argv[i], "--probe-check"))
+         probe_chk = 1;
       else if (!strcmp(argv[i], "--bench-p0") && i + 1 < argc)
          bench_p0 = atoi(argv[++i]);
       else if (!strcmp(argv[i], "--glue-bench") && i + 1 < argc) {
@@ -1891,8 +2116,8 @@ main(int argc, char **argv)
       else
          promptp = argv[i];
    }
-   if (!pd || !auxp || (!promptp && !serve_sock && offset_test < 0 && pair_test < 0 && !lora_chk) ||
-       ((offset_test >= 0 || pair_test >= 0) && !tokp) || (lora_chk && !nlora)) {
+   if (!pd || !auxp || (!promptp && !serve_sock && offset_test < 0 && pair_test < 0 && !lora_chk && !probe_chk) ||
+       ((offset_test >= 0 || pair_test >= 0) && !tokp) || (lora_chk && !nlora) || (probe_chk && !probe_arg)) {
       fprintf(stderr, "usage: jb_prefill [--npu|--ref] [--readout copy|zero] [--offline] [--all] [--repeat N] [--generate N] [--teacher LOGITS] "
                       "[--dump DIR] [--out LOGITS] PACK_DIR AUX PROMPT\n"
                       "       jb_prefill [--npu|--ref] --serve SOCKET [--ctx N | --slots N0,N1,..] [--max-s S] [--pair] PACK_DIR AUX"
@@ -1900,7 +2125,12 @@ main(int argc, char **argv)
                       "       jb_prefill [--npu|--ref] --offset-test P --tokens IDS.i32 PACK_DIR AUX  (offset chunk check)\n"
                       "       jb_prefill [--npu|--ref] [--all] [--repeat N] --pair-test P --tokens IDS.i32 PACK_DIR AUX"
                       "  (two chunks interleaved)\n"
-                      "       --lora FILE[@SLOT] (LoRA side path; --serve: that slot's), --lora-check (its math, then exit)\n");
+                      "       --lora FILE[@SLOT] (LoRA side path; --serve: that slot's), --lora-check (its math, then exit)\n"
+                      "       --probe FILE (--serve: topic probe, SCORE requests), --probe-check (its math, then exit)\n");
+      return 2;
+   }
+   if (probe_arg && !serve_sock && !probe_chk) {
+      fprintf(stderr, "--probe: with --serve (its SCORE requests) or --probe-check\n");
       return 2;
    }
    if (nlora && promptp) {
@@ -1946,6 +2176,17 @@ main(int argc, char **argv)
          printf(" -> slot %d\n", lora_slot[i]);
       if (lora_chk && lora_check(loras[i], L, D, (H + 2 * KV) * hd))
          return 1;
+   }
+   if (probe_arg) {                               /* --probe: after the adapters, before the packs */
+      if (!qpow2) {
+         fprintf(stderr, "--probe: needs a power-of-two width (the FWHT rotation)\n");
+         return 2;
+      }
+      if (!(probe = probe_load(probe_arg, L, D)))
+         return 2;
+      printf("probe: %s, layer %d, hidden %d, heads source subject support\n", probe->name, probe->layer, probe->hid);
+      if (probe_chk)
+         return probe_check(probe, D, Q);
    }
    if (lora_chk)
       return 0;
@@ -2218,6 +2459,15 @@ main(int argc, char **argv)
             if (!slots[i].kc || !slots[i].vc || !slots[i].cid) {
                fprintf(stderr, "slot %d: out of memory (%d positions)\n", i, slots[i].cap);
                return 2;
+            }
+            if (probe) {                           /* --probe: each position's state */
+               slots[i].prec = malloc((size_t)slots[i].cap * D * sizeof(float));
+               slots[i].pval = calloc(slots[i].cap, 1);
+               if (!slots[i].prec || !slots[i].pval) {
+                  fprintf(stderr, "slot %d: out of memory (probe states)\n", i);
+                  return 2;
+               }
+               printf("slot %d: probe states %.1f MB\n", i, (double)slots[i].cap * D * sizeof(float) / 1e6);
             }
             maxcap = slots[i].cap > maxcap ? slots[i].cap : maxcap;
             printf("slot %d: %d positions, %.1f MB of keys + values\n", i, slots[i].cap, 2.0 * bytes / 1e6);
