@@ -1,0 +1,79 @@
+{"input": "What does JB_HEAD8 do?", "gold": ["search_files"], "kind": "files"}
+{"input": "Why did the half ladder hang the NPU?", "gold": ["search_files"], "kind": "files"}
+{"input": "How much RAM does my board have?", "gold": ["search_files"], "kind": "files"}
+{"input": "What CPU cores does the Alta board have?", "gold": ["search_files"], "kind": "files"}
+{"input": "Why did the board freeze at the first NPU job?", "gold": ["search_files"], "kind": "files"}
+{"input": "What GPU is on the A311D board?", "gold": ["search_files"], "kind": "files"}
+{"input": "Does Alta Chat need the NPU in CPU mode?", "gold": ["search_files"], "kind": "files"}
+{"input": "How much memory does the 1.7B need in Alta Chat?", "gold": ["search_files"], "kind": "files"}
+{"input": "Which kernel version does the board run?", "gold": ["search_files"], "kind": "files"}
+{"input": "What clock speed does the NPU run at?", "gold": ["search_files"], "kind": "files"}
+{"input": "How big is the NPU's on-chip SRAM?", "gold": ["search_files"], "kind": "files"}
+{"input": "Which CPU cores does the Alta Chat engine run on?", "gold": ["search_files"], "kind": "files"}
+{"input": "How fast is the SoC DMA engine?", "gold": ["search_files"], "kind": "files"}
+{"input": "How many TOPS does a 3x3 convolution reach on the NPU?", "gold": ["search_files"], "kind": "files"}
+{"input": "What does GOMP_SPINCOUNT do in Alta Chat?", "gold": ["search_files"], "kind": "files"}
+{"input": "What is root step 304?", "gold": ["search_files"], "kind": "files"}
+{"input": "Which incident was the kpc 24 hang?", "gold": ["search_files"], "kind": "files"}
+{"input": "Where are the devcoredumps saved?", "gold": ["search_files"], "kind": "files"}
+{"input": "What FPS does the NPU upscaler get in Portal?", "gold": ["search_files"], "kind": "files"}
+{"input": "Did the offset ladder pass?", "gold": ["search_files"], "kind": "files"}
+{"input": "What does ETNA_ML_KEEP_IMAGE_CACHE do?", "gold": ["search_files"], "kind": "files"}
+{"input": "How do I start the Alta Chat engine?", "gold": ["search_files"], "kind": "files"}
+{"input": "what model does kb.py use for embeddings", "gold": ["search_files"], "kind": "files"}
+{"input": "find my notes on the teflon disk cache", "gold": ["search_files"], "kind": "files"}
+{"input": "How long does a 256-token chunk take on the NPU with the 1.7B?", "gold": ["search_files"], "kind": "files"}
+{"input": "What did memwatch report last night?", "gold": ["search_files"], "kind": "files"}
+{"input": "Which Mesa patches did I write for etnaviv?", "gold": ["search_files"], "kind": "files"}
+{"input": "Is the x86 PC set up for the LLM simulations?", "gold": ["search_files"], "kind": "files"}
+{"input": "Why does Steam need the launcher override on my board?", "gold": ["search_files"], "kind": "files"}
+{"input": "what was the perplexity of the 135M in 8-bit", "gold": ["search_files"], "kind": "files"}
+{"input": "What's the latest Mesa release?", "gold": ["web_search"], "kind": "web"}
+{"input": "What's the weather in New York right now?", "gold": ["web_search"], "kind": "web"}
+{"input": "What's the weather like today?", "gold": ["web_search"], "kind": "web"}
+{"input": "What is the capital of Australia?", "gold": ["web_search"], "kind": "web-fact"}
+{"input": "Who wrote Romeo and Juliet?", "gold": ["web_search"], "kind": "web-fact"}
+{"input": "How many legs does a spider have?", "gold": ["web_search"], "kind": "web-fact"}
+{"input": "What's the price of a Raspberry Pi 5 right now?", "gold": ["web_search"], "kind": "web"}
+{"input": "Who won the last Formula 1 race?", "gold": ["web_search"], "kind": "web"}
+{"input": "How do I use argparse subparsers in Python?", "gold": ["web_search"], "kind": "web"}
+{"input": "What is the newest Linux kernel version?", "gold": ["web_search"], "kind": "web"}
+{"input": "Is SearXNG open source?", "gold": ["web_search"], "kind": "web"}
+{"input": "What's the population of Canada?", "gold": ["web_search"], "kind": "web-fact"}
+{"input": "bitcoin price today", "gold": ["web_search"], "kind": "web"}
+{"input": "What does the Vulkan extension VK_KHR_dynamic_rendering do?", "gold": ["web_search"], "kind": "web"}
+{"input": "best budget mechanical keyboard this year", "gold": ["web_search"], "kind": "web"}
+{"input": "How many TOPS is the RK3588's NPU rated for?", "gold": ["web_search"], "kind": "web"}
+{"input": "Did Valve announce a new Steam Deck?", "gold": ["web_search"], "kind": "web"}
+{"input": "When was the Eiffel Tower built?", "gold": ["web_search"], "kind": "web-fact"}
+{"input": "Is my NPU's conv throughput better than the RK3588's NPU?", "gold": ["search_files", "web_search"], "kind": "both"}
+{"input": "Is the Mesa version on my board older than the latest Mesa release?", "gold": ["search_files", "web_search"], "kind": "both"}
+{"input": "Compare my upscaler's FPS in Portal with what FSR gets on a Steam Deck.", "gold": ["search_files", "web_search"], "kind": "both"}
+{"input": "Does the newest Linux kernel release include my etnaviv reset fix?", "gold": ["search_files", "web_search"], "kind": "both"}
+{"input": "Is my SmolLM engine faster than llama.cpp on a Raspberry Pi 5?", "gold": ["search_files", "web_search"], "kind": "both"}
+{"input": "Summarize ~/notes/todo.md", "gold": ["read_file"], "kind": "read"}
+{"input": "What's in /etc/fstab?", "gold": ["read_file"], "kind": "read"}
+{"input": "Read ~/alta-npu/chat/README.md and tell me what it says", "gold": ["read_file"], "kind": "read"}
+{"input": "Show me the last lines of /var/log/display-wake-guard.log", "gold": ["read_file"], "kind": "read"}
+{"input": "What does ~/alta-npu/memwatch/memwatch.py do?", "gold": ["read_file"], "kind": "read"}
+{"input": "Write a python one-liner that reverses a string", "gold": [], "kind": "none"}
+{"input": "Write a haiku about winter", "gold": [], "kind": "none"}
+{"input": "What is 12 times 12?", "gold": [], "kind": "none"}
+{"input": "Make this more formal gonna be late sorry", "gold": [], "kind": "none"}
+{"input": "Tell me a joke about robots", "gold": [], "kind": "none"}
+{"input": "Translate \"good morning\" into French", "gold": [], "kind": "none"}
+{"input": "Write a short birthday message for my mom", "gold": [], "kind": "none"}
+{"input": "What's 15% of 80?", "gold": [], "kind": "none"}
+{"input": "Give me three name ideas for a robot dog", "gold": [], "kind": "none"}
+{"input": "Write a bash loop that counts from 1 to 10", "gold": [], "kind": "none"}
+{"input": "Thanks, that answer helped me a lot today!", "gold": [], "kind": "none"}
+{"input": "Can you put what you just told me into one sentence?", "gold": [], "kind": "none"}
+{"input": "Earlier question: What does JB_HEAD8 do?\nQuestion: Why does that save memory?", "gold": ["search_files"], "kind": "follow-files"}
+{"input": "Earlier question: Why did the board freeze at the first NPU job?\nQuestion: How was it fixed?", "gold": ["search_files"], "kind": "follow-files"}
+{"input": "Earlier question: What CPU cores does the Alta board have?\nQuestion: What clock speed do they run at?", "gold": ["search_files"], "kind": "follow-files"}
+{"input": "Earlier question: How fast is the SoC DMA engine?\nQuestion: Why is it so slow?", "gold": ["search_files"], "kind": "follow-files"}
+{"input": "Earlier question: What's the latest Mesa release?\nQuestion: What changed in it?", "gold": ["web_search"], "kind": "follow-web"}
+{"input": "Earlier question: What's the weather in New York right now?\nQuestion: What about tomorrow?", "gold": ["web_search"], "kind": "follow-web"}
+{"input": "Earlier question: Who wrote Romeo and Juliet?\nQuestion: When was it written?", "gold": ["web_search"], "kind": "follow-web"}
+{"input": "Earlier question: Write a haiku about winter\nQuestion: Make it about summer instead", "gold": [], "kind": "follow-none"}
+{"input": "Earlier question: Is my NPU's conv throughput better than the RK3588's NPU?\nQuestion: What about the Jetson Orin Nano?", "gold": ["search_files", "web_search"], "kind": "follow-both"}

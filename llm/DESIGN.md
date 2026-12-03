@@ -161,6 +161,36 @@ plus measurements on this board.
     App engine still 1bbe0063: switch to 20811b2f = Jordan's call. Next glue targets: softmax (28 ms / layer at
     P = 300), the FFN tile steps.
 
+## 2026-12-02: LoRA side path (jb_prefill 9e3f5d40: CPU-checked, NPU-proven, Alta Chat's engine since 2026-12-02)
+- **Why:** Jordan's planner LoRA (~/alta-npu/lora/HANDOFF.md): a q / v LoRA replaces the agent planner's 524-token
+  system prompt (fp32 69/79 vs 56 today; 8-bit simulator 67 vs 46). It runs in float on the CPU beside the qkv step;
+  the int8 packs stay as they are, so one engine can serve slots with and without adapters.
+- **jb_prefill 9e3f5d40** (llm/l3/jb_prefill-9e3f5d40.c + glue/jb_glue-9e3f5d40.c): `--lora FILE[@SLOT]` (serve: per
+  slot; offset / pair tests: the run), `--lora-check`, `--offset-test ... --out BASE` (both sides' logits),
+  JB_SERVE_REF_CHUNK=2 (always chunk). Per token and layer u = A' x (x = the qkv step's float input), q | k | v += B' u
+  before RoPE: chunk via jbg_qkv_rope_add (jbg_qkv_rope_x = it with NULL), decode after the qkv GEMV (position 0 and
+  replies too). Adapter file = lora/export_adapter.py (factors rotated like the weights: = the simulator's rotated
+  full delta, rel err 2.6e-7; residual rotation checked against the aux). Slot fingerprint for SAVE / LOAD includes
+  the adapter; info JSON "lora": {"slot": "name"}. Cost (q + v rank 8): 53 K MACs per token per layer.
+- **Checks (CPU, runs/):** no adapter = 20811b2f bit for bit (llm/l3/lora-offline.sh: --all logits, offset test,
+  serve single + pair ids; runs/lora-off-9e3f5d40). --lora-check PASS (1.7B planner adapter 1.1e-6; 135M test
+  adapters). Wiring on the 135M with random test adapters (lora/lora-wiring-135m.sh, runs/lora-wiring-135m-9e3f5d40-*):
+  0.1 x adapter: chunk vs decode KL .0053 / .0102 (p0 64 / 0; without the adapter .0041 / .0095) while a chunk without
+  it is .048 / .069 away; slot 0 bit-identical to a server without --lora; SAVE / LOAD refused across adapters.
+  Strength sweep: chunk vs decode stays at base noise up to 0.25 x (adapter moves logits KL ~0.6); a 0.5 x random
+  adapter scrambles the model and leaves the 8-bit steps' calibrated ranges (KL .09): an out-of-range effect, not wiring.
+- **1.7B --ref with the real adapter does not fit next to the other Claude sessions** (1.7 GB of kept int8 weights;
+  memwatch watchdog stopped it after 2 min of thrashing, lora/engine-serve.sh). Needs ~2 GB free, or the NPU run.
+- **NPU (Jordan's OK "Do 1 2 and 3", lora/lora-npu-ladder.sh): L1 = pair-ladder Q1-Q6 on 9e3f5d40 without an adapter:
+  ALL PASSED, every hash + served ids = the 20811b2f glue ladder (runs/llm-lora-ladder-20261202-164022). L2 = the 1.7B
+  as the app runs it + --lora planner@1: 65/79 planner questions (fp32 69, sim 67), rc 0, no kernel warnings
+  (runs/llm-lora-planner-20261202-164933).** 59 of the 79 short prompts went to CPU decode by the timing rule.
+- **App switched (uncommitted): chat/engine.py ENGINE = 9e3f5d40, PLANNER_LORA = True (--lora planner@1 for the 1.7B);
+  chat/agent.py drops the planner system prompt when the engine reports the adapter.** Step back: ENGINE = 20811b2f,
+  PLANNER_LORA = False.
+- CPU mode (the app's --ref backend, prompts through decode) with the adapter: 64/79 (lora/engine-serve.sh CHUNK=0,
+  21.5 min after two idle sessions were closed; with 4 sessions open it thrashed).
+
 ## Resume here (2026-11-22: WHY wider jobs are slower; read before the evening section below)
 - **Cause found (CPU only, from the driver source + the offline runs' ML_DBG lines; no NPU job):** Mesa's NN config
   (mesa-llm etnaviv_ml_nn.c create_nn_config, ~line 1194) puts the job's weights ("kernel cache") and its input image

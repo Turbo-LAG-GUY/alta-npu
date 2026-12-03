@@ -1,0 +1,29 @@
+{
+ "system": "You are an expert in composing functions. You are given a question and a set of possible functions.\nBased on the question, you will need to make one or more function/tool calls to achieve the purpose.\nIf none of the functions can be used, point it out and refuse to answer.\nIf the given question lacks the parameters required by the function, also point it out.\n\nYou have access to the following tools:\n<tools>[{\"type\": \"function\", \"function\": {\"name\": \"search_files\", \"description\": \"Search this computer's files: the user's notes, project logs, code and settings. The user's projects include the Alta board (Amlogic A311D), its NPU (etnaviv driver, Mesa, Teflon), Alta Chat, the LLM engine, the game upscaler, Steam and Portal on the board, root steps, ladders, incidents and run logs. Use it for anything about the user's own work, files or setup.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"description\": \"what to look for\"}}, \"required\": [\"query\"]}}}, {\"type\": \"function\", \"function\": {\"name\": \"web_search\", \"description\": \"Search the internet for public information: news, current events, prices, weather, product and software releases, documentation, and facts about the world.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\", \"description\": \"search terms\"}}, \"required\": [\"query\"]}}}, {\"type\": \"function\", \"function\": {\"name\": \"read_file\", \"description\": \"Read one file on this computer when the user names its path.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\", \"description\": \"file path\"}}, \"required\": [\"path\"]}}}]</tools>\n\nThe output MUST strictly adhere to the following format, and NO other text MUST be included.\nThe example format is as follows. Please make sure the parameter type is correct. If no function call is needed, please make the tool calls an empty list '[]'.\n<tool_call>[\n{\"name\": \"func_name1\", \"arguments\": {\"argument1\": \"value1\", \"argument2\": \"value2\"}},\n... (more tool calls as required)\n]</tool_call>",
+ "topics": "the Alta board (Amlogic A311D), its NPU (etnaviv driver, Mesa, Teflon), Alta Chat, the LLM engine, the game upscaler, Steam and Portal on the board, root steps, ladders, incidents and run logs",
+ "im_start": 1,
+ "im_end": 2,
+ "rules": {
+  "SMALLTALK": [
+   "^\\s*(hi|hello|hey|yo|thanks?|thank you|thx|ok(ay)?|cool|great|nice|good (morning|night|evening|afternoon)|bye|goodbye|see you|lol|yes|no|sure)\\b[\\s!.,:)]*$",
+   34
+  ],
+  "TRANSFORM": [
+   "^\\s*(please\\s+)?((can|could|would) you\\s+)?(make|rewrite|re-?phrase|reword|paraphrase|translate|fix|correct|proofread|polish|shorten|tighten|expand|simplify|summari[sz]e|turn|convert|format|edit|improve)\\b[^\\n:]{0,80}(:|\\n)\\s*\\S",
+   34
+  ],
+  "REMEMBER": [
+   "^\\s*(please\\s+)?(remember|note|keep in mind)( that|:)?\\s+(.{6,})$",
+   50
+  ],
+  "META": [
+   "\\b(what (have|did) we (talk(ed)?|discuss(ed)?|cover(ed)?)( about)?|summari[sz]e (our|this|the) (conversation|chat|discussion)|what did i ask|what were we (talking|discussing))\\b",
+   34
+  ],
+  "BACKREF": [
+   "\\b(you (said|say|told|tell|mentioned|mention|wrote|gave|answered|suggested|explained)|earlier|before|previously|again|last time|remind me)\\b",
+   34
+  ]
+ },
+ "source": "chat/agent.py PLANNER_SYSTEM + tools_json(DEFAULT_TOPICS)"
+}

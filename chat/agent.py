@@ -161,6 +161,8 @@ class JbBackend:
         self.cur = 0
         self.kv_files = bool(client.info.get("kv_files"))   # SAVE / LOAD (jb_prefill 18d24e48 --kv-dir)
         self.held = {}                                      # what each slot holds, as far as this client knows
+        # jb_prefill 9e3f5d40 --lora FILE@SLOT (2026-12-02): {"slot": adapter name}; slot 1 = the planner LoRA
+        self.lora = dict(client.info.get("lora") or {})
 
     def ctx(self, slot):
         return self.slots[min(slot, len(self.slots) - 1)]
@@ -347,8 +349,14 @@ class Agent:
     # ---- planning
     def _planner_ids(self, question):
         if self.planner_prefix is None:
-            sysp = PLANNER_SYSTEM.format(tools=json.dumps(tools_json(self.s["topics"])))
-            self.planner_prefix = self._msg("system", sysp)
+            if getattr(self.be, "lora", {}).get("1"):
+                # the engine runs the planner LoRA on slot 1 (~/alta-npu/lora/HANDOFF.md): it was trained to stand in
+                # for PLANNER_SYSTEM (with the default topics) and sees no system message: ~520 tokens freed. The
+                # empty prefix is below cag's MIN_PREFIX, so nothing is saved / loaded for it.
+                self.planner_prefix = []
+            else:
+                sysp = PLANNER_SYSTEM.format(tools=json.dumps(tools_json(self.s["topics"])))
+                self.planner_prefix = self._msg("system", sysp)
         return self.planner_prefix + [IM_START] + self.enc("user\n" + question) + [IM_END] + self.enc("\n") + \
             [IM_START] + self.enc("assistant\n")
 

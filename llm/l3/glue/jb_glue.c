@@ -642,11 +642,13 @@ jbg_ffn_fused(int nj, const int8_t *const *lv, const long *ts, const long *js, c
 }
 
 /* qkv of tokens 1..T in one pass: the jobs' outputs -> q / k / v rows in model order, RoPE on q and k (positions
- * pos0+1 ..), written to q [T+1, H, hd], k / v [T+1, KV, hd] at rows 1..T (row 0: the CPU's GEMV, separately). */
+ * pos0+1 ..), written to q [T+1, H, hd], k / v [T+1, KV, hd] at rows 1..T (row 0: the CPU's GEMV, separately).
+ * add (2026-12-02, LoRA side path; NULL: none, the same bits as before): [T, (H + 2 KV) hd], row t-1 added to token
+ * t's dequantized q | k | v row before RoPE. */
 EXPORT void
-jbg_qkv_rope_x(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
-               const int32_t *const *rows, const float *s, const int *zp, int T, int H, int KV, int hd, int pos0,
-               const double *inv_freq, int rope, float *q, float *k, float *v, int flip)
+jbg_qkv_rope_add(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
+                 const int32_t *const *rows, const float *s, const int *zp, int T, int H, int KV, int hd, int pos0,
+                 const double *inv_freq, int rope, float *q, float *k, float *v, int flip, const float *add)
 {
    long off[257];
    long tot = block_offsets(nj, n, off);
@@ -665,6 +667,11 @@ jbg_qkv_rope_x(int nj, const int8_t *const *lv, const long *ts, const long *js, 
          for (int i = 0; i < nt; i++) {
             int t = 1 + t0 + i;
             row_from_jobs(nj, src, sst, i, n, rows, s, zp, row, oc, part);
+            if (add) {
+               const float *ad = add + (size_t)(t - 1) * oc;
+               for (int c = 0; c < oc; c++)
+                  row[c] += ad[c];
+            }
             double cs[256], sn[256];
             if (rope)
                for (int f = 0; f < h2; f++) {
@@ -690,6 +697,14 @@ jbg_qkv_rope_x(int nj, const int8_t *const *lv, const long *ts, const long *js, 
       free(tm);
       free(row);
    }
+}
+
+EXPORT void
+jbg_qkv_rope_x(int nj, const int8_t *const *lv, const long *ts, const long *js, const int *n,
+               const int32_t *const *rows, const float *s, const int *zp, int T, int H, int KV, int hd, int pos0,
+               const double *inv_freq, int rope, float *q, float *k, float *v, int flip)
+{
+   jbg_qkv_rope_add(nj, lv, ts, js, n, rows, s, zp, T, H, KV, hd, pos0, inv_freq, rope, q, k, v, flip, NULL);
 }
 
 EXPORT void

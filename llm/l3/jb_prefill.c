@@ -29,6 +29,7 @@
  *     --ctx); e.g. the chat and the agent's tool planner each keep their own prefix.
  *   --offset-test P --tokens FILE (int32 ids, >= P+T+1): positions 0..P+T teacher-forced through decode, then the
  *     chunk at p0 = P and at p0 = 0, each chunk's T logits compared with decode's (KL, top-1, max |diff|).
+ *     --out BASE (2026-12-02): BASE.{decode,chunk}-p{P,0}.f32 = those logits [T, V].
  *   JB_SERVE_REF_CHUNK=1: --serve --ref uses (CPU reference) chunks too, to test the serving loop without the NPU.
  *
  * 2026-11-30 (AXI SRAM consumers, track A "A3"): --readout zero. The glue reads each step's outputs where the NPU
@@ -51,6 +52,21 @@
  *   --serve ... --pair: a prompt segment of >= T + 1 new tokens runs its first two chunks as a pair (when both fit the
  *     slot without the near-end shift and the second is worth a chunk by the usual rule); PREFILL line unchanged, the
  *     info JSON says "pair": 1. Off by default.
+ *
+ * 2026-12-02 (planner LoRA, ~/alta-npu/lora/HANDOFF.md step 4): LoRA SIDE PATH. A LoRA on q / k / v (a skill that
+ * replaces a long system prompt) runs in float on the CPU beside the qkv step; the int8 packs are not touched. Per token
+ * and layer u = A' x (x: the step's float input, the normalized residual before the 8-bit quantization), then
+ * q | k | v += B'_t u_t on the dequantized step output, before RoPE: in the chunk (jbg_qkv_rope_add) and in decode (after
+ * the qkv GEMV), so position 0 and generated tokens get it too. A' / B' = the adapter's factors rotated like the
+ * weights (lora/export_adapter.py: JBA1 file, factored = the simulator's rotated full delta).
+ *   --lora FILE[@SLOT]: --serve: the adapter of that cache slot (default 0; e.g. @1 = the agent's planner), so a slot's
+ *     cached keys / values always match its adapter; SAVE / LOAD files of the slot carry the adapter in their
+ *     fingerprint; the info JSON lists "lora": {"slot": "name"}. --offset-test / --pair-test: the whole run. Not with a
+ *     PROMPT file (its position-0 K / V were computed without the adapter).
+ *   --lora-check: the C side path on the file's test vector against the exported full delta, every layer; then exit.
+ *   No --lora: the same bits as before (jbg_qkv_rope_x = jbg_qkv_rope_add with no addend).
+ *   JB_SERVE_REF_CHUNK=2: like 1, and every prompt segment of 2+ new tokens is a chunk (tests the 8-bit chunk path on
+ *     short prompts, which the timing rule would give to decode).
  */
 #include <stdarg.h>
 #include <ctype.h>
@@ -383,7 +399,164 @@ struct bufs {
    void *kc, *vc;                                 /* decode KV cache, head-major [L][KV][cap][hd] (NULL: none),
                                                    * float or (kv16, JB_KV16=1) IEEE half: jbg_kv_store */
    int cap, kv16;
+   const struct lora *lora;                       /* the LoRA side path of the current slot (NULL: none) */
+   float *ladd;                                   /* its qkv addend [T, (H + 2 KV) hd] (allocated on first use) */
 };
+
+/* ---- LoRA side path (2026-12-02; see the header). Cost per token and layer: R x D + sum n_t r_t multiply-adds
+ * (q + v at rank 8: 53 K, next to the qkv step's 6.3 M). ---- */
+#define LORA_RMAX 256
+struct lora {
+   char name[64];
+   int R, r[3], o[3], n[3], c[3];                 /* q, k, v: rank, first qkv row, rows, first entry of u */
+   const float **A, **B;                          /* A[l]: [R, D]; B[3 l + t]: [n_t, r_t] (NULL: t not adapted) */
+   uint64_t fp;                                   /* fingerprint, mixed into the slot's SAVE / LOAD files */
+   struct jba f;
+};
+
+static uint64_t fnv64(const void *p, size_t nbytes);
+
+static struct lora *
+lora_load(const char *path, int L, int D, int H, int KV, int hd, int qpow2, const float *Q)
+{
+   struct lora *lo = calloc(1, sizeof(*lo));
+   if (!lo || !read_jba(path, &lo->f))
+      return NULL;
+   const int32_t *cfg = need(&lo->f, "cfg", 2), *rk = need(&lo->f, "ranks", 2);
+   if (cfg[0] != L || cfg[1] != D || cfg[2] != H || cfg[3] != KV || cfg[4] != hd) {
+      fprintf(stderr, "%s: made for another model (L %d D %d H %d KV %d hd %d)\n", path, cfg[0], cfg[1], cfg[2],
+              cfg[3], cfg[4]);
+      return NULL;
+   }
+   const size_t qn = qpow2 ? (size_t)D : (size_t)D * D;   /* signs, or the dense rotation */
+   struct rec *qr = find(&lo->f, "Q");
+   if (!qr || qr->nbytes != qn * sizeof(float) || memcmp(need(&lo->f, "Q", 0), Q, qn * sizeof(float))) {
+      fprintf(stderr, "%s: made for another residual rotation than this aux file's\n", path);
+      return NULL;
+   }
+   const int o0[3] = {0, H * hd, (H + KV) * hd}, n0[3] = {H * hd, KV * hd, KV * hd};
+   int c = 0;
+   for (int t = 0; t < 3; t++) {
+      lo->r[t] = rk[t];
+      lo->o[t] = o0[t];
+      lo->n[t] = n0[t];
+      lo->c[t] = c;
+      c += rk[t] > 0 ? rk[t] : 0;
+   }
+   lo->R = c;
+   if (c != cfg[5] || c < 1 || c > LORA_RMAX) {
+      fprintf(stderr, "%s: bad ranks (%d %d %d, R %d)\n", path, rk[0], rk[1], rk[2], cfg[5]);
+      return NULL;
+   }
+   lo->A = calloc(L, sizeof(*lo->A));
+   lo->B = calloc(3 * (size_t)L, sizeof(*lo->B));
+   uint64_t h = 1469598103934665603ULL ^ fnv64(rk, 3 * sizeof(int32_t));
+   char nm[48];
+   for (int l = 0; l < L; l++) {
+      snprintf(nm, sizeof(nm), "A.%d", l);
+      struct rec *r = find(&lo->f, nm);
+      if (!r || r->dims[0] != (uint32_t)c || r->dims[1] != (uint32_t)D) {
+         fprintf(stderr, "%s: %s missing or not [%d, %d]\n", path, nm, c, D);
+         return NULL;
+      }
+      lo->A[l] = need(&lo->f, nm, 0);
+      h = (h ^ fnv64(lo->A[l], (size_t)c * D * sizeof(float))) * 1099511628211ULL;
+      for (int t = 0; t < 3; t++) {
+         if (!lo->r[t])
+            continue;
+         snprintf(nm, sizeof(nm), "B.%d.%c", l, "qkv"[t]);
+         r = find(&lo->f, nm);
+         if (!r || r->dims[0] != (uint32_t)lo->n[t] || r->dims[1] != (uint32_t)lo->r[t]) {
+            fprintf(stderr, "%s: %s missing or not [%d, %d]\n", path, nm, lo->n[t], lo->r[t]);
+            return NULL;
+         }
+         lo->B[3 * l + t] = need(&lo->f, nm, 0);
+         h = (h ^ fnv64(lo->B[3 * l + t], (size_t)lo->n[t] * lo->r[t] * sizeof(float))) * 1099511628211ULL;
+      }
+   }
+   lo->fp = h ? h : 1;
+   const char *base = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
+   snprintf(lo->name, sizeof(lo->name), "%.63s", base);
+   char *dot = strrchr(lo->name, '.');
+   if (dot && !strcmp(dot, ".jba"))
+      *dot = 0;
+   for (char *s = lo->name; *s; s++)                /* it goes into the info JSON */
+      if (!isalnum((unsigned char)*s) && *s != '-' && *s != '_' && *s != '.')
+         *s = '_';
+   return lo;
+}
+
+/* one token: y [(H + 2 KV) hd] += B' (A' xn), xn = the qkv step's float input */
+static void
+lora_row(const struct lora *lo, int l, const float *xn, float *y, int D)
+{
+   float u[LORA_RMAX];
+   const float *A = lo->A[l];
+   for (int j = 0; j < lo->R; j++)
+      u[j] = dot_f32(A + (size_t)j * D, xn, D);
+   for (int t = 0; t < 3; t++) {
+      const int r = lo->r[t];
+      if (!r)
+         continue;
+      const float *B = lo->B[3 * l + t], *ut = u + lo->c[t];
+      float *yt = y + lo->o[t];
+      for (int i = 0; i < lo->n[t]; i++) {
+         const float *br = B + (size_t)i * r;
+         float s = 0;
+         for (int j = 0; j < r; j++)
+            s += br[j] * ut[j];
+         yt[i] += s;
+      }
+   }
+}
+
+/* a chunk's tokens 1..T: add [T, oc] = the side path of rows 1..T of the residual x [T+1, D] (normalized here like
+ * jbg_norm_quant does for the NPU's input) */
+static void
+lora_rows(const struct lora *lo, int l, const float *x, int T, int D, float eps, float *add, int oc)
+{
+#pragma omp parallel
+   {
+      float *xn = malloc((size_t)D * sizeof(float));
+#pragma omp for schedule(static)
+      for (int t = 1; t <= T; t++) {
+         float *y = add + (size_t)(t - 1) * oc;
+         memset(y, 0, (size_t)oc * sizeof(float));
+         rms_row(x + (size_t)t * D, xn, D, eps);
+         lora_row(lo, l, xn, y, D);
+      }
+      free(xn);
+   }
+}
+
+/* --lora-check: the side path on the file's test input against the exported full rotated delta, every layer */
+static int
+lora_check(struct lora *lo, int L, int D, int oc)
+{
+   const float *x = need(&lo->f, "check.x", 0);
+   float *y = malloc((size_t)oc * sizeof(float));
+   double worst = 0;
+   char nm[48];
+   for (int l = 0; l < L; l++) {
+      snprintf(nm, sizeof(nm), "check.y.%d", l);
+      const float *ref = need(&lo->f, nm, 0);
+      memset(y, 0, (size_t)oc * sizeof(float));
+      lora_row(lo, l, x, y, D);
+      double mx = 0, md = 0;
+      for (int i = 0; i < oc; i++) {
+         mx = fabs(ref[i]) > mx ? fabs(ref[i]) : mx;
+         md = fabs(y[i] - ref[i]) > md ? fabs(y[i] - ref[i]) : md;
+      }
+      double rel = md / (mx > 0 ? mx : 1);
+      worst = rel > worst ? rel : worst;
+      if (l == 0 || l == L - 1 || rel > 1e-4)
+         printf("lora-check: layer %2d: max |delta| %.4g, max |C - exported| %.3g (rel %.2e)\n", l, mx, md, rel);
+   }
+   free(y);
+   printf("lora-check %s: %s, worst rel error %.2e over %d layers\n", lo->name, worst < 1e-4 ? "PASS" : "FAIL", worst,
+          L);
+   return worst < 1e-4 ? 0 : 1;
+}
 
 /* JB_HEAD8=1 (2026-11-24): the tied head from an int8 copy of the table (per-row scales), for the chunk's logits and
  * decode's; the bf16 table's pages are then dropped, so the 1.7B's head streams 101 MB of anonymous memory per token
@@ -526,8 +699,18 @@ seg(const struct model *m, struct strm *st, int i)
    switch ((i - 1) % 4) {
    case 0:                                       /* after qkv: RoPE, attention, o's input */
       t = now_ms();
-      jbg_qkv_rope_x(Sq->nj, st->lv, Sq->ts, Sq->js, Sq->n, Sq->rows, Sq->sy, Sq->zy, T, H, KV, hd, p0, inv_freq,
-                     rope[l], q, kk + (size_t)p0 * KV * hd, vv + (size_t)p0 * KV * hd, st->flip);   /* rows p0+1..p0+T */
+      const float *ladd = NULL;
+      if (b->lora) {                              /* the LoRA side path: x is still this layer's input here */
+         const int oc = (H + 2 * KV) * hd;
+         if (!b->ladd && !(b->ladd = malloc((size_t)T * oc * sizeof(float)))) {
+            fprintf(stderr, "lora: out of memory\n");
+            exit(2);
+         }
+         lora_rows(b->lora, l, x, T, D, eps, b->ladd, oc);
+         ladd = b->ladd;
+      }
+      jbg_qkv_rope_add(Sq->nj, st->lv, Sq->ts, Sq->js, Sq->n, Sq->rows, Sq->sy, Sq->zy, T, H, KV, hd, p0, inv_freq,
+                       rope[l], q, kk + (size_t)p0 * KV * hd, vv + (size_t)p0 * KV * hd, st->flip, ladd);   /* rows p0+1..p0+T */
       if (p0 > 0) {
          /* offset chunk: the cached prefix 0..p0 is read by the attention straight from the cache (2026-12-02: was
           * widened into kk / vv first by kv_load, a separate pass over the whole history every layer) */
@@ -784,6 +967,7 @@ pairing_share(struct pairing *pg, const struct bufs *a)
    pg->b.vc = a->vc;
    pg->b.cap = a->cap;
    pg->b.kv16 = a->kv16;
+   pg->b.lora = a->lora;
 }
 
 static struct pairing *serve_pairing;           /* --serve --pair: chunk_pair for two chunks in a row */
@@ -879,6 +1063,8 @@ decode_step(const struct model *m, struct bufs *b, struct dbufs *d, int pos, int
       void *kc = kv_layer(b, b->kc, l, KV, hd), *vc = kv_layer(b, b->vc, l, KV, hd);
       jbg_rmsnorm(d->x, NULL, d->a, 1, D, m->eps);
       gemv_step(Sq, d->a, d->y, (H + 2 * KV) * hd, 0);
+      if (b->lora)
+         lora_row(b->lora, l, d->a, d->y, D);
       memcpy(d->q, d->y, (size_t)H * hd * sizeof(float));
       if (m->rope[l]) {
          jbg_rope(d->q, 1, H, hd, pos, m->inv_freq);
@@ -939,7 +1125,7 @@ status_write(const char *fmt, ...)
 {
    if (!status_path)
       return;
-   char tmp[600], line[512];
+   char tmp[600], line[1000];                     /* the ready line carries the info JSON */
    va_list ap;
    va_start(ap, fmt);
    vsnprintf(line, sizeof(line), fmt, ap);
@@ -1090,7 +1276,16 @@ struct slot {
    void *kc, *vc;
    int cap, ncached;
    int32_t *cid;                                   /* the cached positions' token ids */
+   const struct lora *lora;                        /* --lora FILE@k: this slot's adapter (NULL: none) */
 };
+
+/* a slot's SAVE / LOAD fingerprint: the model's, and the adapter's when the slot has one (files saved without it stay
+ * valid for slots without it) */
+static uint64_t
+slot_fp(const struct slot *sl, uint64_t fp)
+{
+   return sl->lora ? fp ^ sl->lora->fp : fp;
+}
 
 /* --serve keeps its own hot memory out of swap (2026-11-29): the first whole agent session on the NPU (9 turns, three
  * other Claude sessions open) had ~100 MB of the engine swapped out: decode 290-420 ms per token vs 253, prompt chunks
@@ -1189,7 +1384,7 @@ kv_save(const struct slot *sl, int n, const struct model *m, int esz, const char
          close(fd);
       return strerror(errno);
    }
-   struct kvhdr h = {"JBKV0001", m->L, m->KV, m->hd, esz, n, m->D, m->V, 0, kv_fp};
+   struct kvhdr h = {"JBKV0001", m->L, m->KV, m->hd, esz, n, m->D, m->V, 0, slot_fp(sl, kv_fp)};
    const size_t row = (size_t)m->hd * esz;
    int ok = fwrite(&h, sizeof(h), 1, f) == 1 && fwrite(sl->cid, sizeof(int32_t), n, f) == (size_t)n;
    for (int w = 0; w < 2 && ok; w++) {
@@ -1222,7 +1417,7 @@ kv_load_file(struct slot *sl, const struct model *m, int esz, const char *name, 
    struct stat st;
    const size_t row = (size_t)m->hd * esz;
    int ok = fread(&h, sizeof(h), 1, f) == 1 && !memcmp(h.magic, "JBKV0001", 8) && h.L == m->L && h.KV == m->KV &&
-            h.hd == m->hd && h.esz == esz && h.D == m->D && h.V == m->V && h.fp == kv_fp;
+            h.hd == m->hd && h.esz == esz && h.D == m->D && h.V == m->V && h.fp == slot_fp(sl, kv_fp);
    if (!ok) {
       fclose(f);
       return "not a cache of this model / format";
@@ -1271,7 +1466,7 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
    double t_start = now_ms();
    /* --ref never chunks (the CPU reference emulates the NPU's 8-bit arithmetic: slower and less exact than decode),
     * unless JB_SERVE_REF_CHUNK=1 (tests the serving loop's chunk path without the NPU) */
-   int ref_chunk = getenv("JB_SERVE_REF_CHUNK") && atoi(getenv("JB_SERVE_REF_CHUNK")) > 0;
+   int ref_chunk = getenv("JB_SERVE_REF_CHUNK") ? atoi(getenv("JB_SERVE_REF_CHUNK")) : 0;   /* 2: always chunk */
 
    if (strlen(sock) >= sizeof(((struct sockaddr_un *)0)->sun_path)) {
       fprintf(stderr, "serve: socket path too long (%zu bytes): %s\n", strlen(sock), sock);
@@ -1286,13 +1481,17 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
       perror("serve: socket");
       return 2;
    }
-   char sl_list[256] = "", info[768];
+   char sl_list[256] = "", lo_list[400] = "", info[960];
    for (int i = 0, o = 0; i < nslots && o < (int)sizeof(sl_list) - 16; i++)
       o += snprintf(sl_list + o, sizeof(sl_list) - o, "%s%d", i ? ", " : "", slots[i].cap);
+   for (int i = 0, o = 0; i < nslots && o < (int)sizeof(lo_list) - 80; i++)   /* "lora": {"slot": "name", ..} */
+      if (slots[i].lora)
+         o += snprintf(lo_list + o, sizeof(lo_list) - o, "%s\"%d\": \"%s\"", o ? ", " : "", i, slots[i].lora->name);
    snprintf(info, sizeof(info), "{\"backend\": \"%s\", \"packs\": \"%s\", \"layers\": %d, \"dim\": %d, \"vocab\": %d, "
             "\"chunk\": %d, \"ctx\": %d, \"slots\": [%s], \"offset_chunks\": 1, \"kv16\": %d, \"head8\": %d, "
-            "\"max_s\": %.0f, \"mlock_mb\": %.0f, \"kv_files\": %d, \"pair\": %d}", backend, pd, m->L, m->D, V, T,
-            slots[0].cap, sl_list, b->kv16, head_e8 != NULL, max_s, mlock_mb, kv_dir[0] != 0, serve_pairing != NULL);
+            "\"max_s\": %.0f, \"mlock_mb\": %.0f, \"kv_files\": %d, \"pair\": %d, \"lora\": {%s}}", backend, pd, m->L,
+            m->D, V, T, slots[0].cap, sl_list, b->kv16, head_e8 != NULL, max_s, mlock_mb, kv_dir[0] != 0,
+            serve_pairing != NULL, lo_list);
    status_write("ready %s", info);
    printf("serve: listening on %s %s\n", sock, info);
    fflush(stdout);
@@ -1416,6 +1615,7 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
          b->kc = sl->kc;                           /* this slot's cache */
          b->vc = sl->vc;
          b->cap = cap;
+         b->lora = sl->lora;                       /* and its adapter */
 
          /* prompt: reuse the cached prefix; then, segment by segment, the cheaper of an NPU chunk (T positions
           * wherever they fall: offset chunks) and CPU decode steps */
@@ -1427,7 +1627,7 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
          sl->ncached = pfx;                        /* from here on the cache past pfx is being rewritten */
          double tq = now_ms(), tp[4] = {0}, tc[8] = {0};
          int newt = n - pfx, pos = pfx, nchunk = 0, ndec = 0, failed = 0;
-         int can_chunk = (!c->ref || ref_chunk) && cap >= T + 1;
+         int can_chunk = (!c->ref || ref_chunk > 0) && cap >= T + 1;
          if (pos == 0) {                           /* position 0 (the template token) always on the CPU */
             double t0 = now_ms();
             decode_step(m, b, &d, 0, req[0], n == 1 ? lg : NULL, tp);
@@ -1438,7 +1638,8 @@ chat_serve(const char *sock, double max_s, struct ctx *c, const struct model *m,
          }
          while (pos < n) {
             int seg = n - pos < T ? n - pos : T;
-            int use = can_chunk && seg > 1 && (chunk_est > 0 && dec_est > 0 ? chunk_est < seg * dec_est : seg >= 16);
+            int use = can_chunk && seg > 1 && (ref_chunk >= 2 ||
+                                               (chunk_est > 0 && dec_est > 0 ? chunk_est < seg * dec_est : seg >= 16));
             if (!use) {
                for (; pos < n; pos++) {
                   double t0 = now_ms();
@@ -1624,6 +1825,8 @@ main(int argc, char **argv)
    double max_s = 0;
    const char *teacher = NULL, *serve_sock = NULL, *slots_arg = NULL, *tokp = NULL;
    const char *pd = NULL, *auxp = NULL, *promptp = NULL, *outp = NULL, *dump = NULL;
+   const char *lora_arg[8];                       /* --lora FILE[@SLOT] */
+   int nlora = 0, lora_chk = 0;
    for (int i = 1; i < argc; i++) {
       if (!strcmp(argv[i], "--npu"))
          ref = false;
@@ -1654,6 +1857,15 @@ main(int argc, char **argv)
          pair_test = atoi(argv[++i]);
       else if (!strcmp(argv[i], "--pair"))
          pair_serve = 1;
+      else if (!strcmp(argv[i], "--lora") && i + 1 < argc) {
+         if (nlora == 8) {
+            fprintf(stderr, "--lora: at most 8\n");
+            return 2;
+         }
+         lora_arg[nlora++] = argv[++i];
+      }
+      else if (!strcmp(argv[i], "--lora-check"))
+         lora_chk = 1;
       else if (!strcmp(argv[i], "--bench-p0") && i + 1 < argc)
          bench_p0 = atoi(argv[++i]);
       else if (!strcmp(argv[i], "--glue-bench") && i + 1 < argc) {
@@ -1679,15 +1891,21 @@ main(int argc, char **argv)
       else
          promptp = argv[i];
    }
-   if (!pd || !auxp || (!promptp && !serve_sock && offset_test < 0 && pair_test < 0) ||
-       ((offset_test >= 0 || pair_test >= 0) && !tokp)) {
+   if (!pd || !auxp || (!promptp && !serve_sock && offset_test < 0 && pair_test < 0 && !lora_chk) ||
+       ((offset_test >= 0 || pair_test >= 0) && !tokp) || (lora_chk && !nlora)) {
       fprintf(stderr, "usage: jb_prefill [--npu|--ref] [--readout copy|zero] [--offline] [--all] [--repeat N] [--generate N] [--teacher LOGITS] "
                       "[--dump DIR] [--out LOGITS] PACK_DIR AUX PROMPT\n"
                       "       jb_prefill [--npu|--ref] --serve SOCKET [--ctx N | --slots N0,N1,..] [--max-s S] [--pair] PACK_DIR AUX"
                       "  (chat engine)\n"
                       "       jb_prefill [--npu|--ref] --offset-test P --tokens IDS.i32 PACK_DIR AUX  (offset chunk check)\n"
                       "       jb_prefill [--npu|--ref] [--all] [--repeat N] --pair-test P --tokens IDS.i32 PACK_DIR AUX"
-                      "  (two chunks interleaved)\n");
+                      "  (two chunks interleaved)\n"
+                      "       --lora FILE[@SLOT] (LoRA side path; --serve: that slot's), --lora-check (its math, then exit)\n");
+      return 2;
+   }
+   if (nlora && promptp) {
+      fprintf(stderr, "--lora: not with a PROMPT file (its position-0 K / V have no adapter); use --serve, "
+                      "--offset-test or --pair-test\n");
       return 2;
    }
    static char stp[600];
@@ -1708,6 +1926,33 @@ main(int argc, char **argv)
    const float *Q = need(&aux, "Q", 0), *Hs = need(&aux, "Hs", 0), *normw = need(&aux, "norm", 0);
    const double *inv_freq = need(&aux, "inv_freq", 1);
    const int32_t *rope = need(&aux, "rope", 2);
+   /* --lora: the adapters (and --lora-check) before the packs load */
+   struct lora *loras[8];
+   int lora_slot[8];
+   for (int i = 0; i < nlora; i++) {
+      char path[512];
+      snprintf(path, sizeof(path), "%s", lora_arg[i]);
+      char *at = strrchr(path, '@');
+      lora_slot[i] = 0;
+      if (at) {
+         lora_slot[i] = atoi(at + 1);
+         *at = 0;
+      }
+      if (!(loras[i] = lora_load(path, L, D, H, KV, hd, qpow2, Q)))
+         return 2;
+      printf("lora: %s, ranks q %d k %d v %d%s", loras[i]->name, loras[i]->r[0], loras[i]->r[1], loras[i]->r[2],
+             serve_sock ? "" : "\n");
+      if (serve_sock)
+         printf(" -> slot %d\n", lora_slot[i]);
+      if (lora_chk && lora_check(loras[i], L, D, (H + 2 * KV) * hd))
+         return 1;
+   }
+   if (lora_chk)
+      return 0;
+   if (nlora > 1 && !serve_sock) {
+      fprintf(stderr, "--lora: one adapter per run (several: --serve, one per slot)\n");
+      return 2;
+   }
    if (getenv("JB_HEAD8") && atoi(getenv("JB_HEAD8")) > 0 && D % 16 == 0) {
       double th = now_ms();
       head_e8 = malloc((size_t)V * D);
@@ -1935,7 +2180,7 @@ main(int argc, char **argv)
          gemv_xq = malloc((size_t)(I > D ? I : D) * sizeof(int16_t));
    }
    /* --serve: one cache per slot (--slots N0,N1,..; default one of --ctx) */
-   struct slot slots[8];
+   struct slot slots[8] = {0};
    int nslots = 0;
    if (serve_sock) {
       char tmp[128];
@@ -1947,7 +2192,15 @@ main(int argc, char **argv)
       for (int i = 0; i < nslots; i++)
          if (slots[i].cap < T + 1)
             slots[i].cap = T + 1;
-   }
+      for (int i = 0; i < nlora; i++) {
+         if (lora_slot[i] < 0 || lora_slot[i] >= nslots || slots[lora_slot[i]].lora) {
+            fprintf(stderr, "--lora: slot %d does not exist or has an adapter already\n", lora_slot[i]);
+            return 2;
+         }
+         slots[lora_slot[i]].lora = loras[i];
+      }
+   } else if (nlora)
+      b.lora = loras[0];
    if (dec) {
       b.cap = serve_sock ? slots[0].cap : offset_test >= 0 ? offset_test + T + 1 :
               pair_test >= 0 ? pair_test + 2 * T + 1 : T + 1 + generate;
@@ -2042,6 +2295,13 @@ main(int argc, char **argv)
       printf("offset-test: chunk at p0 = %d in %.0f ms (attention %.1f ms)\n", P, now_ms() - t1, tc8[3]);
       snprintf(what, sizeof(what), "chunk p0=%d", P);
       cmp_logits(what, b.lg, refP, T, V);
+      char op[600];
+      if (outp) {                                 /* --out BASE: both sides' logits [T, V] (e.g. with / without --lora) */
+         snprintf(op, sizeof(op), "%.500s.decode-p%d.f32", outp, P);
+         write_f32(op, refP, (size_t)T * V);
+         snprintf(op, sizeof(op), "%.500s.chunk-p%d.f32", outp, P);
+         write_f32(op, b.lg, (size_t)T * V);
+      }
       memset(tc8, 0, sizeof(tc8));
       t1 = now_ms();
       rc = chunk(&c, &mdl, &b, NULL, tok, T, 1, 0, NULL, tc8);
@@ -2049,6 +2309,12 @@ main(int argc, char **argv)
          return rc;
       printf("offset-test: chunk at p0 = 0 in %.0f ms (attention %.1f ms)\n", now_ms() - t1, tc8[3]);
       cmp_logits("chunk p0=0", b.lg, ref0, T, V);
+      if (outp) {
+         snprintf(op, sizeof(op), "%.500s.decode-p0.f32", outp);
+         write_f32(op, ref0, (size_t)T * V);
+         snprintf(op, sizeof(op), "%.500s.chunk-p0.f32", outp);
+         write_f32(op, b.lg, (size_t)T * V);
+      }
       return 0;
    }
    /* --pair-test P (2026-12-01): decode positions 0..P (the cached prefix); then, per repeat, chunk(A at p0 = P) and

@@ -34,8 +34,16 @@ KIT = "/home/jordan/alta-npu"
 # 399c19dd = 5947e6ad + --serve mlocks its own hot memory (int8 head, both slots' keys + values, the offset copies:
 # ~445 MB for the 1.7B, under the 470 MiB RLIMIT_MEMLOCK) so other programs swap instead of the engine; NPU-proven
 # 2026-11-29 (9-turn agent session, rc 0, trips 0). NPU mode keeps the proven binary until a session proves the new.
-ENGINE = AI + "/npu-llm/bin/jb_prefill-20811b2f"
-PAIR = True                     # 1bbe0063 and later: --pair (NPU backend only; the CPU backend doesn't chunk)
+# 9e3f5d40 (2026-12-02, ~/alta-npu/lora/HANDOFF.md) = 20811b2f + --lora FILE@SLOT: a LoRA as a float side path beside
+# the qkv step (CPU), per cache slot. Without --lora every bit = 20811b2f (lora-npu-ladder.sh L1 on the NPU: every hash +
+# served ids = the 20811b2f glue ladder; CPU: lora-offline.sh). With the planner adapter on slot 1 (L2 on the NPU, the
+# app's settings): 65/79 on the planner set with NO system prompt (fp32 69, simulator 67; today's 524-token prompt: sim
+# 46, fp32 56). ENGINE = 20811b2f is the step back (then set PLANNER_LORA = False: it has no --lora).
+ENGINE = AI + "/npu-llm/bin/jb_prefill-9e3f5d40"
+# the planner LoRA (lora/export_adapter.py): the 1.7B's planner slot (1) runs it and agent.py drops the planner's system
+# prompt when the engine reports it (info "lora": {"1": ...}); False = today's prompt again
+PLANNER_LORA = True
+PAIR = True                    # 1bbe0063 and later: --pair (NPU backend only; the CPU backend doesn't chunk)
 ENGINE_PROVEN = AI + "/npu-llm/bin/jb_prefill-9e792865"   # proven in chat sessions on the NPU (399c19dd before it)
 # 5947e6ad: offset-ladder.sh 7/7 on 2026-11-26 (Jordan's OK; runs/llm-offset-ladder-20261126-214130): default path
 # bit-identical to the share ladder (135M, 1.7B), offset chunks vs decode no worse than the first chunk (1.7B p0=256
@@ -61,7 +69,8 @@ MODELS = {
                          label="1p7b", route="model",       # its own function-calling format (~27/32 on the test set)
                          # int8 head: 101 MB per token instead of 201 MB of evictable file pages (x86 PC, the float
                          # model's own hidden states: KL 5.6e-4 / 1.8e-3, ppl 2.176 -> 2.186 / 24.19 -> 24.10)
-                         env=["JB_HEAD8=1"], mem_mb=2500),
+                         env=["JB_HEAD8=1"], mem_mb=2500,
+                         lora=AI + "/npu-llm/models/jb/lora/planner-qv-r8-v2.jba"),   # planner slot (PLANNER_LORA)
 }
 # the driver settings of the passing LLM ladders (prefill5-ladder.sh, share-ladder.sh)
 NPU_ENV = ["ETNA_ML_KEEP_IMAGE_CACHE=1", "ETNA_ML_V7_TILE_FIT=262144", "ETNA_ML_EXACT_BO=1",
@@ -132,6 +141,8 @@ def start(model, backend):
             eng += ["--readout", "zero"]
             if PAIR and "d56b97d3" not in ENGINE:                    # 1bbe0063 on: paired chunks
                 eng += ["--pair"]
+        if PLANNER_LORA and m.get("lora") and os.path.exists(m["lora"]):   # 9e3f5d40 on: the planner LoRA, slot 1
+            eng += ["--lora", m["lora"] + "@1"]
     eng += ["--max-s", str(SESSION_S), m["packs"], m["aux"]]
     if backend == "npu":
         cmd = ["env"] + NPU_ENV + CPU_ENV + m["env"] + ["NPU_DEADLINE=%d" % (SESSION_S + 1800),
