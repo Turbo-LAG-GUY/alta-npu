@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # on-level NEW OLD RISK STATE.json - run by memwatchd on every level change (ok / watch / danger / thrashing),
 # and with NEW = start / stop when the daemon starts or exits.
-#   danger or thrashing: desktop notification (at most one per NOTIFY_GAP_S) and pause the background helpers in
+#   danger or thrashing: pause the background helpers in
 #                        PAUSE_UNITS (systemctl --user freeze; only ones that are running). Each pause also gets a
 #                        transient timer that resumes it after MAX_PAUSE_MIN, even if memwatchd dies.
+#                        A desktop notification only if the level is still danger / thrashing NOTIFY_HOLD_S later,
+#                        and at most one per NOTIFY_GAP_S (2026-12-02, Jordan: "they pop up too frequently": most
+#                        entries are blips that clear by themselves, e.g. a model loading; the median stay is 52 s.
+#                        Replayed on events.log 2026-11-29..12-02: 10 min / no hold = 9.2 a day, 30 min / 30 s = 4.0).
 #   back to ok, start, stop: resume everything this hook paused.
 #   watch: logged only.
 # Never pauses the chat engine (alta-chat-engine: it can have NPU jobs in flight) or anything not listed.
-# Settings: ~/.config/alta-memwatch.conf (PAUSE_UNITS, NOTIFY, NOTIFY_GAP_S, MAX_PAUSE_MIN).
+# Settings: ~/.config/alta-memwatch.conf (PAUSE_UNITS, NOTIFY, NOTIFY_GAP_S, NOTIFY_HOLD_S, MAX_PAUSE_MIN).
 NEW=${1:-?} OLD=${2:-?} RISK=${3:-0} SJ=${4:-}
 PAUSE_UNITS="alta-kb-index.service alta-kb-embed-bg.service"
-NOTIFY=1; NOTIFY_GAP_S=600; MAX_PAUSE_MIN=15
+NOTIFY=1; NOTIFY_GAP_S=1800; NOTIFY_HOLD_S=30; MAX_PAUSE_MIN=15
 CONF=${MEMWATCH_CONF:-$HOME/.config/alta-memwatch.conf}
 [ -r "$CONF" ] && . "$CONF"
 ST=${SJ%/*}; [ -n "$SJ" ] && [ "$ST" != "$SJ" ] || ST=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/memwatch
@@ -52,12 +56,20 @@ case $NEW in
       fi
     done
     log "$OLD -> $NEW risk=$RISK memavail=$(js memavail_mb)MB outside_cma=$(js avail_nocma_mb)MB swapin=$(js swapin_pages_s)/s blocked=$(js blocked) probe=$(js probe_ms)ms paused:${paused:- none}"
-    last=$(cat "$ST/last_notify" 2>/dev/null || echo -100000)
-    if [ $(( $(up) - last )) -ge "$NOTIFY_GAP_S" ]; then
-      up > "$ST/last_notify"
-      if [ "$NEW" = thrashing ]; then title="Memory: the board is swapping hard now"
-      else title="Memory: a swap stall is likely within about a minute"; fi
-      notify critical "$title" "$(js avail_nocma_mb) MB left outside the CMA pool, swap-in $(js swapin_pages_s) pages/s. Close a browser tab or another big program now.${paused:+ Paused for now:$paused}"
+    if [ "$NOTIFY" = 1 ]; then          # in the background: the hook returns at once, the check runs after the hold
+      (
+        sleep "$NOTIFY_HOLD_S"
+        lvl=$(cat "$ST/level" 2>/dev/null)
+        case $lvl in danger|thrashing) ;; *) exit 0 ;; esac       # cleared by itself: no notification
+        exec 9> "$ST/.notify.lock"; flock -n 9 || exit 0           # two holds ending together: one notification
+        last=$(cat "$ST/last_notify" 2>/dev/null || echo -100000)
+        [ $(( $(up) - last )) -ge "$NOTIFY_GAP_S" ] || exit 0
+        up > "$ST/last_notify"
+        if [ "$lvl" = thrashing ]; then title="Memory: the board is swapping hard now"
+        else title="Memory: a swap stall is likely within about a minute"; fi
+        notify critical "$title" "$(js avail_nocma_mb) MB left outside the CMA pool, swap-in $(js swapin_pages_s) pages/s. Close a browser tab or another big program now.${paused:+ Paused for now:$paused}"
+        log "notified: $lvl for ${NOTIFY_HOLD_S}s"
+      ) > /dev/null 2>&1 < /dev/null &
     fi ;;
   ok)
     resume_all

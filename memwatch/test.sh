@@ -63,23 +63,28 @@ printf '#!/bin/bash\necho "notify-send $*" >> %s/calls\n' "$T" > "$B/notify-send
 printf '#!/bin/bash\necho "systemd-run $*" >> %s/calls\n' "$T" > "$B/systemd-run"
 chmod +x "$B"/*
 mkdir -p "$T/hs"; cp "$T/state/state.json" "$T/hs/state.json"
-printf 'PAUSE_UNITS="alta-kb-index.service alta-kb-embed-bg.service"\n' > "$T/conf"
+printf 'PAUSE_UNITS="alta-kb-index.service alta-kb-embed-bg.service"\nNOTIFY_HOLD_S=1\n' > "$T/conf"
+echo danger > "$T/hs/level"                       # still in danger when the hold ends
 hook() { PATH=$B:$PATH MEMWATCH_CONF=$T/conf MEMWATCH_DATA=$T/hd bash "$H/on-level" "$@"; }
-hook danger watch 0.9 "$T/hs/state.json"; sleep 0.3
+hook danger watch 0.9 "$T/hs/state.json"; sleep 1.6
 check "froze the running kb indexer" grep -q 'systemctl --user freeze alta-kb-index.service' "$T/calls"
 check "skipped the stopped embedder" bash -c "! grep -q 'freeze alta-kb-embed-bg' '$T/calls'"
 check "never touched the chat engine" bash -c "! grep -q 'alta-chat-engine' '$T/calls'"
 check "safety resume timer set (15 min)" grep -q 'systemd-run --user --collect --quiet --on-active=15m .* systemctl --user thaw alta-kb-index.service' "$T/calls"
 check "critical notification sent" grep -q 'notify-send -u critical' "$T/calls"
 check "paused list kept" grep -qx 'alta-kb-index.service' "$T/hs/paused"
-hook thrashing danger 0.95 "$T/hs/state.json"; sleep 0.3
-check "no second freeze, no second notification within 10 min" [ "$(grep -c 'freeze' "$T/calls")" = 1 ] && [ "$(grep -c notify-send "$T/calls")" = 1 ]
+echo thrashing > "$T/hs/level"; hook thrashing danger 0.95 "$T/hs/state.json"; sleep 1.6
+check "no second freeze, no second notification within NOTIFY_GAP_S" [ "$(grep -c 'freeze' "$T/calls")" = 1 ] && [ "$(grep -c notify-send "$T/calls")" = 1 ]
 hook ok thrashing 0.1 "$T/hs/state.json"
 check "resumed on ok" grep -q 'systemctl --user thaw alta-kb-index.service' "$T/calls" && [ ! -e "$T/hs/paused" ]
 echo alta-kb-index.service > "$T/hs/paused"; : > "$T/calls"
 hook stop danger 0 "$T/hs/state.json"
 check "resumed on stop" grep -q 'thaw alta-kb-index.service' "$T/calls"
 check "events.log written" [ "$(grep -c . "$T/hd/events.log")" -ge 3 ]
+rm -f "$T/hs/last_notify"; : > "$T/calls"; echo watch > "$T/hs/level"   # a blip: over before the hold ends
+hook danger watch 0.9 "$T/hs/state.json"; sleep 1.6
+check "no notification for a blip shorter than NOTIFY_HOLD_S" bash -c "! grep -q notify-send '$T/calls'"
+check "the blip still paused the helpers" grep -q 'freeze alta-kb-index.service' "$T/calls"
 
 echo "4. status and preflight"
 UP=$(cut -d' ' -f1 /proc/uptime)

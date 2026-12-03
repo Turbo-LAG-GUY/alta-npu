@@ -18,7 +18,7 @@ swap thrash starts within the next minute. Levels:
 |---|---|---|
 | ok | | resumes anything it paused |
 | watch | risk >= `watch` | logged in `events.log` |
-| danger | risk >= `danger` | desktop notification (max 1 per 10 min); pauses the background helpers `alta-kb-index` and `alta-kb-embed-bg` if running (`systemctl --user freeze`, each with a 15 min automatic resume) |
+| danger | risk >= `danger` | pauses the background helpers `alta-kb-index` and `alta-kb-embed-bg` if running (`systemctl --user freeze`, each with a 15 min automatic resume); a desktop notification if the level is still danger / thrashing 30 s later (`NOTIFY_HOLD_S`), at most 1 per 30 min (`NOTIFY_GAP_S`; 2026-12-02: was 10 min, no hold) |
 | thrashing | happening now: >= 4 tasks waiting on I/O with >= 512 swap-ins or major faults/s, or starting a program takes >= 2 s | same as danger |
 
 Going up is immediate; going down needs 15 s below the threshold. It never pauses the chat engine
@@ -61,7 +61,7 @@ Live state for other programs: `/run/user/1000/memwatch/state.json` (and `level`
 |---|---|
 | `memwatchd.c`, `bin/memwatchd` | the daemon (`install.sh` builds it) |
 | `memwatch.py` | status, preflight, bootstrap, train, report |
-| `on-level` | the hook; settings in `~/.config/alta-memwatch.conf` (`PAUSE_UNITS`, `NOTIFY`, `NOTIFY_GAP_S`, `MAX_PAUSE_MIN`) |
+| `on-level` | the hook; settings in `~/.config/alta-memwatch.conf` (`PAUSE_UNITS`, `NOTIFY`, `NOTIFY_GAP_S`, `NOTIFY_HOLD_S`, `MAX_PAUSE_MIN`) |
 | `model.txt` | current model (plain text: bias, weights, thresholds) |
 | `alta-memwatch.service`, `install.sh` | user unit; `install.sh --remove` takes it out |
 | `test.sh` | offline tests: features, fake `/proc`, hook, status/preflight, trainer (45 checks) |
