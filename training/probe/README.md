@@ -8,6 +8,8 @@ trained only on the x86 PC. Jordan's go: "Do 1 and 2" (2026-12-03).
 
 ## START HERE (keep this block current)
 
+**Paused 2026-12-03 18:25: new labelled data -> read `NEXT-LABELS.md` first.**
+
 **2026-12-03 16:30 (boot c27bdf87), session ai-projects-a3: THE BOARD NOW LEARNS FROM ITS OWN NPU STATES.**
 Jordan: "keep going with writing the engine ... on the NPU you have my OK", labels "on the NPU or ... qwen3 on the
 PC up to you", "keep the board learning for a little bit", "limit the learning file size data to 10~20GB".
