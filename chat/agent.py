@@ -36,7 +36,8 @@ import kb  # noqa: E402
 import compaction  # noqa: E402
 import memory  # noqa: E402
 import cag  # noqa: E402
-import autotune  # noqa: E402
+import autotune
+import certainty  # noqa: E402
 
 IM_START, IM_END = 1, 2
 AGENT_CONFIG = os.path.expanduser("~/.config/alta-chat/agent.json")
@@ -143,7 +144,7 @@ def tools_json(topics):
 def load_settings():
     s = dict(tools=True, web="on", topics=DEFAULT_TOPICS, sources_tokens=None, k_files=4, k_web=4, fetch_pages=3,
              recent_policy="clean", release_search_models="auto", packs="on", kv_cache="on", pack_tokens=None,
-             source_select="window")
+             source_select="window", check="on")
     try:
         s.update(json.load(open(AGENT_CONFIG)))
     except (OSError, ValueError):
@@ -952,12 +953,22 @@ class Agent:
             ga = dict(temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, seed=int(time.time() * 1000) & 0x7FFFFFFF)
             ga.update(gen_args or {})
             t = dict(user=text.strip(), sources=[], notes=[], reply_ids=None)
+            last = self.turns[-1] if self.turns else None
+            if last and last.get("clarify") and self.s.get("check", "on") == "on" and \
+                    (not QUESTION.match(text) or len(text.split()) <= 4) and \
+                    not SMALLTALK.match(text) and not re.match(r"\s*(never ?mind|nvm|forget it|no|nope)\b", text, re.I):
+                # the answer to a question asked back (certainty.py, 2026-12-03): one question with it, e.g. "What
+                # does the ladder do? (the half ladder)"
+                t["clarified"] = text.strip().rstrip("?.!")
+                text = "%s (%s)" % (last["user"].strip(), t["clarified"])
+                t["user"] = text
             self._query_words = tuple(w for w in re.findall(r"[a-z0-9_]{3,}", text.lower()) if w not in kb.STOP)
             n = len(self.turns)
             meta, back = bool(n and META.search(text)), bool(n and BACKREF.search(text))
             # a follow-up ("why does that...") keeps the last turn verbatim; a back-reference ("you said earlier")
             # and a question about the chat get the recalled turn / the notes as a source instead
-            self._follow = bool(n and FOLLOWUP.search(text)) and not (meta or back or TRANSFORM.match(text))
+            self._follow = bool(n and FOLLOWUP.search(text)) and not (meta or back or TRANSFORM.match(text) or
+                                                                      t.get("clarified"))
             mrem = REMEMBER.match(text)               # a pinned fact: compaction's PRESERVED FACTS (tools on or off)
             self._pinned_now = mrem.group(4).strip().rstrip(".") if mrem else None
             if self._pinned_now:
@@ -989,6 +1000,14 @@ class Agent:
                     emit("tool_done", "recall", len(rec), ", ".join(r["title"].split("(")[-1].rstrip(")")
                                                                     for r in rec))
                     t["sources"], calls = rec, []
+            pointer = certainty.dangling(text, n) if self.s.get("check", "on") == "on" and not self._pinned_now \
+                else None
+            if pointer:
+                # the first message points at something it doesn't name ("Why does it hang?"): ask, don't guess
+                t["clarify"] = "dangling"
+                emit("certainty", dict(level="ask", why='"%s" refers to nothing yet' % pointer.lower()))
+                return self._fixed_reply(t, 'What does "%s" refer to? Tell me what you\'re asking about and I\'ll '
+                                            'look it up.' % pointer.lower(), emit)
             pack = None
             self._own_turn = False                    # set below: an own-setup question without a web cue
             if calls is None and self.s.get("packs", "on") == "on":
@@ -1035,6 +1054,21 @@ class Agent:
                     self._own_turn = own_setup(q) and not WEB_CUES.search(q)
                     if moved:
                         raw += "  [own setup, no web cue: web_search -> search_files]"
+                if t.get("clarified") and self.s["tools"]:
+                    # the answer to a question asked back is about the user's own things: always look, and look
+                    # for what it names (2026-12-03 NPU session: "What does the ladder do? (the step6f one)" ->
+                    # the planner chose no tools, and the 1.7B explained "Step Six Forward" in Python)
+                    extra = [w for w in re.findall(r"[\w.-]+", t["clarified"])
+                             if w.lower() not in certainty.VAGUE and len(w) >= 2]
+                    calls = [c for c in calls if c.get("name") != "web_search"] or \
+                        [dict(name="search_files", arguments=dict(query=text))]
+                    for c in calls:
+                        a = c.get("arguments") or {}
+                        if c.get("name") == "search_files":
+                            miss = [w for w in extra if w.lower() not in str(a.get("query", "")).lower()]
+                            a["query"] = " ".join(miss + [str(a.get("query", ""))]).strip()
+                            c["arguments"] = a
+                    raw += "  [answer to a question asked back: search files for %s]" % " ".join(extra)
                 emit("plan", calls, raw, secs)
             if n and calls and not (meta or back) and not SMALLTALK.match(text):
                 # a new question very close to an earlier turn: that turn as an extra source (strict: it bleeds)
@@ -1049,6 +1083,14 @@ class Agent:
                     "query", "")).lower()) if w not in kb.STOP]
                 self._query_words = tuple(dict.fromkeys(qw + list(self._query_words)))
                 got, t["notes"] = self.run_tools(calls, text, emit)
+                amb = certainty.ambiguous(text, [x for x in got if x.get("kind") != "web"]) \
+                    if self.s.get("check", "on") == "on" and not self._follow and not t.get("clarified") else None
+                if amb:
+                    # "the ladder" and the files hold several (2026-12-03): ask which one before writing an answer
+                    t["clarify"], t["sources"] = "ambiguous", t["sources"] + got
+                    emit("sources", t["sources"])
+                    emit("certainty", dict(level="ask", why="several %ss match" % amb[0]))
+                    return self._fixed_reply(t, certainty.ask_text(*amb), emit)
                 if self._follow and self.turns and got:
                     # the same passages as the last turn's (in view above): not again; the cached prefix covers them
                     prev = {(x.get("ref"), x.get("line"), x.get("text")) for x in self.turns[-1]["sources"]}
@@ -1134,7 +1176,50 @@ class Agent:
             self.memory.turn_done(len(self.turns) - 1)
             if self.model_notes:
                 self.memory.start_summary(ids, toks)  # waits for the lock: runs once this turn has returned
-            return self.clean(self.dec(toks))
+            reply_text = self.clean(self.dec(toks))
+            note = self._check_reply(t, pack, reply_text, text, emit)
+            return reply_text + ("\n\n" + note if note else "")
+
+    def _check_reply(self, t, pack, reply, question, emit):
+        """certainty.check() on the reply against what it was given (this turn's sources, the pack, and on a follow-up
+        the last turn's): the level goes to the UI (emit "certainty"); a note for the reader when it is not sure. The
+        note is shown, not kept in the reply's tokens: the 1.7B copies earlier replies' wording into new answers.
+        When the sources don't hold the answer, the note asks for more context and the next short message is taken
+        as that (t["clarify"])"""
+        if self.s.get("check", "on") != "on" or not reply.strip():
+            return ""
+        texts = [x.get("text", "") for x in t["sources"]] + ([pack.text] if pack else [])
+        last = self.turns[-2] if len(self.turns) >= 2 else None
+        if self._follow and last:
+            texts += [x.get("text", "") for x in last.get("sources") or []]
+            lp = self._packs().get(last["pack"]) if last.get("pack") else None
+            texts += [lp.text] if lp else []
+        res = certainty.check(reply, texts, question)
+        if res["level"] == "unchecked" and own_setup(question) and not SMALLTALK.match(question):
+            # about the user's own setup, and nothing from the notes: the model's general knowledge can't know it
+            res = dict(res, level="unsure", why="about your setup, answered without your notes")
+        t["certainty"] = res["level"]
+        emit("certainty", res)
+        if res["level"] == "dont_know":
+            t["clarify"] = "context"
+            note = "I couldn't find this in the sources. Can you tell me more: where it is, or what it's part of?"
+        elif res["level"] == "unsure" and res["why"].startswith("about your setup"):
+            t["clarify"] = "context"
+            note = ("Not sure: I answered this without anything from your notes. Can you tell me more: where it is, "
+                    "or what it's part of?")
+        elif res["level"] == "unsure" and res["missing"]:
+            note = "Not sure: the sources don't mention %s." % ", ".join(res["missing"][:3])
+        elif res["level"] == "unsure" and res["why"].startswith("it gives"):
+            t["clarify"] = "context"
+            what = {"number": "a number", "name": "a name"}.get(certainty.wants(question), "the specifics")
+            note = ("Not sure: the sources I found don't give %s. If you can tell me more (where it is, or what it's "
+                    "part of), I'll look again." % what)
+        elif res["level"] == "unsure":
+            note = "Not sure: this is partly a guess; the sources may not say."
+        else:
+            note = ""
+        t["note"] = note
+        return note
 
     def _packs(self):
         if self.packs is None:

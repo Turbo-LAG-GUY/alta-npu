@@ -21,6 +21,10 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent as A  # noqa: E402
 import autotune as T  # noqa: E402
+
+# the meta line's word for certainty.check()'s level (agent emits "certainty")
+CERT_LABEL = dict(sure="sure", unsure="not sure", dont_know="not in the sources", unchecked="not checked",
+                  ask="asking you")
 import engine as E  # noqa: E402
 
 APP_ID = "io.github.turbolagguy.AltaChat"
@@ -260,10 +264,18 @@ class Window(Adw.ApplicationWindow):
         self.web_dd.connect("notify::selected", lambda w, _p: self.agent_settings.__setitem__("web",
                                                                                               webs[w.get_selected()]))
         g.attach(self.web_dd, 1, r + 1, 1, 1)
-        g.attach(Gtk.Label(label="System prompt", xalign=0), 0, r + 2, 2, 1)
+        lab = Gtk.Label(label="Check answers, ask when unclear", xalign=0)
+        lab.set_tooltip_text("Checks each answer's facts against its sources (sure / not sure / not in the sources) "
+                             "and asks you back when a question is unclear")
+        g.attach(lab, 0, r + 2, 1, 1)
+        self.check_sw = Gtk.Switch(active=self.agent_settings.get("check", "on") == "on", halign=Gtk.Align.END)
+        self.check_sw.connect("notify::active", lambda w, _p: self.agent_settings.__setitem__(
+            "check", "on" if w.get_active() else "off"))
+        g.attach(self.check_sw, 1, r + 2, 1, 1)
+        g.attach(Gtk.Label(label="System prompt", xalign=0), 0, r + 3, 2, 1)
         self.sys_entry = Gtk.Entry(text=A.CHAT_SYSTEM, width_chars=40)
         self.sys_entry.set_tooltip_text("Takes effect with the next new chat")
-        g.attach(self.sys_entry, 0, r + 3, 2, 1)
+        g.attach(self.sys_entry, 0, r + 4, 2, 1)
         pop.set_child(g)
         return pop
 
@@ -521,6 +533,8 @@ class Window(Adw.ApplicationWindow):
                 info["end"] = a[0].get("end")
                 info["loop_cut"] = a[0].get("loop_cut")
                 info["n"] = a[1]
+            elif kind == "certainty":
+                info["certainty"] = a[0]
             elif kind == "autotune":
                 info["auto"] = a[0]
                 GLib.idle_add(self.show_auto, *a)
@@ -573,8 +587,12 @@ class Window(Adw.ApplicationWindow):
                 why = " · stopped a repeat loop"
             if info.get("auto"):
                 why += " · auto: " + T.LABEL.get(info["auto"], info["auto"])
+            cert = info.get("certainty")
+            if cert:                                  # certainty.py (2026-12-03): how sure, checked against the sources
+                why += " · " + CERT_LABEL.get(cert["level"], cert["level"])
+                bot.meta.set_tooltip_text(cert.get("why"))
             tps = 1e3 / e[3] if e[3] > 0 else 0
-            bot.meta.set_text("%d tokens · %.1f tok/s%s" % (e[2], tps, why))
+            bot.meta.set_text(("%d tokens · %.1f tok/s%s" % (e[2], tps, why)) if e[2] else why.lstrip(" ·"))
             path = p[1] if p else "?"
             path = "NPU" if path.startswith("npu-chunk") else "CPU" if path == "decode" else path
             self.stats.set_text("prompt: %d new tokens in %.2f s on the %s · reply: %.1f tok/s · context %d / %d%s"

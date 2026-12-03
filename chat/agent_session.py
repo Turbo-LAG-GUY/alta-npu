@@ -10,6 +10,7 @@ Usage: agent_session.py [--model "SmolLM2 1.7B"] [--backend npu|cpu] [--max-new 
 import argparse
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -45,6 +46,18 @@ CAG_TURNS = ["What CPU cores does the Alta board have?",          # pack board: 
              "Which kernel version does the board run?",          # pack board: LOADed, pinned fact in view
              "What have we talked about so far?",                 # overview of all turns
              "What was that 8-bit word table flag you told me about earlier?"]   # recall from the archive
+
+# certainty labels + asking back (certainty.py, 2026-12-03, Jordan's OK for this session): vague questions, the answers
+# to the questions asked back ("<pick>" = the first option the agent offered), number / name questions it labels
+CHECK_TURNS = ["Why does it hang?",                                   # dangling: asked back, no search, no generation
+               "the NPU",                                             # merged: "Why does it hang? (the NPU)"
+               "What does the ladder do?",                            # several ladders in the hits: which one?
+               "<pick>",                                              # "the <first option> one"
+               "How much free memory does the 1.7B model need?",      # number: checked against the sources
+               "How big is the NPU's on-chip SRAM?",                  # number the search misses (0/5 on the PC)
+               "Which CPU cores does the Alta Chat engine run on?",   # name: "CPU cores" alone isn't one
+               "What did memwatch report last night?",                # likely not in the sources: asks for context
+               "thanks"]                                              # not merged into the old question
 
 
 def meminfo():
@@ -111,7 +124,7 @@ def main():
     ap.add_argument("--model", default="SmolLM2 1.7B")
     ap.add_argument("--backend", default="npu", choices=["npu", "cpu"])
     ap.add_argument("--max-new", type=int, default=200)
-    ap.add_argument("--turns", choices=["agent", "cag"], default="agent")
+    ap.add_argument("--turns", choices=["agent", "cag", "check"], default="agent")
     ap.add_argument("--trial-engine", action="store_true",
                     help="NPU mode with engine.ENGINE although it is not proven on the NPU yet (needs Jordan's OK)")
     a = ap.parse_args()
@@ -159,13 +172,17 @@ def main():
     ag = A.Agent(be, E.MODELS[a.model]["tok"], store=False, planner=E.MODELS[a.model].get("route", "model"),
                  max_new=a.max_new)
     results = dict(model=a.model, backend=a.backend, engine=c.info, load_s=load_s, load_mem=snap, turns=[])
-    for i, q in enumerate(CAG_TURNS if a.turns == "cag" else TURNS, 1):
+    reply = ""
+    for i, q in enumerate({"cag": CAG_TURNS, "check": CHECK_TURNS}.get(a.turns, TURNS), 1):
+        if q == "<pick>":
+            m = re.search(r"mean: the (\S+) \w+", reply)
+            q = "the %s one" % m.group(1) if m else "the first one"
         smp.reset()
         be.calls = []
         ev, t1 = [], time.monotonic()
 
         def emit(kind, *x):
-            if kind in ("plan", "tool", "tool_done", "compaction", "error", "cache"):
+            if kind in ("plan", "tool", "tool_done", "compaction", "error", "cache", "certainty"):
                 ev.append([kind] + [str(v)[:200] if not hasattr(v, "original_tokens") else
                                     "%d -> %d" % (v.original_tokens, v.model_tokens) for v in x])
         try:
