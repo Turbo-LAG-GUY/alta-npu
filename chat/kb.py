@@ -727,6 +727,12 @@ def _terms(q):
     return list(dict.fromkeys(t for t in re.findall(r"[A-Za-z0-9_]{2,}", q.lower()) if t not in STOP))[:12]
 
 
+# words a planner adds to a name that only mean "what is it" (drop_filler)
+FILLER = set("function functions purpose meaning mean means definition define explanation explain explained role "
+             "usage overview description describe details detail info information setting do does did work "
+             "works".split())
+
+
 def _names(q):
     """the question's names: words with a letter and a digit or "_" (GOMP_SPINCOUNT, JB_HEAD8, 1.7B, 3x3, A73)"""
     return list(dict.fromkeys(t for t in re.findall(r"[a-z0-9_](?:[a-z0-9_.]*[a-z0-9_])?", q.lower())
@@ -879,7 +885,7 @@ class Searcher:
 
     def search(self, query, k=5, use_rerank=True, n_cand=40, n_rerank=10, path_filter=None, per_doc=3, exclude=(),
                demote=(), demote_factor=0.5, pool_per_doc=None, rerank_query=None, debug=None, window=True,
-               coord=True, names_first=True):
+               coord=True, names_first=True, drop_filler=True):
         """-> [dict(path, line, heading, text, score, via, copies)] best first.
         exclude: fnmatch patterns; a chunk whose every path matches is dropped from the candidate lists (3x
         over-fetched, then cut to n_cand), so it takes no candidate slot (2026-12-01: 36 of the 74 chunks naming
@@ -899,6 +905,9 @@ class Searcher:
         names_first: the chunks that hold the question's names (_names: GOMP_SPINCOUNT, 1.7B, 3x3) go first, stable;
         "What does GOMP_SPINCOUNT do in Alta Chat?" had three README chunks about Alta Chat above the one note that
         explains it (rank 4 -> 1; nothing else moved).
+        drop_filler: when the query names something, FILLER words ("function", "purpose") are left out of it: the
+        planner LoRA searched "JB_HEAD8 function", and chat/README.md's line that uses JB_HEAD8 as an example next to
+        "function-calling format" came first; the 1.7B answered "a function for routing" (live session 2026-12-02).
         Tried and not kept: a bigger rerank pool (n_rerank 20: no gain, +3 s), the question as the rerank query (no
         gain), no reranker (fewer answers). Still missed: "which CPU cores does the Alta Chat engine run on" (the
         reranker scores the "four A73 cores" chunk below the README's intro), the SRAM size, MobileNet's 8 ms, the
@@ -906,6 +915,11 @@ class Searcher:
         pool_per_doc: how many chunks of one document may enter the rerank pool (default per_doc); rerank_query:
         what the reranker scores against (default query); debug: a dict that gets the keyword / meaning / fused /
         pool id lists"""
+        if drop_filler and _names(query):
+            kept = [w for w in query.split() if re.sub(r"\W+", "", w.lower()) not in FILLER]
+            query = " ".join(kept) or query
+        if debug is not None:
+            debug["query"] = query
         cand, via, kind = {}, {}, {}
 
         def classify(cid):

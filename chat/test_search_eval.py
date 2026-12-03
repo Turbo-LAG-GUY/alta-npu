@@ -68,22 +68,24 @@ HELDOUT = [
      "upstream"),
 ]
 
-OLD = dict(window=False, coord=False, per_doc=2, names_first=False)   # search_files before 2026-12-02
+OLD = dict(window=False, coord=False, per_doc=2, names_first=False, drop_filler=False)   # before 2026-12-02
 
 # variant -> (search kwargs, use the question for the reranker)
 VARIANTS = {
     "default": (dict(), False),                                # kb.Searcher.search as it is now
     "nonames": (dict(names_first=False), False),               # = default before names_first (2026-12-02)
+    "nofiller": (dict(drop_filler=False), False),              # = default before drop_filler (2026-12-02)
     "base": (OLD, False),                                      # as shipped before 2026-12-02
     "win": (dict(OLD, window=True), False),                    # the reranker reads the term-densest 600 chars
     "coord": (dict(OLD, coord=True), False),                   # the OR list by summed idf of the terms present
     "win-coord": (dict(OLD, window=True, coord=True), False),
     "win-coord-pool3": (dict(OLD, window=True, coord=True, pool_per_doc=3), False),
     "win-coord-pool3-n15": (dict(OLD, window=True, coord=True, pool_per_doc=3, n_rerank=15), False),
-    "wc-doc3": (dict(window=True, coord=True, per_doc=3, pool_per_doc=3, names_first=False), False),
+    "wc-doc3": (dict(window=True, coord=True, per_doc=3, pool_per_doc=3, names_first=False, drop_filler=False),
+                False),
     "wc-norerank": (dict(OLD, window=True, coord=True, use_rerank=False), False),
     "wc-doc3-norerank": (dict(window=True, coord=True, per_doc=3, pool_per_doc=3, use_rerank=False,
-                              names_first=False), False),
+                              names_first=False, drop_filler=False), False),
     "pool4": (dict(OLD, pool_per_doc=4), False),               # up to 4 chunks of a document in the rerank pool
     "pool4-n20": (dict(OLD, pool_per_doc=4, n_rerank=20), False),
     "pool4-n20-q": (dict(OLD, pool_per_doc=4, n_rerank=20), True),  # ... the reranker scores against the question

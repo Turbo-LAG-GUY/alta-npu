@@ -104,6 +104,14 @@ class SearchRanking(unittest.TestCase):
         self.assertEqual(self.paths(q, names_first=True)[0], os.path.join(self.dir,
                                                                           "runs/20261107-T9-GLMARK/stdout.txt"))
 
+    def test_filler_words_leave_a_named_query(self):
+        # 2026-12-02 live session: "JB_HEAD8 function" found the README line next to "function-calling format"
+        for q, want in (("MY_FLAG function", "MY_FLAG"), ("What is the purpose of MY_FLAG?", "What is the of MY_FLAG?"),
+                        ("function calling format", "function calling format"), ("function", "function")):
+            d = {}
+            self.S.search(q, k=4, use_rerank=False, n_cand=12, debug=d)
+            self.assertEqual(d["query"], want, q)
+
     def test_window_prefers_the_rare_name_over_repeats(self):
         # 2026-12-02 PC run: "Alta Chat" five times early, GOMP_SPINCOUNT once later
         text = ("Alta Chat notes. Alta Chat uses the engine. Alta Chat saves prefixes. Alta Chat compacts. "
@@ -249,6 +257,53 @@ class Localize(unittest.TestCase):
                  dict(name="web_search", arguments=dict(query="1.7B memory")),
                  dict(name="read_file", arguments=dict(path="/etc/fstab"))]
         self.assertEqual(self.route("How much memory does the 1.7B need?", calls), ["search_files", "read_file"])
+
+    # 2026-12-02, the planner LoRA's 79 questions (npu-llm/lora/results/eng-qv-r8-v2-npu.json): adapter routes 65 ->
+    # 72 right with localize, none made wrong
+    def test_tools_parts_and_code_files_go_to_files(self):
+        for q in ("What did memwatch report last night?", "what model does kb.py use for embeddings",
+                  "How fast is the SoC DMA engine?", "What does npu-run do after a hang?",
+                  "Which Mali driver does the board use?"):
+            self.assertEqual(self.route(q), ["search_files"], q)
+
+    def test_public_names_stay_on_the_web(self):
+        for q in ("What does the Vulkan extension VK_KHR_dynamic_rendering do?", "What is GL_EXT_texture_norm16?",
+                  "What's new in llama.cpp?"):
+            self.assertEqual(self.route(q), ["web_search"], q)
+
+    def test_follow_up_keeps_the_earlier_names(self):
+        q = "Earlier question: What does JB_HEAD8 do?\nQuestion: Why does that save memory?"
+        self.assertEqual(self.route(q), ["search_files"])
+        q = "Earlier question: What's the latest Mesa release?\nQuestion: And what changed in it?"
+        self.assertEqual(self.route(q), ["web_search"])
+
+    def run_tools(self, own_turn, query="JB_HEAD8 function"):
+        ag = A.Agent(None, TOK, settings=dict(A.load_settings(), web="on"), store=False, planner="rules")
+        web = []
+        ag.search_files = lambda q, question: [dict(title="notes.md:1", text="An unrelated line that mentions X.")]
+        ag.web_search = lambda q, question, emit: web.append(q) or [dict(title="web://x", text="John Beebe")]
+        ag._own_turn = own_turn
+        got, _ = ag.run_tools([dict(name="search_files", arguments=dict(query=query))], "What does it do?",
+                              lambda *x: None)
+        return web, [g["title"] for g in got]
+
+    def test_own_setup_turn_gets_no_web_fallback(self):
+        # 2026-12-02, the planner LoRA's second live session: the coverage fallback re-added the web search localize
+        # had removed, ahead of the notes ("JB_HEAD8 function" -> John Beebe's 8-Function Model)
+        self.assertEqual(self.run_tools(True, "memwatch report last night"), ([], ["notes.md:1"]))
+        web, got = self.run_tools(False, "searxng instance setup")       # the fallback itself still works
+        self.assertEqual((web, got), (["searxng instance setup"], ["web://x", "notes.md:1"]))
+
+    def test_coverage_ignores_filler_next_to_a_name(self):
+        hits = [dict(text="JB_HEAD8=1 keeps an 8-bit copy of the word table")]
+        self.assertEqual(A.Agent._coverage("JB_HEAD8 function", hits), 1.0)
+        self.assertEqual(A.Agent._coverage("function calling format", [dict(text="the calling format")]), 2 / 3)
+
+    def test_a_comparison_keeps_its_web_half(self):
+        calls = [dict(name="search_files", arguments=dict(query="SmolLM engine speed")),
+                 dict(name="web_search", arguments=dict(query="llama.cpp Raspberry Pi 5 speed"))]
+        self.assertEqual(self.route("Is my SmolLM engine faster than llama.cpp on a Raspberry Pi 5?", calls),
+                         ["search_files", "web_search"])
 
 
 if __name__ == "__main__":

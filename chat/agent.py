@@ -67,11 +67,24 @@ LOCAL_CUES = re.compile(r"\b(my|our|we|mine|i|me|this board|the board|alta|npu|e
                         r"steps?|incidents?|upscaler|engine|jb_\w+|kernel|patch(es)?|notes?|logs?|runs?|progress|"
                         r"handoff)\b", re.I)
 # this computer's own setup, for re-routing the planner's web searches (localize): LOCAL_CUES without the bare
-# pronouns ("what should I ...") + the user's models by size / name + identifiers with an underscore (JB_HEAD8)
+# pronouns ("what should I ...") + the user's models by size / name + the board's parts and the project's own tools
+# (2026-12-02, after the planner LoRA's misses: memwatch, "the SoC DMA engine") + code-file names (kb.py; not .cpp:
+# llama.cpp is a public project) + identifiers with an underscore (JB_HEAD8) that are not a public API's
+# (VK_KHR_dynamic_rendering is a Vulkan question for the web)
 OWN_SETUP = re.compile(r"\b(this board|the board|alta|npu|etnaviv|mesa|teflon|ladders?|root steps?|incidents?|"
                        r"upscaler|a311d|jb_\w+|kernel|patch(es)?|notes?|logs?|runs?|progress|handoff|"
-                       r"\d+(\.\d+)?[mb]|smollm\w*|alta chat|my (model|chat|setup|board|computer|system|files?))\b|"
-                       r"\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b", re.I)
+                       r"\d+(\.\d+)?[mb]|smollm\w*|alta chat|my (model|chat|setup|board|computer|system|files?)|"
+                       r"soc|dma|sram|cma|emmc|mali|panfrost|panvk|memwatch|knowledge base|npu-run|npu-attempt)\b",
+                       re.I)
+CODE_FILE = re.compile(r"\b[\w-]+\.(py|c|h|sh|md|ya?ml|json|toml|service|timer|conf|jba)\b", re.I)
+UNDERSCORE_NAME = re.compile(r"\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b")
+PUBLIC_API = re.compile(r"(vk|gl|egl|glx|wgl|cl|spv|xr|va|vdp|dxgi|d3d\d*|sdl|cuda|cu|al|alc)_", re.I)
+
+
+def own_setup(text):
+    """does text ask about this computer's own setup (see OWN_SETUP)?"""
+    return bool(OWN_SETUP.search(text) or CODE_FILE.search(text) or
+                any(not PUBLIC_API.match(n) for n in UNDERSCORE_NAME.findall(text)))
 QUESTION = re.compile(r"\?\s*$|^\s*(what|which|who|whom|whose|when|where|why|how|is|are|was|were|does|do|did|can|"
                       r"could|should|will|would|find|show|list|explain|summari[sz]e|tell me about)\b", re.I)
 FOLLOWUP = re.compile(r"\b(it|its|that|this|those|these|they|them|their|there|he|she|him|her|more|else|also|same|"
@@ -388,12 +401,17 @@ class Agent:
         (2026-12-02, Jordan: fix 3 of the PC A/B: "How much free memory does the 1.7B model need?" went to the web and
         came back with other 1.7B models; one reply said 89 GB). run_tools still goes to the web when the files have
         nothing, the question names something never indexed, or the best local hits miss the query's words.
+        When the planner asked for search_files too, its web searches are a comparison ("my NPU vs the RK3588's"):
+        only a web search with the same query as a file search goes (2026-12-02: the planner LoRA's 79 questions,
+        three such comparisons had lost their web half). On a follow-up, text = "Earlier question: ...\nQuestion:
+        ...", so the earlier question's names count ("Why does that save memory?" after JB_HEAD8).
         -> (calls, changed)"""
-        if WEB_CUES.search(text) or not OWN_SETUP.search(text):
+        if WEB_CUES.search(text) or not own_setup(text):
             return calls, False
+        local = {json.dumps(c.get("arguments"), sort_keys=True) for c in calls if c.get("name") == "search_files"}
         out, changed = [], False
         for c in calls:
-            if c.get("name") == "web_search":
+            if c.get("name") == "web_search" and (not local or json.dumps(c.get("arguments"), sort_keys=True) in local):
                 c, changed = dict(name="search_files", arguments=dict(c.get("arguments") or {})), True
             out.append(c)
         seen, uniq = set(), []                       # web + files for the same query: once
@@ -447,7 +465,10 @@ class Agent:
     # run captures (env.txt, summary.json, meta.txt, stdout ...) rank below the notes, not out: an identifier query's
     # keyword slots went to files that merely set the variable (2026-12-01, ETNA_ML_KEEP_IMAGE_CACHE), but a question
     # only a run answers still gets its run
-    SEARCH_DEMOTE = ("*/runs/*",)
+    # web pages kept from earlier web searches (web://) too, since 2026-12-02: after the planner LoRA's live session
+    # stored gcc.gnu.org's GOMP_SPINCOUNT pages, they held the name like the user's own note and took "What does
+    # GOMP_SPINCOUNT do in Alta Chat?" (rank 1 -> out of the top 4); search_files is for the user's own files
+    SEARCH_DEMOTE = ("*/runs/*", "web://*")
 
     def search_files(self, query, question):
         hits = self._searcher().search(query, k=self.s["k_files"], exclude=self.SEARCH_EXCLUDE,
@@ -598,10 +619,13 @@ class Agent:
                 continue
             emit("tool_done", name, len(got), "%.1f s" % (time.monotonic() - t))
             sources += got
-            if name == "search_files" and got and self.s["web"] != "off" and \
+            if name == "search_files" and got and self.s["web"] != "off" and not self._own_turn and \
                     not any(c.get("name") == "web_search" for c in calls) and self._coverage(q, got[:2]) < 0.6:
                 # the best local hits lack some of the query's words: they mention it in passing at most (SearXNG
-                # in my own notes): the web too, listed after the local sources
+                # in my own notes): the web too, listed after the local sources. Not for an own-setup question
+                # without a web cue (_own_turn, the questions localize keeps local): the planner LoRA's second
+                # live session (2026-12-02) got "JB_HEAD8 function" -> John Beebe's 8-Function Model and "memwatch
+                # report last night" -> the ANSI C memwatch library this way, the web results ahead of the notes
                 emit("tool", "web_search", q)
                 t = time.monotonic()
                 try:
@@ -614,8 +638,10 @@ class Agent:
 
     @staticmethod
     def _coverage(query, hits):
-        """the share of the query's content words (>= 3 letters) found in the hits (stems: the first 4+ letters)"""
-        words = [w for w in re.findall(r"[a-z0-9_]{3,}", query.lower()) if w not in kb.STOP]
+        """the share of the query's content words (>= 3 letters) found in the hits (stems: the first 4+ letters);
+        as in kb.search, a query that names something doesn't count kb.FILLER ("JB_HEAD8 function": 1 of 2 before)"""
+        filler = kb.FILLER if kb._names(query) else ()
+        words = [w for w in re.findall(r"[a-z0-9_]{3,}", query.lower()) if w not in kb.STOP and w not in filler]
         if len(words) < 2:
             return 1.0
         toks = set(re.findall(r"[a-z0-9_]{3,}", " ".join(h["text"].lower() for h in hits)))
@@ -624,6 +650,7 @@ class Agent:
 
     # ---- the answer's context
     _query_words = ()
+    _own_turn = False
     _follow = True
     _pinned_now = None
 
@@ -955,6 +982,7 @@ class Agent:
                                                                     for r in rec))
                     t["sources"], calls = rec, []
             pack = None
+            self._own_turn = False                    # set below: an own-setup question without a web cue
             if calls is None and self.s.get("packs", "on") == "on":
                 # cag.py: a question one topic pack clearly covers is answered from it (no planner, no search); a
                 # follow-up stays with its turn's pack
@@ -995,7 +1023,8 @@ class Agent:
                         uniq.append(c)
                 calls = uniq
                 if self.planner != "rules":
-                    calls, moved = self.localize(calls, text)
+                    calls, moved = self.localize(calls, q)          # q: with the earlier question on a follow-up
+                    self._own_turn = own_setup(q) and not WEB_CUES.search(q)
                     if moved:
                         raw += "  [own setup, no web cue: web_search -> search_files]"
                 emit("plan", calls, raw, secs)
