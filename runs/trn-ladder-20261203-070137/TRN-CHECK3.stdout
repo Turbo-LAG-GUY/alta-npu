@@ -1,0 +1,49 @@
+mlp_train: 128 -> 64 (ReLU) -> 8, batch 32, train 4096, test 1024 rows, lr 0.05, seed 1
+/dev/dri/renderD128: etnaviv
+kernel h: M 32 N 64 K 128, vn 4, B vec4, block 16, grid 1 x 32, loop
+kernel d2: M 32 N 8 K 64, vn 4, B vec4, block 2, grid 1 x 32, loop
+kernel d1: M 32 N 64 K 8, vn 4, B scalar, block 16, grid 1 x 32, straight
+kernel w2: M 64 N 8 K 32, vn 4, B vec4, block 2, grid 1 x 64, loop
+kernel b2: M 1 N 8 K 32, vn 4, B vec4, block 2, grid 1 x 1, loop
+kernel w1: M 128 N 64 K 32, vn 4, B vec4, block 16, grid 1 x 128, loop
+kernel b1: M 1 N 64 K 32, vn 4, B vec4, block 16, grid 1 x 1, loop
+arena: 2285056 bytes (data 2280960 + canary 4096) at GPU address 0xffd7b000
+{"phase": "check", "step": 0, "batch": 53, "step_ms": 2.690}
+{"phase": "check", "step": 0, "tensor": "H", "n": 2048, "exact": 1290, "ulp_max": 514, "max_abs": 7.15e-07, "ref_max": 4.84, "rel_norm": 1.34e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "D2", "n": 256, "exact": 67, "ulp_max": 208, "max_abs": 3.73e-09, "ref_max": 0.0298, "rel_norm": 1.26e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "D1", "n": 2048, "exact": 1230, "ulp_max": 626, "max_abs": 2.79e-09, "ref_max": 0.0188, "rel_norm": 1.44e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "W2", "n": 512, "exact": 438, "ulp_max": 24, "max_abs": 1.49e-08, "ref_max": 0.411, "rel_norm": 1.7e-08, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "delta_W2", "n": 512, "exact": 438, "ulp_max": 512, "max_abs": 1.49e-08, "ref_max": 0.0184, "rel_norm": 4.36e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "b2", "n": 8, "exact": 3, "ulp_max": 2, "max_abs": 1.86e-09, "ref_max": 0.0125, "rel_norm": 1.1e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "delta_b2", "n": 8, "exact": 3, "ulp_max": 2, "max_abs": 1.86e-09, "ref_max": 0.0125, "rel_norm": 1.1e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "W1", "n": 8192, "exact": 7878, "ulp_max": 24, "max_abs": 2.98e-08, "ref_max": 0.477, "rel_norm": 7.4e-09, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "delta_W1", "n": 8192, "exact": 7878, "ulp_max": 16384, "max_abs": 2.98e-08, "ref_max": 0.00578, "rel_norm": 1.05e-06, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "b1", "n": 64, "exact": 20, "ulp_max": 35, "max_abs": 6.98e-10, "ref_max": 0.00418, "rel_norm": 1.16e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 0, "tensor": "delta_b1", "n": 64, "exact": 20, "ulp_max": 35, "max_abs": 6.98e-10, "ref_max": 0.00418, "rel_norm": 1.16e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "fma_probe", "exact_vs_fused": 1290, "exact_vs_unfused": 2048, "n": 2048}
+{"phase": "check", "step": 1, "batch": 67, "step_ms": 1.437}
+{"phase": "check", "step": 1, "tensor": "H", "n": 2048, "exact": 1275, "ulp_max": 324, "max_abs": 9.54e-07, "ref_max": 4.88, "rel_norm": 1.28e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "D2", "n": 256, "exact": 57, "ulp_max": 544, "max_abs": 4.66e-09, "ref_max": 0.0364, "rel_norm": 1.37e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "D1", "n": 2048, "exact": 1208, "ulp_max": 8771, "max_abs": 2.33e-09, "ref_max": 0.014, "rel_norm": 1.61e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "W2", "n": 512, "exact": 450, "ulp_max": 4, "max_abs": 2.98e-08, "ref_max": 0.408, "rel_norm": 1.81e-08, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "delta_W2", "n": 512, "exact": 450, "ulp_max": 256, "max_abs": 2.98e-08, "ref_max": 0.0156, "rel_norm": 5.71e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "b2", "n": 8, "exact": 6, "ulp_max": 4, "max_abs": 9.31e-10, "ref_max": 0.0164, "rel_norm": 4.18e-08, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "delta_b2", "n": 8, "exact": 6, "ulp_max": 16, "max_abs": 9.31e-10, "ref_max": 0.0108, "rel_norm": 1.01e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "W1", "n": 8192, "exact": 7860, "ulp_max": 32, "max_abs": 1.49e-08, "ref_max": 0.478, "rel_norm": 5.66e-09, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "delta_W1", "n": 8192, "exact": 7860, "ulp_max": 131072, "max_abs": 1.49e-08, "ref_max": 0.00418, "rel_norm": 8.9e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "b1", "n": 64, "exact": 24, "ulp_max": 96, "max_abs": 9.31e-10, "ref_max": 0.00551, "rel_norm": 9.93e-08, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 1, "tensor": "delta_b1", "n": 64, "exact": 24, "ulp_max": 32, "max_abs": 9.31e-10, "ref_max": 0.00294, "rel_norm": 2.19e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "batch": 58, "step_ms": 1.474}
+{"phase": "check", "step": 2, "tensor": "H", "n": 2048, "exact": 1256, "ulp_max": 248, "max_abs": 7.75e-07, "ref_max": 5.29, "rel_norm": 1.27e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "D2", "n": 256, "exact": 69, "ulp_max": 896, "max_abs": 3.73e-09, "ref_max": 0.0329, "rel_norm": 1.42e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "D1", "n": 2048, "exact": 1178, "ulp_max": 1455, "max_abs": 2.1e-09, "ref_max": 0.0148, "rel_norm": 1.63e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "W2", "n": 512, "exact": 449, "ulp_max": 64, "max_abs": 1.49e-08, "ref_max": 0.405, "rel_norm": 1.39e-08, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "delta_W2", "n": 512, "exact": 449, "ulp_max": 512, "max_abs": 1.49e-08, "ref_max": 0.0109, "rel_norm": 4.78e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "b2", "n": 8, "exact": 2, "ulp_max": 1, "max_abs": 1.86e-09, "ref_max": 0.0217, "rel_norm": 8.19e-08, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "delta_b2", "n": 8, "exact": 2, "ulp_max": 8, "max_abs": 1.86e-09, "ref_max": 0.00807, "rel_norm": 2.59e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "W1", "n": 8192, "exact": 7895, "ulp_max": 32, "max_abs": 1.49e-08, "ref_max": 0.478, "rel_norm": 6.63e-09, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "delta_W1", "n": 8192, "exact": 7895, "ulp_max": 8192, "max_abs": 1.49e-08, "ref_max": 0.00429, "rel_norm": 1.14e-06, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "b1", "n": 64, "exact": 28, "ulp_max": 184, "max_abs": 4.66e-10, "ref_max": 0.00757, "rel_norm": 6.41e-08, "cosine": 1.000000000, "nonfinite": 0}
+{"phase": "check", "step": 2, "tensor": "delta_b1", "n": 64, "exact": 28, "ulp_max": 64, "max_abs": 4.66e-10, "ref_max": 0.00284, "rel_norm": 1.82e-07, "cosine": 1.000000000, "nonfinite": 0}
+{"result": "PASS", "mode": "npu", "check_steps": 3, "train_steps": 0, "per_submit": 8, "launches": 21, "hw_fma": "unfused", "test_loss_start": 0.000000, "dev_test_end": 0.000000, "cpu_test_end": 0.000000, "dev_ms_per_step_median": 0.0000, "dev_ms_per_step_first_submit": 0.0000, "cpu_mirror_ms_per_step": 0.0000, "canary_damaged_words": 0}
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261203-070334-TRN-CHECK3

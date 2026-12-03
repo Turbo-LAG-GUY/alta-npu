@@ -1,0 +1,9 @@
+pinned to CPU 2 (A73)
+mlp_train: 128 -> 64 (ReLU) -> 8, batch 32, train 4096, test 1024 rows, lr 0.05, seed 1, mirror unfused
+{"phase": "gradcheck", "fd_worst_rel": 3.25e-08, "float_vs_double_rel": 1.93e-07, "result": "PASS"}
+{"phase": "cpu-train", "step": 0, "train_loss": 1.831856, "test_loss": 1.729351}
+{"phase": "cpu-train", "step": 512, "train_loss": 0.331950, "test_loss": 0.357241}
+{"phase": "cpu-train", "step": 1024, "train_loss": 0.257931, "test_loss": 0.292040}
+{"phase": "cpu-train", "step": 1536, "train_loss": 0.225167, "test_loss": 0.266948}
+{"phase": "cpu-train", "step": 2048, "train_loss": 0.205422, "test_loss": 0.251833}
+{"result": "PASS", "mode": "cpu-only", "mirror": "unfused", "steps": 2048, "test_loss_start": 1.729351, "test_loss_end": 0.251833, "cpu_mirror_ms_per_step": 0.6635}

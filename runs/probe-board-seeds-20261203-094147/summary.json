@@ -1,0 +1,32 @@
+{
+ "what": "seeds",
+ "steps": 400,
+ "host": "jordan-aml-a311d-cc",
+ "numpy": "1.26.4",
+ "blas_threads": "3",
+ "affinity": [
+  2,
+  3,
+  4,
+  5
+ ],
+ "erf_max_abs_err": 2.842045892098577e-07,
+ "gradcheck_worst_rel": 3.9187301951458826e-07,
+ "seeds": {
+  "head": "subject",
+  "seeds": [
+   8,
+   9,
+   10
+  ],
+  "auc_board": [
+   0.8123,
+   0.8059,
+   0.8024
+  ],
+  "auc_pc": 0.8106,
+  "mean": 0.8069,
+  "sd": 0.005
+ },
+ "total_s": 501.7
+}

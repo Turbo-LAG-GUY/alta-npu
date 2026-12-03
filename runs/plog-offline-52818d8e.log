@@ -1,0 +1,5 @@
+PASS R1 --all logits identical
+PASS R2 offset-test lines identical
+PASS R3 serve single: generated ids identical
+PASS R3 serve pair: generated ids identical
+  new: PASS serve --pair = single (2 pairs)

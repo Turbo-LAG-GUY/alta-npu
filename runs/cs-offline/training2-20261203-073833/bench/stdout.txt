@@ -1,0 +1,19 @@
+pinned to CPU 2 (A73)
+mlp_train: 128 -> 64 (ReLU) -> 8, batch 32, train 4096, test 1024 rows, lr 0.05, seed 1, mirror fused
+offline: fake NPU (shim), submits are recorded, not executed
+kernel h: M 32 N 64 K 128, vn 4, B vec4, block 16, grid 1 x 32, loop
+kernel d2: M 32 N 8 K 64, vn 4, B vec4, block 2, grid 1 x 32, loop
+kernel d1: M 32 N 64 K 8, vn 4, B scalar, block 16, grid 1 x 32, straight
+kernel w2: M 64 N 8 K 32, vn 4, B vec4, block 2, grid 1 x 64, loop
+kernel b2: M 1 N 8 K 32, vn 4, B vec4, block 2, grid 1 x 1, loop
+kernel w1: M 128 N 64 K 32, vn 4, B vec4, block 16, grid 1 x 128, loop
+kernel b1: M 1 N 64 K 32, vn 4, B vec4, block 16, grid 1 x 1, loop
+arena: 2285056 bytes (data 2280960 + canary 4096) at GPU address 0xffd7b000
+{"phase": "bench", "kernel": "h", "reps": 48, "threads": 512, "mflop": 0.524, "one_launch_submit_ms": 0.5210, "reps_submit_ms": 1.4427, "build_ms_per_launch": 0.0160, "ms_per_launch": 0.0196, "gflops": 26.734}
+{"phase": "bench", "kernel": "d2", "reps": 48, "threads": 64, "mflop": 0.033, "one_launch_submit_ms": 0.5031, "reps_submit_ms": 0.7111, "build_ms_per_launch": 0.0027, "ms_per_launch": 0.0044, "gflops": 7.404}
+{"phase": "bench", "kernel": "d1", "reps": 48, "threads": 512, "mflop": 0.033, "one_launch_submit_ms": 0.5664, "reps_submit_ms": 0.8050, "build_ms_per_launch": 0.0021, "ms_per_launch": 0.0051, "gflops": 6.454}
+{"phase": "bench", "kernel": "w2", "reps": 48, "threads": 128, "mflop": 0.033, "one_launch_submit_ms": 0.6896, "reps_submit_ms": 0.8935, "build_ms_per_launch": 0.0023, "ms_per_launch": 0.0043, "gflops": 7.554}
+{"phase": "bench", "kernel": "b2", "reps": 48, "threads": 2, "mflop": 0.000, "one_launch_submit_ms": 0.6717, "reps_submit_ms": 0.8754, "build_ms_per_launch": 0.0022, "ms_per_launch": 0.0043, "gflops": 0.059}
+{"phase": "bench", "kernel": "w1", "reps": 48, "threads": 2048, "mflop": 0.524, "one_launch_submit_ms": 0.6972, "reps_submit_ms": 0.9127, "build_ms_per_launch": 0.0024, "ms_per_launch": 0.0046, "gflops": 114.347}
+{"phase": "bench", "kernel": "b1", "reps": 48, "threads": 16, "mflop": 0.002, "one_launch_submit_ms": 0.7772, "reps_submit_ms": 0.9868, "build_ms_per_launch": 0.0022, "ms_per_launch": 0.0045, "gflops": 0.459}
+{"result": "OFFLINE", "mode": "bench", "kernels": 7, "reps": 48, "launches": 1722, "nonfinite": 0, "canary_damaged_words": 0}

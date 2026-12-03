@@ -1,0 +1,12 @@
+mlp_train: 128 -> 64 (ReLU) -> 8, batch 32, train 4096, test 1024 rows, lr 0.05, seed 1
+/dev/dri/renderD128: etnaviv
+kernel h: M 32 N 64 K 128, vn 4, B vec4, block 16, grid 1 x 32, loop
+kernel d2: M 32 N 8 K 64, vn 4, B vec4, block 2, grid 1 x 32, loop
+kernel d1: M 32 N 64 K 8, vn 4, B scalar, block 16, grid 1 x 32, straight
+kernel w2: M 64 N 8 K 32, vn 4, B vec4, block 2, grid 1 x 64, loop
+kernel b2: M 1 N 8 K 32, vn 4, B vec4, block 2, grid 1 x 1, loop
+kernel w1: M 128 N 64 K 32, vn 4, B vec4, block 16, grid 1 x 128, loop
+kernel b1: M 1 N 64 K 32, vn 4, B vec4, block 16, grid 1 x 1, loop
+arena: 2285056 bytes (data 2280960 + canary 4096) at GPU address 0xffd7b000
+{"phase": "single", "step": 0, "tensor": "d2", "n": 256, "exact": 118, "ulp_max": 256, "max_abs": 3.73e-09, "ref_max": 0.0335, "rel_norm": 7.57e-08, "cosine": 1.000000000, "nonfinite": 0}
+{"result": "PASS", "mode": "single", "kernel": "d2", "launch_ms": 1.412, "canary_damaged_words": 0}

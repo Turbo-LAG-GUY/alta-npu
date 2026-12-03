@@ -1,0 +1,71 @@
+1784728 openat(AT_FDCWD, "/home/jordan/Documents/AI_Projects/npu-shader/shim/libnpu_etna_shim.so", O_RDONLY|O_CLOEXEC) = 3
+1784728 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+1784728 openat(AT_FDCWD, "/lib/aarch64-linux-gnu/libdrm.so.2", O_RDONLY|O_CLOEXEC) = 3
+1784728 openat(AT_FDCWD, "/lib/aarch64-linux-gnu/libm.so.6", O_RDONLY|O_CLOEXEC) = 3
+1784728 openat(AT_FDCWD, "/lib/aarch64-linux-gnu/libz.so.1", O_RDONLY|O_CLOEXEC) = 3
+1784728 openat(AT_FDCWD, "/lib/aarch64-linux-gnu/libzstd.so.1", O_RDONLY|O_CLOEXEC) = 3
+1784728 openat(AT_FDCWD, "/lib/aarch64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+1784728 openat(AT_FDCWD, "/lib/aarch64-linux-gnu/libstdc++.so.6", O_RDONLY|O_CLOEXEC) = 3
+1784728 openat(AT_FDCWD, "/lib/aarch64-linux-gnu/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = 3
+1784728 openat(AT_FDCWD, "/dev/null", O_RDWR) = 4
+1784728 openat(AT_FDCWD, "/sys/devices/system/cpu/possible", O_RDONLY|O_CLOEXEC) = 6
+1784728 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu0/cpu_capacity", O_RDONLY) = 6
+1784728 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu1/cpu_capacity", O_RDONLY) = 6
+1784728 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu2/cpu_capacity", O_RDONLY) = 6
+1784728 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu3/cpu_capacity", O_RDONLY) = 6
+1784728 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu4/cpu_capacity", O_RDONLY) = 6
+1784728 openat(AT_FDCWD, "/sys/devices/system/cpu/cpu5/cpu_capacity", O_RDONLY) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/index", O_RDWR|O_CREAT|O_CLOEXEC, 0644) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/c5/bb2abb9f13529daa34b6f7df99d0d74828297d6a1f178dd391f2db9de1551c", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/c5/bb2abb9f13529daa34b6f7df99d0d74828297d6a1f178dd391f2db9de1551c.tmp", O_WRONLY|O_CREAT|O_CLOEXEC, 0644 <unfinished ...>
+1784728 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/f0/c83723668814b2944f4d9e0271a55bb4165f53171d33eeea4c51a73973a61d", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+1784745 <... openat resumed>)           = 6
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/c5/bb2abb9f13529daa34b6f7df99d0d74828297d6a1f178dd391f2db9de1551c", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/f0/c83723668814b2944f4d9e0271a55bb4165f53171d33eeea4c51a73973a61d.tmp", O_WRONLY|O_CREAT|O_CLOEXEC, 0644 <unfinished ...>
+1784728 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/26/ca0ef7a5e1bd5c7bf3b5da6f897648df42d3f5713f0392ae32e81f3ead2a36", O_RDONLY|O_CLOEXEC <unfinished ...>
+1784745 <... openat resumed>)           = 6
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/f0/c83723668814b2944f4d9e0271a55bb4165f53171d33eeea4c51a73973a61d", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+1784728 <... openat resumed>)           = -1 ENOENT (No such file or directory)
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/26/ca0ef7a5e1bd5c7bf3b5da6f897648df42d3f5713f0392ae32e81f3ead2a36.tmp", O_WRONLY|O_CREAT|O_CLOEXEC, 0644 <unfinished ...>
+1784728 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/63/b0310a37f6fcf3b92bc0598f362853685657cf4874932954ed2c94f929e170", O_RDONLY|O_CLOEXEC <unfinished ...>
+1784745 <... openat resumed>)           = 6
+1784728 <... openat resumed>)           = -1 ENOENT (No such file or directory)
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/26/ca0ef7a5e1bd5c7bf3b5da6f897648df42d3f5713f0392ae32e81f3ead2a36", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/63/b0310a37f6fcf3b92bc0598f362853685657cf4874932954ed2c94f929e170.tmp", O_WRONLY|O_CREAT|O_CLOEXEC, 0644 <unfinished ...>
+1784728 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/62/9f98b081318cb62aea70e4d7c17c1c2e646dfd934edd47809367f2c5b16753", O_RDONLY|O_CLOEXEC <unfinished ...>
+1784745 <... openat resumed>)           = 6
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/63/b0310a37f6fcf3b92bc0598f362853685657cf4874932954ed2c94f929e170", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+1784728 <... openat resumed>)           = -1 ENOENT (No such file or directory)
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/62/9f98b081318cb62aea70e4d7c17c1c2e646dfd934edd47809367f2c5b16753.tmp", O_WRONLY|O_CREAT|O_CLOEXEC, 0644 <unfinished ...>
+1784728 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/bb/b6b75cd639ee668c21f0005ae6b442c1fc7ef0d624c18a6c7bf11465a3dbab", O_RDONLY|O_CLOEXEC <unfinished ...>
+1784745 <... openat resumed>)           = 6
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/62/9f98b081318cb62aea70e4d7c17c1c2e646dfd934edd47809367f2c5b16753", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+1784728 <... openat resumed>)           = -1 ENOENT (No such file or directory)
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/bb/b6b75cd639ee668c21f0005ae6b442c1fc7ef0d624c18a6c7bf11465a3dbab.tmp", O_WRONLY|O_CREAT|O_CLOEXEC, 0644 <unfinished ...>
+1784728 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/40/bcd2df693514fd80a00cd5e3b5d5dc5e376620d7e18e95034ac04cc71fbb23", O_RDONLY|O_CLOEXEC <unfinished ...>
+1784745 <... openat resumed>)           = 6
+1784728 <... openat resumed>)           = -1 ENOENT (No such file or directory)
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/bb/b6b75cd639ee668c21f0005ae6b442c1fc7ef0d624c18a6c7bf11465a3dbab", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/40/bcd2df693514fd80a00cd5e3b5d5dc5e376620d7e18e95034ac04cc71fbb23.tmp", O_WRONLY|O_CREAT|O_CLOEXEC, 0644) = 6
+1784745 openat(AT_FDCWD, "/home/jordan/.cache/mesa_shader_cache/40/bcd2df693514fd80a00cd5e3b5d5dc5e376620d7e18e95034ac04cc71fbb23", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0000.stream", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0000.bos", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0001.stream", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0001.bos", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0002.stream", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0002.bos", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0003.stream", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0003.bos", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0004.stream", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0004.bos", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0005.stream", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0005.bos", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0006.stream", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0006.bos", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0007.stream", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0007.bos", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0008.stream", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784728 openat(AT_FDCWD, "/home/jordan/alta-npu/runs/cs-offline/training2-20261203-073833/exact/shim_submit_0008.bos", O_WRONLY|O_CREAT|O_TRUNC, 0666) = 6
+1784746 +++ exited with 0 +++
+1784745 +++ exited with 0 +++
+1784728 +++ exited with 0 +++

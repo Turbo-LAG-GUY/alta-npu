@@ -1,0 +1,8 @@
+probe: topic-l16.jba, layer 16, hidden 128, heads source subject support
+probe-log: /tmp/claude-1000/s/183861674545/scratchpad/check.plog, 0.0 MB so far, limit 16.0 GB, 8288 bytes per span
+probe-log: 1 record(s) written
+probe-check: source   C -0.11753 numpy -0.11753
+probe-check: subject  C 1.12926 numpy 1.12926
+probe-check: support  C -21.71251 numpy -21.71251
+probe-check topic-l16.jba: PASS, worst rel error 1.27e-06
+/tmp/claude-1000/s/183861674545/scratchpad/check.plog: 1 records, D 2048, layer 16; heads in numpy on the logged states vs the engine's logits: worst rel 2.68e-06 -> PASS

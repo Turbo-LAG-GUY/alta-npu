@@ -1,0 +1,56 @@
+session 1: engine ready in 128 s ({"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 25); 629 rows to go
+check row q=0: prefill npu-chunk+decode 581 3 1 / npu-chunk 17 1 0 (ref npu-chunk+decode 581 3 1 / npu-chunk 17 1 0)
+check row q=1: prefill npu-chunk 560 3 0 / npu-chunk 159 1 0 (ref npu-chunk 560 3 0 / npu-chunk 159 1 0)
+check row q=2: prefill npu-chunk 560 3 0 / npu-chunk 48 1 0 (ref npu-chunk 560 3 0 / npu-chunk 48 1 0)
+check row q=3: prefill npu-chunk 555 3 0 / npu-chunk 97 1 0 (ref npu-chunk 555 3 0 / npu-chunk 97 1 0)
+check row q=4: prefill npu-chunk 555 3 0 / npu-chunk 84 1 0 (ref npu-chunk 555 3 0 / npu-chunk 84 1 0)
+check row q=5: prefill npu-chunk 549 3 0 / npu-chunk 106 1 0 (ref npu-chunk 549 3 0 / npu-chunk 106 1 0)
+check row q=6: prefill npu-chunk 562 3 0 / npu-chunk 36 1 0 (ref npu-chunk 562 3 0 / npu-chunk 36 1 0)
+check row q=7: prefill npu-chunk 558 3 0 / npu-chunk 160 1 0 (ref npu-chunk 558 3 0 / npu-chunk 160 1 0)
+check: 16 GENs, 16 with the reference's PREFILL path, 16 of those with every score equal (worst diff 0.0000); other paths: none
+check protocol: tokens identical, SCORES while streaming ['live1', 'live2'] -> PASS
+session 1: 10 rows (104 spans) in 419 s, 41.9 s per row; 10 / 629 done
+session 1: 20 rows (200 spans) in 886 s, 44.3 s per row; 20 / 629 done
+session 1: 30 rows (315 spans) in 1136 s, 37.9 s per row; 30 / 629 done
+session 1: 40 rows (446 spans) in 1313 s, 32.8 s per row; 40 / 629 done
+session 1: 50 rows (585 spans) in 1429 s, 28.6 s per row; 50 / 629 done
+session 1: 60 rows (678 spans) in 1530 s, 25.5 s per row; 60 / 629 done
+session 1: 70 rows (772 spans) in 1716 s, 24.5 s per row; 70 / 629 done
+session 1: 80 rows (859 spans) in 2061 s, 25.8 s per row; 80 / 629 done
+session 1: 90 rows (971 spans) in 2397 s, 26.6 s per row; 90 / 629 done
+session 1: 100 rows (1096 spans) in 2659 s, 26.6 s per row; 100 / 629 done
+session 1: 110 rows (1197 spans) in 2839 s, 25.8 s per row; 110 / 629 done
+session 1: 120 rows (1318 spans) in 2990 s, 24.9 s per row; 120 / 629 done
+session 1: 130 rows (1459 spans) in 3139 s, 24.1 s per row; 130 / 629 done
+session 1: 140 rows (1565 spans) in 3284 s, 23.5 s per row; 140 / 629 done
+session 1: 150 rows (1696 spans) in 3545 s, 23.6 s per row; 150 / 629 done
+session 1 ends: 151 rows, 1706 spans, 75 min
+session 1: engine stopped
+TRAIN source   {"train_rows": 77, "test_rows": 512, "state_cos": 0.9981, "auc_pc_heads_pc_states": 0.8399, "auc_pc_heads_board_states": 0.8447}
+TRAIN subject  {"train_rows": 162, "test_rows": 955, "state_cos": 0.9972, "auc_pc_heads_pc_states": 0.8106, "auc_pc_heads_board_states": 0.8097}
+TRAIN support  {"train_rows": 162, "test_rows": 955, "state_cos": 0.9972, "auc_pc_heads_pc_states": 0.8038, "auc_pc_heads_board_states": 0.7981}
+session 2: engine ready in 114 s ({"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 25); 478 rows to go
+session 2: 10 rows (117 spans) in 305 s, 30.5 s per row; 161 / 629 done
+session 2: 20 rows (233 spans) in 524 s, 26.2 s per row; 171 / 629 done
+session 2: 30 rows (353 spans) in 752 s, 25.1 s per row; 181 / 629 done
+session 2: 40 rows (474 spans) in 996 s, 24.9 s per row; 191 / 629 done
+session 2: 50 rows (588 spans) in 1212 s, 24.2 s per row; 201 / 629 done
+session 2: 60 rows (702 spans) in 1455 s, 24.3 s per row; 211 / 629 done
+session 2: 70 rows (822 spans) in 1709 s, 24.4 s per row; 221 / 629 done
+session 2: 80 rows (944 spans) in 1906 s, 23.8 s per row; 231 / 629 done
+session 2: 90 rows (1067 spans) in 2129 s, 23.7 s per row; 241 / 629 done
+session 2: 100 rows (1183 spans) in 2370 s, 23.7 s per row; 251 / 629 done
+session 2: 110 rows (1296 spans) in 2540 s, 23.1 s per row; 261 / 629 done
+session 2: 120 rows (1439 spans) in 2788 s, 23.2 s per row; 271 / 629 done
+session 2: 130 rows (1568 spans) in 3004 s, 23.1 s per row; 281 / 629 done
+session 2: 140 rows (1703 spans) in 3176 s, 22.7 s per row; 291 / 629 done
+session 2: 150 rows (1836 spans) in 3308 s, 22.1 s per row; 301 / 629 done
+session 2: 160 rows (1949 spans) in 3501 s, 21.9 s per row; 311 / 629 done
+session 2: 170 rows (2077 spans) in 3702 s, 21.8 s per row; 321 / 629 done
+session 2: 180 rows (2194 spans) in 3894 s, 21.6 s per row; 331 / 629 done
+session 2: 190 rows (2310 spans) in 4092 s, 21.5 s per row; 341 / 629 done
+session 2: 200 rows (2423 spans) in 4217 s, 21.1 s per row; 351 / 629 done
+session 2: 210 rows (2575 spans) in 4385 s, 20.9 s per row; 361 / 629 done
+session 2 ends: 216 rows, 2652 spans, 75 min
+session 2: engine stopped
+TRAIN source   {"train_rows": 913, "test_rows": 512, "state_cos": 0.9981, "auc_pc_heads_pc_states": 0.8399, "auc_pc_heads_board_states": 0.8447, "auc_board_heads": 0.8222, "fit_s": 35}

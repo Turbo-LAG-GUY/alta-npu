@@ -1,0 +1,24 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend ref (CPU int8)
+loading layer 0 / 30 (0 ms, MemAvailable 1626 MB)
+loading layer 2 / 30 (224 ms, MemAvailable 1608 MB)
+loading layer 4 / 30 (427 ms, MemAvailable 1582 MB)
+loading layer 6 / 30 (629 ms, MemAvailable 1564 MB)
+loading layer 8 / 30 (863 ms, MemAvailable 1562 MB)
+loading layer 10 / 30 (1063 ms, MemAvailable 1559 MB)
+loading layer 12 / 30 (1262 ms, MemAvailable 1549 MB)
+loading layer 14 / 30 (1486 ms, MemAvailable 1542 MB)
+loading layer 16 / 30 (1690 ms, MemAvailable 1534 MB)
+loading layer 18 / 30 (1903 ms, MemAvailable 1524 MB)
+loading layer 20 / 30 (2118 ms, MemAvailable 1517 MB)
+loading layer 22 / 30 (2331 ms, MemAvailable 1510 MB)
+loading layer 24 / 30 (2534 ms, MemAvailable 1530 MB)
+loading layer 26 / 30 (2744 ms, MemAvailable 1522 MB)
+loading layer 28 / 30 (2935 ms, MemAvailable 1515 MB)
+loaded 120 steps in 3138 ms
+offset-test: positions 0..556 decoded in 29973 ms (53.8 ms per token, kv16 0)
+offset-test: chunk at p0 = 300 in 5803 ms (attention 372.4 ms)
+chunk p0=300: 256 positions, KL(decode || chunk) mean 0.01 max 0.0901, top-1 agree 95.7%, max |logit diff| 3.02
+{"test": "chunk p0=300", "kl_mean": 0.01, "kl_max": 0.09009, "top1": 0.9570, "max_diff": 3.024}
+offset-test: chunk at p0 = 0 in 5468 ms (attention 94.8 ms)
+chunk p0=0: 256 positions, KL(decode || chunk) mean 0.026 max 0.528, top-1 agree 92.2%, max |logit diff| 6.96
+{"test": "chunk p0=0", "kl_mean": 0.02601, "kl_max": 0.5275, "top1": 0.9219, "max_diff": 6.962}

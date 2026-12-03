@@ -1,0 +1,26 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend ref (CPU int8)
+loading layer 0 / 30 (0 ms, MemAvailable 1674 MB)
+loading layer 2 / 30 (191 ms, MemAvailable 1663 MB)
+loading layer 4 / 30 (427 ms, MemAvailable 1654 MB)
+loading layer 6 / 30 (629 ms, MemAvailable 1647 MB)
+loading layer 8 / 30 (833 ms, MemAvailable 1640 MB)
+loading layer 10 / 30 (1032 ms, MemAvailable 1632 MB)
+loading layer 12 / 30 (1220 ms, MemAvailable 1625 MB)
+loading layer 14 / 30 (1417 ms, MemAvailable 1618 MB)
+loading layer 16 / 30 (1622 ms, MemAvailable 1612 MB)
+loading layer 18 / 30 (1822 ms, MemAvailable 1604 MB)
+loading layer 20 / 30 (2014 ms, MemAvailable 1598 MB)
+loading layer 22 / 30 (2213 ms, MemAvailable 1590 MB)
+loading layer 24 / 30 (2416 ms, MemAvailable 1584 MB)
+loading layer 26 / 30 (2611 ms, MemAvailable 1576 MB)
+loading layer 28 / 30 (2810 ms, MemAvailable 1568 MB)
+loaded 120 steps in 3009 ms
+slot 0: 1024 positions, 23.6 MB of keys + values
+slot 1: 600 positions, 13.8 MB of keys + values
+serve: listening on /home/jordan/alta-npu/runs/plog-offline-52818d8e/serve-new/serve-single.sock {"backend": "cpu", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-135m", "layers": 30, "dim": 576, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 600], "offset_chunks": 1, "kv16": 1, "head8": 0, "max_s": 600, "mlock_mb": 0, "kv_files": 0, "pair": 0, "lora": {}}
+serve: client connected
+serve: slot 0 prompt 600 tokens (600 new: 2 chunks, 88 decode steps, cpu-chunk+decode) 11605 ms; 12 generated, 78.0 ms per token (length)
+serve: slot 1 prompt 400 tokens (400 new: 2 chunks, 1 decode steps, cpu-chunk+decode) 9582 ms; 12 generated, 58.3 ms per token (length)
+serve: slot 1 prompt 590 tokens (187 new: 1 chunks, 0 decode steps, cpu-chunk) 4826 ms; 11 generated, 44.1 ms per token (context)
+serve: slot 0 prompt 652 tokens (40 new: 0 chunks, 40 decode steps, decode) 1380 ms; 12 generated, 49.2 ms per token (length)
+serve: client gone

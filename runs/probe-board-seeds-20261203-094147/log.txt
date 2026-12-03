@@ -1,0 +1,21 @@
+probe_board: seeds, 400 steps; erf max abs error 2.84e-07; gradient check worst rel 3.92e-07; OPENBLAS_NUM_THREADS=3; CPUs [2, 3, 4, 5]
+  subject seed 8   step   1 / 400  train loss (dropout on) 0.7096  0.5 s
+  subject seed 8   step 100 / 400  train loss (dropout on) 0.2342  42.2 s
+  subject seed 8   step 200 / 400  train loss (dropout on) 0.2137  84.2 s
+  subject seed 8   step 300 / 400  train loss (dropout on) 0.2066  126.5 s
+  subject seed 8   step 400 / 400  train loss (dropout on) 0.2030  168.3 s
+SEED   subject  seed 8: hand-written AUC 0.8123 (168 s)
+  subject seed 9   step   1 / 400  train loss (dropout on) 0.6958  0.5 s
+  subject seed 9   step 100 / 400  train loss (dropout on) 0.2328  41.4 s
+  subject seed 9   step 200 / 400  train loss (dropout on) 0.2115  83.0 s
+  subject seed 9   step 300 / 400  train loss (dropout on) 0.2076  124.6 s
+  subject seed 9   step 400 / 400  train loss (dropout on) 0.2022  166.2 s
+SEED   subject  seed 9: hand-written AUC 0.8059 (166 s)
+  subject seed 10  step   1 / 400  train loss (dropout on) 0.6842  0.5 s
+  subject seed 10  step 100 / 400  train loss (dropout on) 0.2324  41.9 s
+  subject seed 10  step 200 / 400  train loss (dropout on) 0.2125  83.5 s
+  subject seed 10  step 300 / 400  train loss (dropout on) 0.2042  124.6 s
+  subject seed 10  step 400 / 400  train loss (dropout on) 0.2031  165.1 s
+SEED   subject  seed 10: hand-written AUC 0.8024 (165 s)
+SEEDS  {"head": "subject", "seeds": [8, 9, 10], "auc_board": [0.8123, 0.8059, 0.8024], "auc_pc": 0.8106, "mean": 0.8069, "sd": 0.005}
+{"what": "seeds", "steps": 400, "host": "jordan-aml-a311d-cc", "numpy": "1.26.4", "blas_threads": "3", "affinity": [2, 3, 4, 5], "erf_max_abs_err": 2.842045892098577e-07, "gradcheck_worst_rel": 3.9187301951458826e-07, "seeds": {"head": "subject", "seeds": [8, 9, 10], "auc_board": [0.8123, 0.8059, 0.8024], "auc_pc": 0.8106, "mean": 0.8069, "sd": 0.005}, "total_s": 501.7}

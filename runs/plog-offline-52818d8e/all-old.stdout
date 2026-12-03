@@ -1,0 +1,19 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend ref (CPU int8)
+loading layer 0 / 30 (0 ms, MemAvailable 1514 MB)
+loading layer 2 / 30 (242 ms, MemAvailable 1500 MB)
+loading layer 4 / 30 (498 ms, MemAvailable 1493 MB)
+loading layer 6 / 30 (730 ms, MemAvailable 1487 MB)
+loading layer 8 / 30 (945 ms, MemAvailable 1480 MB)
+loading layer 10 / 30 (1190 ms, MemAvailable 1474 MB)
+loading layer 12 / 30 (1429 ms, MemAvailable 1470 MB)
+loading layer 14 / 30 (1704 ms, MemAvailable 1462 MB)
+loading layer 16 / 30 (1946 ms, MemAvailable 1456 MB)
+loading layer 18 / 30 (2129 ms, MemAvailable 1447 MB)
+loading layer 20 / 30 (2320 ms, MemAvailable 1440 MB)
+loading layer 22 / 30 (2541 ms, MemAvailable 1436 MB)
+loading layer 24 / 30 (3215 ms, MemAvailable 1424 MB)
+loading layer 26 / 30 (3438 ms, MemAvailable 1416 MB)
+loading layer 28 / 30 (3658 ms, MemAvailable 1409 MB)
+loaded 120 steps in 3884 ms
+chunk: 5938.2 ms = steps 3748.0 (CPU reference; read-out 0.0) + glue: embed 195.0, norm+quant 12.9, qkv+rope 63.3, attention 125.6, quantize 8.6, scatter 31.6, ffn 61.0, head 1690.5 ms; last token's argmax 284
+{"rep": 0, "wall_ms": 5938.2, "steps_ms": 3748.0, "readout_ms": 0.0, "glue_ms": 2190.1, "head_ms": 1690.5, "argmax": 284, "same_as_rep0": true, "total_ms": 9873.7}

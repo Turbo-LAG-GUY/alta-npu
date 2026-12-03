@@ -1,0 +1,6 @@
+== taskset -c 2
+{"phase": "gradcheck", "fd_worst_rel": 3.25e-08, "float_vs_double_rel": 1.93e-07, "result": "PASS"}
+{"result": "PASS", "mode": "cpu-only", "steps": 1024, "test_loss_start": 1.729351, "test_loss_end": 0.292040, "cpu_mirror_ms_per_step": 0.3855}
+== taskset -c 0
+{"phase": "gradcheck", "fd_worst_rel": 3.25e-08, "float_vs_double_rel": 1.93e-07, "result": "PASS"}
+{"result": "PASS", "mode": "cpu-only", "steps": 1024, "test_loss_start": 1.729351, "test_loss_end": 0.292040, "cpu_mirror_ms_per_step": 1.4991}
