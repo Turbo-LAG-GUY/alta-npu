@@ -42,6 +42,10 @@ import certainty  # noqa: E402
 
 IM_START, IM_END = 1, 2
 AGENT_CONFIG = os.path.expanduser("~/.config/alta-chat/agent.json")
+# the topic probe's feature log (2026-12-03): with an engine that logs (jb_prefill 52818d8e --probe-log, engine.PROBE_LOG;
+# its READY info's "probe" has "log": 1) every SCOREd span's head input goes to the engine's file and the matching text
+# here, one JSON line per SCORE tag, so the heads can be retrained on Jordan's own chats. Private: never in the repo
+PROBE_LOG_TEXTS = os.path.expanduser("~/Documents/AI_Projects/alta-chat-data/probe-log/texts.jsonl")
 DEFAULT_TOPICS = ("the Alta board (Amlogic A311D), its NPU (etnaviv driver, Mesa, Teflon), Alta Chat, the LLM engine, "
                   "the game upscaler, Steam and Portal on the board, root steps, ladders, incidents and run logs")
 CHAT_SYSTEM = "You are a helpful AI assistant named SmolLM, trained by Hugging Face"   # the model's own default
@@ -379,6 +383,9 @@ class Agent:
         self.system = system
         self.max_new = max_new
         self.turns = []                 # dict(user, sources, note, reply_ids)
+        # SCORE tags are "<agent id>-<pass>.<span tag>": unique, so the engine's feature log and the texts join, and a
+        # late SCORES from an earlier pass is ignored (jb_prefill takes tags of up to 31 characters)
+        self._ptag, self._pn = os.urandom(3).hex(), 0
         self.searcher = None
         self.web = Web()
         self.ask_web = None             # callable(query) -> bool, when settings web == "ask"
@@ -1259,11 +1266,13 @@ class Agent:
             want_new, dropped = ga.pop("max_new", self.max_new), []
             for attempt in (0, 1):
                 reply, cut, cutwhy, drop = [], [None], [None], []
+                self._pn += 1
+                P = "%s-%d." % (self._ptag, self._pn)
                 sp = SentenceProbe(len(ids)) if probe else None
                 src_spans, src_which = self._probe_source_spans(t, ids) if probe else ([], [])
                 t["probe"] = dict(sources=len(src_spans), sentences=sp.sent) if probe else None
                 toks, info = self._answer(t, ids, pack, ga, auto, emit, want_new, attempt, reply, cut, cutwhy, drop,
-                                          sp, src_spans, src_which)
+                                          sp, src_spans, src_which, P)
                 if toks is None:
                     return info
                 if cutwhy[0] != "drop":
@@ -1286,7 +1295,8 @@ class Agent:
                 rest = sp.finish(self.dec(toks)) if cut[0] is None else []
                 if rest:
                     try:
-                        for x, tr in zip(rest, self.be.score(0, "end", [(x["ta"], x["tb"]) for x in rest])):
+                        self._plog_spans(P + "end", t, rest)
+                        for x, tr in zip(rest, self.be.score(0, P + "end", [(x["ta"], x["tb"]) for x in rest])):
                             x["subject"], x["support"] = _sig(tr[1]), _sig(tr[2])
                     except Exception:  # noqa: BLE001
                         pass
@@ -1301,6 +1311,9 @@ class Agent:
                 info["probe"] = dict(sources=[t["sources"][i].get("probe") for i in src_which],
                                      sentences=[(x["subject"], x["support"]) for x in sp.sent], drift_cut=cutwhy[0] == "drift",
                                      dropped=info.get("probe_dropped", []))
+                self._plog(dict(tag=P + "turn", kind="turn", q=t.get("user"), reply=self.clean(self.dec(toks)),
+                                kept_sentences=len(sp.sent), drift_cut=bool(info.get("drift_cut")),
+                                loop_cut=bool(info.get("loop_cut")), dropped=info.get("probe_dropped", [])))
             if auto:
                 end = info.get("end")
                 self.tuner.observe(auto["kind"], len(toks), end[1] if end else "", cut[0] is not None,
@@ -1331,11 +1344,30 @@ class Agent:
         return sorted(i for i, p in ps if p is not None and p < dc and t["sources"][i].get("kind") == "file"
                       and (t["sources"][i].get("rerank") or 0.0) < 0.10)
 
+    def _plog(self, rec):
+        """one line of the probe log's texts (only when the engine keeps the features: --probe-log)"""
+        if not (getattr(self.be, "probe", None) or {}).get("log"):
+            return
+        try:
+            os.makedirs(os.path.dirname(PROBE_LOG_TEXTS), mode=0o700, exist_ok=True)
+            fd = os.open(PROBE_LOG_TEXTS, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            with os.fdopen(fd, "a") as f:
+                f.write(json.dumps(dict(rec, t=round(time.time(), 3)), ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+    def _plog_spans(self, tag, t, xs):
+        self._plog(dict(tag=tag, kind="sentence", q=t.get("user"), i=[x["i"] for x in xs],
+                        spans=[(x["ta"], x["tb"]) for x in xs], texts=[x["text"] for x in xs]))
+
     def _answer(self, t, ids, pack, ga, auto, emit, want_new, attempt, reply, cut, cutwhy, drop, sp, src_spans,
-                src_which):
+                src_which, P):
         """one generation pass of the answer -> (toks, info); (None, partial reply text) after an engine error.
-        cut / cutwhy / drop are filled while it streams"""
+        cut / cutwhy / drop are filled while it streams. SCORE tags start with P (this pass's)"""
         def probe_event(tag, triples):
+            if not tag.startswith(P):                 # an earlier pass's answer
+                return
+            tag = tag[len(P):]
             if tag == "src":
                 for i, tr in zip(src_which, triples):
                     t["sources"][i]["probe"] = _sig(tr[0])
@@ -1370,8 +1402,9 @@ class Agent:
                 reply.append(a[0])
                 if sp is not None and cut[0] is None:
                     for x in sp.feed(self.dec(reply)):
+                        self._plog_spans(P + x["tag"], t, [x])
                         try:
-                            self.be.score_send(x["tag"], [(x["ta"], x["tb"])])
+                            self.be.score_send(P + x["tag"], [(x["ta"], x["tb"])])
                         except Exception:  # noqa: BLE001
                             pass
                 if auto and cut[0] is None:
@@ -1386,8 +1419,12 @@ class Agent:
             elif kind == "PREFILL":
                 emit("prefill", *a)
                 if src_spans:
+                    self._plog(dict(tag=P + "src", kind="source", q=t.get("user"), attempt=attempt, spans=src_spans,
+                                    texts=[self.dec(ids[a:b]) for a, b in src_spans],
+                                    titles=[t["sources"][i].get("title") for i in src_which],
+                                    rerank=[t["sources"][i].get("rerank") for i in src_which]))
                     try:
-                        self.be.score_send("src", src_spans)
+                        self.be.score_send(P + "src", src_spans)
                     except Exception:  # noqa: BLE001
                         pass
 

@@ -2,8 +2,10 @@
 """test_probe.py (2026-12-03): the topic probe in agent.py (PROBE-PLAN.md) against a fake engine that streams tokens
 and answers SCORE like jb_prefill --probe (a token later while streaming, at once between GENs). The fake's heads read
 the span's own text: "Steam" = off subject (and a source off the question), "invented" = not in the notes."""
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -78,7 +80,7 @@ class Probe(unittest.TestCase):
     def test_sources_are_scored_on_their_own_tokens(self):
         self.make()
         self.turn("What does JB_HEAD8 do?", "JB_HEAD8 keeps an int8 copy of the head.")
-        src = [v for tag, v in self.be.sent if tag == "src"]
+        src = [v for tag, v in self.be.sent if tag.endswith(".src")]
         self.assertEqual(len(src), 1)
         self.assertTrue(src[0][0].startswith("[1] (from ~/n/m.md:1)"), src[0][0])
         self.assertTrue(src[0][0].rstrip().endswith("file pages)."), src[0][0])
@@ -171,6 +173,44 @@ class Probe(unittest.TestCase):
         self.turn("What does JB_HEAD8 do?", "JB_HEAD8 keeps an int8 copy of the head.")
         self.assertEqual(self.be.calls, 1)
         self.assertEqual(len(self.ag.turns[-1]["sources"]), 2)
+
+    def test_a_stale_scores_is_ignored(self):
+        self.make()
+        send = self.be.score_send
+
+        def with_stale(tag, spans):                   # an earlier pass's late answer: off subject, unbacked
+            send(tag, spans)
+            self.be.queue.append(("000000-0.s1", [[-5.0, -5.0, -5.0]]))
+        self.be.score_send = with_stale
+        out = self.turn("What does JB_HEAD8 do?", "JB_HEAD8 keeps an int8 copy of the head. It saves memory on "
+                        "the 1.7B board.")
+        self.assertFalse(self.be.stopped)
+        self.assertIn("saves memory", out)
+
+    def test_the_probe_log_texts(self):
+        path = os.path.join(tempfile.mkdtemp(), "probe-log", "texts.jsonl")
+        old, A.PROBE_LOG_TEXTS = A.PROBE_LOG_TEXTS, path
+        self.addCleanup(setattr, A, "PROBE_LOG_TEXTS", old)
+        self.make()
+        self.turn("What does JB_HEAD8 do?", "JB_HEAD8 keeps an int8 copy of the head.")
+        self.assertFalse(os.path.exists(path))                         # the engine keeps no features: no texts
+        self.be.probe["log"] = 1                                       # jb_prefill 52818d8e --probe-log
+        self.turn("What does JB_HEAD8 do?", "JB_HEAD8 keeps an int8 copy of the head. It saves memory on "
+                  "the 1.7B board.")
+        with open(path) as f:
+            recs = [json.loads(line) for line in f]
+        self.assertEqual([r["kind"] for r in recs], ["source", "sentence", "sentence", "turn"])
+        self.assertTrue(recs[0]["texts"][0].startswith("[1] (from ~/n/m.md:1)"), recs[0]["texts"][0])
+        self.assertEqual(recs[0]["titles"], ["~/n/m.md:1"])
+        self.assertEqual([x for r in recs[1:3] for x in r["texts"]],
+                         ["JB_HEAD8 keeps an int8 copy of the head.", "It saves memory on the 1.7B board."])
+        self.assertEqual(recs[3]["q"], "What does JB_HEAD8 do?")
+        sent = [tag for tag, _ in self.be.sent[-3:]]                   # what the engine was asked, in order
+        self.assertEqual(sent, [r["tag"] for r in recs[:3]])
+        self.assertEqual(len({r["tag"].split(".")[0] for r in recs}), 1)
+        self.assertTrue(all(len(r["tag"]) <= 31 and " " not in r["tag"] for r in recs))
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(os.path.dirname(path)).st_mode & 0o777, 0o700)
 
     def test_no_probe_no_scores(self):
         for engine_probe, setting in ((False, "on"), (True, "off")):   # an engine without it; the setting off

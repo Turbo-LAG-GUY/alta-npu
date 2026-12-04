@@ -161,8 +161,10 @@ def main():
     smp.start()
     a0, sw0, _, _ = meminfo()
     log("start: %s on %s (%s), MemAvailable %d MB, swap used %d MB" % (
-        a.model, a.backend, os.path.basename((E.PROBE_ENGINE if E.PROBE else E.ENGINE) if a.backend != "npu" or
-                                             E.NEW_ENGINE_NPU_PROVEN else E.ENGINE_PROVEN), a0, sw0))
+        a.model, a.backend, os.path.basename(
+            ((E.PROBE_LOG_ENGINE if E.PROBE and E.PROBE_LOG and a.model == "SmolLM2 1.7B" else E.PROBE_ENGINE)
+             if E.PROBE else E.ENGINE) if a.backend != "npu" or E.NEW_ENGINE_NPU_PROVEN else E.ENGINE_PROVEN),
+        a0, sw0))
     t0 = time.monotonic()
     r = E.start(a.model, a.backend)
     if r.returncode:

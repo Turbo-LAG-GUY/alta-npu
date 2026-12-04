@@ -132,3 +132,17 @@ made; RNN / GNN / generative / RL families don't fit this job.
     prefill, plus the 3-5 tokens of the first pass. memwatch: before "a tool ... in Python applications" (memory
     leaks), after: monitors swap-in / refault / I/O wait, a daemon + memwatch.py (right; support head still 0.00-0.17,
     so the "not sure" note stayed). Drift stop (turn 8) now ends on the last full sentence.
+- 2026-12-03: Qwen3-8B (16 GB) deleted from the PC with its HF cache stub (Jordan: "Delete it"); labels are in alta-chat-data/probe. More labelling = download it again.
+- 2026-12-03 ~15:00: ai-projects-a3 re-downloaded Qwen3-8B to the PC (npu-llm/models/Qwen3-8B) for new probe labels (Jordan approved its plan). Its board-feature run: NPU check 16/16 PASS (scores equal on the same PREFILL paths), board vs PC states cosine 0.997-0.998, the gen heads on board states AUC 0.845 / 0.810 / 0.798 (PC states 0.840 / 0.811 / 0.804). Pushed a9388c0 (training/, jb_prefill-52818d8e.c; checked: no questions, note text or data files).
+- 2026-12-03 ~18:40: agent side of the feature log built, OFF (engine.PROBE_LOG = False). Jordan's "learn from my
+  chats" reached me only relayed by ai-projects-a3, so the switch waits for his word in this session (and a3's run
+  to stop). engine.start: PROBE_LOG -> jb_prefill-52818d8e --probe-log alta-chat-data/probe-log/features.plog
+  --probe-log-max-gb 16 (dry-checked); agent.py: SCORE tags "<agent id>-<pass>.<src|sN|end>" (stale ones ignored),
+  texts.jsonl beside it (source / sentence / turn records, mode 600, dir 700) only when the engine's info says
+  "log": 1. test_probe.py 13 OK (94 chat tests). To do on turning it on: one short NPU session, then plog.py info
+  + join check (every record's tag in texts.jsonl).
+- 2026-12-03 ~20:45 Jordan in this session: "yes, log my chats" -> engine.PROBE_LOG = True (after a3's
+  alta-probe-learn finished: 629/629, board-state heads 0.8455 / 0.8055 / 0.8049 = PC-state heads on the same rows).
+  NPU check runs/chat-agent-20261203-204201 (8 turns, clean, engine 52818d8e --probe-log; the session label said
+  aaaf6fd4: fixed): features.plog 63 records, plog.py check PASS (7.6e-07), all 63 joined to texts.jsonl by tag +
+  span (35 source, 28 sentence), no texts without features; 10 passes (2 source-drop redos), 8 turn records.

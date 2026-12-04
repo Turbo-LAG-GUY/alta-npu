@@ -52,6 +52,15 @@ PLANNER_LORA = True
 PROBE = True
 PROBE_ENGINE = AI + "/npu-llm/bin/jb_prefill-aaaf6fd4"
 PROBE_FILE = AI + "/npu-llm/models/jb/probe/topic-l16.jba"
+# The probe's feature log (2026-12-03): 52818d8e = aaaf6fd4 + --probe-log FILE (ai-projects-a3; without the flag every
+# bit = aaaf6fd4, lora-offline 4/4; NPU scores equal, runs/plog-offline-52818d8e). Each SCOREd span's head input goes
+# to PROBE_LOG_DIR/features.plog (mode 600, stops at PROBE_LOG_GB) and agent.py writes the texts beside it, so the
+# heads can be retrained on Jordan's own chats (training/probe/). It keeps more of his conversations: on since
+# 2026-12-03 ~20:45 on his word in the chat session ("yes, log my chats"); False = aaaf6fd4 without a log.
+PROBE_LOG = True
+PROBE_LOG_ENGINE = AI + "/npu-llm/bin/jb_prefill-52818d8e"
+PROBE_LOG_DIR = AI + "/alta-chat-data/probe-log"
+PROBE_LOG_GB = 16
 PAIR = True                    # 1bbe0063 and later: --pair (NPU backend only; the CPU backend doesn't chunk)
 ENGINE_PROVEN = AI + "/npu-llm/bin/jb_prefill-9e792865"   # proven in chat sessions on the NPU (399c19dd before it)
 # 5947e6ad: offset-ladder.sh 7/7 on 2026-11-26 (Jordan's OK; runs/llm-offset-ladder-20261126-214130): default path
@@ -142,8 +151,9 @@ def start(model, backend):
             pass
     new = backend != "npu" or NEW_ENGINE_NPU_PROVEN
     probe = new and PROBE and os.path.exists(PROBE_FILE) and os.access(PROBE_ENGINE, os.X_OK)
-    eng = [(PROBE_ENGINE if probe else ENGINE) if new else ENGINE_PROVEN, "--npu" if backend == "npu" else "--ref",
-           "--serve", SOCK]
+    plog = probe and PROBE_LOG and model == "SmolLM2 1.7B" and os.access(PROBE_LOG_ENGINE, os.X_OK)
+    eng = [(PROBE_LOG_ENGINE if plog else PROBE_ENGINE if probe else ENGINE) if new else ENGINE_PROVEN,
+           "--npu" if backend == "npu" else "--ref", "--serve", SOCK]
     eng += ["--slots", "%d,%d" % (m["ctx"], m["planner"])]          # both binaries have slots (5947e6ad on)
     if new:                                                          # 9e792865 on: SAVE / LOAD
         os.makedirs(KVDIR, mode=0o700, exist_ok=True)
@@ -156,6 +166,9 @@ def start(model, backend):
             eng += ["--lora", m["lora"] + "@1"]
         if probe and model == "SmolLM2 1.7B":                        # aaaf6fd4: the topic probe (made for the 1.7B)
             eng += ["--probe", PROBE_FILE]
+            if plog:                                                 # 52818d8e: the feature log
+                os.makedirs(PROBE_LOG_DIR, mode=0o700, exist_ok=True)
+                eng += ["--probe-log", PROBE_LOG_DIR + "/features.plog", "--probe-log-max-gb", str(PROBE_LOG_GB)]
     eng += ["--max-s", str(SESSION_S), m["packs"], m["aux"]]
     if backend == "npu":
         cmd = ["env"] + NPU_ENV + CPU_ENV + m["env"] + ["NPU_DEADLINE=%d" % (SESSION_S + 1800),
