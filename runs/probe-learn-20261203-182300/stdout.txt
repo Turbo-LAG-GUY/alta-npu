@@ -1,0 +1,84 @@
+session 1: engine ready in 106 s ({"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 25); 139 rows to go
+session 1: 10 rows (119 spans) in 363 s, 36.3 s per row; 500 / 629 done
+session 1: 20 rows (245 spans) in 588 s, 29.4 s per row; 510 / 629 done
+session 1: 30 rows (352 spans) in 820 s, 27.3 s per row; 520 / 629 done
+session 1: 40 rows (466 spans) in 1024 s, 25.6 s per row; 530 / 629 done
+session 1: 50 rows (590 spans) in 1287 s, 25.7 s per row; 540 / 629 done
+session 1: 60 rows (714 spans) in 1640 s, 27.3 s per row; 550 / 629 done
+session 1: 70 rows (852 spans) in 1896 s, 27.1 s per row; 560 / 629 done
+session 1: 80 rows (980 spans) in 2119 s, 26.5 s per row; 570 / 629 done
+session 1: 90 rows (1095 spans) in 2364 s, 26.3 s per row; 580 / 629 done
+session 1: 100 rows (1217 spans) in 2603 s, 26.0 s per row; 590 / 629 done
+session 1: 110 rows (1346 spans) in 2848 s, 25.9 s per row; 600 / 629 done
+session 1: 120 rows (1468 spans) in 3041 s, 25.3 s per row; 610 / 629 done
+session 1: 130 rows (1594 spans) in 3261 s, 25.1 s per row; 620 / 629 done
+session 1 ends: 139 rows, 1698 spans, 58 min
+session 1: engine stopped
+  source (board states, gen rows) step   1 / 400  train loss (dropout on) 0.7122  0.2 s
+  source (board states, gen rows) step 100 / 400  train loss (dropout on) 0.1040  17.5 s
+  source (board states, gen rows) step 200 / 400  train loss (dropout on) 0.0902  39.0 s
+  source (board states, gen rows) step 300 / 400  train loss (dropout on) 0.0833  56.2 s
+  source (board states, gen rows) step 400 / 400  train loss (dropout on) 0.0802  73.5 s
+TRAIN source   {"train_rows": 1928, "test_rows": 512, "state_cos": 0.9981, "auc_pc_heads_pc_states": 0.8399, "auc_pc_heads_board_states": 0.8447, "auc_board_heads": 0.8455, "fit_s": 74}
+  subject (board states, gen rows) step   1 / 400  train loss (dropout on) 0.7221  0.5 s
+  subject (board states, gen rows) step 100 / 400  train loss (dropout on) 0.2327  41.4 s
+  subject (board states, gen rows) step 200 / 400  train loss (dropout on) 0.2125  82.7 s
+  subject (board states, gen rows) step 300 / 400  train loss (dropout on) 0.2052  123.8 s
+  subject (board states, gen rows) step 400 / 400  train loss (dropout on) 0.2021  164.8 s
+TRAIN subject  {"train_rows": 4212, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8106, "auc_pc_heads_board_states": 0.8097, "auc_board_heads": 0.8055, "fit_s": 165}
+  support (board states, gen rows) step   1 / 400  train loss (dropout on) 0.6675  0.5 s
+  support (board states, gen rows) step 100 / 400  train loss (dropout on) 0.1246  41.1 s
+  support (board states, gen rows) step 200 / 400  train loss (dropout on) 0.1095  82.0 s
+  support (board states, gen rows) step 300 / 400  train loss (dropout on) 0.1051  122.6 s
+  support (board states, gen rows) step 400 / 400  train loss (dropout on) 0.1020  163.1 s
+TRAIN support  {"train_rows": 4212, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8038, "auc_pc_heads_board_states": 0.7981, "auc_board_heads": 0.8049, "fit_s": 163}
+all 629 labelled rows done
+  source (board states, gen rows) step   1 / 400  train loss (dropout on) 0.7122  0.2 s
+  source (board states, gen rows) step 100 / 400  train loss (dropout on) 0.1040  16.9 s
+  source (board states, gen rows) step 200 / 400  train loss (dropout on) 0.0902  33.7 s
+  source (board states, gen rows) step 300 / 400  train loss (dropout on) 0.0833  50.6 s
+  source (board states, gen rows) step 400 / 400  train loss (dropout on) 0.0802  67.4 s
+  source (PC states, same rows) step   1 / 400  train loss (dropout on) 0.7116  0.2 s
+  source (PC states, same rows) step 100 / 400  train loss (dropout on) 0.1061  16.9 s
+  source (PC states, same rows) step 200 / 400  train loss (dropout on) 0.0930  33.7 s
+  source (PC states, same rows) step 300 / 400  train loss (dropout on) 0.0866  50.4 s
+  source (PC states, same rows) step 400 / 400  train loss (dropout on) 0.0819  67.2 s
+TRAIN source   {"train_rows": 1928, "test_rows": 512, "state_cos": 0.9981, "auc_pc_heads_pc_states": 0.8399, "auc_pc_heads_board_states": 0.8447, "auc_board_heads": 0.8455, "fit_s": 67, "auc_pc_states_same_rows_on_board": 0.8427}
+  subject (board states, gen rows) step   1 / 400  train loss (dropout on) 0.7221  0.4 s
+  subject (board states, gen rows) step 100 / 400  train loss (dropout on) 0.2327  40.7 s
+  subject (board states, gen rows) step 200 / 400  train loss (dropout on) 0.2125  81.6 s
+  subject (board states, gen rows) step 300 / 400  train loss (dropout on) 0.2052  122.6 s
+  subject (board states, gen rows) step 400 / 400  train loss (dropout on) 0.2021  163.6 s
+  subject (PC states, same rows) step   1 / 400  train loss (dropout on) 0.7217  0.4 s
+  subject (PC states, same rows) step 100 / 400  train loss (dropout on) 0.2331  41.0 s
+  subject (PC states, same rows) step 200 / 400  train loss (dropout on) 0.2122  81.9 s
+  subject (PC states, same rows) step 300 / 400  train loss (dropout on) 0.2053  122.8 s
+  subject (PC states, same rows) step 400 / 400  train loss (dropout on) 0.2022  163.9 s
+TRAIN subject  {"train_rows": 4212, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8106, "auc_pc_heads_board_states": 0.8097, "auc_board_heads": 0.8055, "fit_s": 164, "auc_pc_states_same_rows_on_board": 0.8033}
+  support (board states, gen rows) step   1 / 400  train loss (dropout on) 0.6675  0.5 s
+  support (board states, gen rows) step 100 / 400  train loss (dropout on) 0.1246  40.9 s
+  support (board states, gen rows) step 200 / 400  train loss (dropout on) 0.1095  81.5 s
+  support (board states, gen rows) step 300 / 400  train loss (dropout on) 0.1051  122.4 s
+  support (board states, gen rows) step 400 / 400  train loss (dropout on) 0.1020  163.3 s
+  support (PC states, same rows) step   1 / 400  train loss (dropout on) 0.6674  0.5 s
+  support (PC states, same rows) step 100 / 400  train loss (dropout on) 0.1249  41.1 s
+  support (PC states, same rows) step 200 / 400  train loss (dropout on) 0.1092  82.3 s
+  support (PC states, same rows) step 300 / 400  train loss (dropout on) 0.1048  123.7 s
+  support (PC states, same rows) step 400 / 400  train loss (dropout on) 0.1020  164.8 s
+TRAIN support  {"train_rows": 4212, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8038, "auc_pc_heads_board_states": 0.7981, "auc_board_heads": 0.8049, "fit_s": 163, "auc_pc_states_same_rows_on_board": 0.8051}
+  source (board states, all rows) step   1 / 400  train loss (dropout on) 0.7071  0.2 s
+  source (board states, all rows) step 100 / 400  train loss (dropout on) 0.1130  21.2 s
+  source (board states, all rows) step 200 / 400  train loss (dropout on) 0.0919  42.3 s
+  source (board states, all rows) step 300 / 400  train loss (dropout on) 0.0845  63.5 s
+  source (board states, all rows) step 400 / 400  train loss (dropout on) 0.0816  84.6 s
+  subject (board states, all rows) step   1 / 400  train loss (dropout on) 0.7225  0.6 s
+  subject (board states, all rows) step 100 / 400  train loss (dropout on) 0.2342  50.1 s
+  subject (board states, all rows) step 200 / 400  train loss (dropout on) 0.2084  100.2 s
+  subject (board states, all rows) step 300 / 400  train loss (dropout on) 0.2021  150.2 s
+  subject (board states, all rows) step 400 / 400  train loss (dropout on) 0.1991  200.2 s
+  support (board states, all rows) step   1 / 400  train loss (dropout on) 0.6699  0.5 s
+  support (board states, all rows) step 100 / 400  train loss (dropout on) 0.1346  49.6 s
+  support (board states, all rows) step 200 / 400  train loss (dropout on) 0.1160  99.6 s
+  support (board states, all rows) step 300 / 400  train loss (dropout on) 0.1091  149.2 s
+  support (board states, all rows) step 400 / 400  train loss (dropout on) 0.1059  199.2 s
+wrote /home/jordan/Documents/AI_Projects/alta-chat-data/probe-board/probe-learn-all.npz; export: LOG_DIR=OUT ./export_check.sh /home/jordan/Documents/AI_Projects/alta-chat-data/probe-board/probe-learn-all.npz topic-l16-board-npu

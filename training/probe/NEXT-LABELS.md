@@ -38,3 +38,14 @@ since I'm out of usage save the progress in a markdown file so that we can pick 
 ## Rules that still hold
 NPU only with Jordan's OK per step, via npu-attempt; message ai-projects-59 / a9 before and after; alta-chat-engine
 must be inactive; no Steam; no probe data or texts in the public repo; never overwrite shipped heads.
+
+## Chat logging (Alta Chat session's side, built 2026-12-03, OFF until Jordan tells ai-projects-59 directly)
+- engine.PROBE_LOG = False; when True the app runs jb_prefill-52818d8e `--probe-log
+  ~/Documents/AI_Projects/alta-chat-data/probe-log/features.plog --probe-log-max-gb 16` (one file across sessions).
+- Tags: `<6-hex agent id>-<pass n>.<src|s0..sN|end>` (e.g. `3f9a1c-14.s2`); a source drop makes a new pass n.
+- Texts: `alta-chat-data/probe-log/texts.jsonl`, one line per SCORE tag: {tag, kind "source", q, attempt, spans,
+  texts, titles, rerank, t} or {tag, kind "sentence", q, i, spans, texts, t}; per pass {tag "<prefix>turn", kind
+  "turn", q, reply, kept_sentences, drift_cut, loop_cut, dropped, t}. Join on tag + record span index = position in
+  spans / texts. A drift stop trims the reply but earlier sentence records stay: use kept_sentences.
+- To label these: build judge inputs (question, source texts, reply + sentence spans) from texts.jsonl for probe_pc.py
+  judge, then train on the logged states (plog.read) joined by tag.

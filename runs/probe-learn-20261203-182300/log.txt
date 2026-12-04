@@ -1,0 +1,24 @@
+session 1: engine ready in 106 s ({"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 25); 139 rows to go
+session 1: 10 rows (119 spans) in 363 s, 36.3 s per row; 500 / 629 done
+session 1: 20 rows (245 spans) in 588 s, 29.4 s per row; 510 / 629 done
+session 1: 30 rows (352 spans) in 820 s, 27.3 s per row; 520 / 629 done
+session 1: 40 rows (466 spans) in 1024 s, 25.6 s per row; 530 / 629 done
+session 1: 50 rows (590 spans) in 1287 s, 25.7 s per row; 540 / 629 done
+session 1: 60 rows (714 spans) in 1640 s, 27.3 s per row; 550 / 629 done
+session 1: 70 rows (852 spans) in 1896 s, 27.1 s per row; 560 / 629 done
+session 1: 80 rows (980 spans) in 2119 s, 26.5 s per row; 570 / 629 done
+session 1: 90 rows (1095 spans) in 2364 s, 26.3 s per row; 580 / 629 done
+session 1: 100 rows (1217 spans) in 2603 s, 26.0 s per row; 590 / 629 done
+session 1: 110 rows (1346 spans) in 2848 s, 25.9 s per row; 600 / 629 done
+session 1: 120 rows (1468 spans) in 3041 s, 25.3 s per row; 610 / 629 done
+session 1: 130 rows (1594 spans) in 3261 s, 25.1 s per row; 620 / 629 done
+session 1 ends: 139 rows, 1698 spans, 58 min
+session 1: engine stopped
+TRAIN source   {"train_rows": 1928, "test_rows": 512, "state_cos": 0.9981, "auc_pc_heads_pc_states": 0.8399, "auc_pc_heads_board_states": 0.8447, "auc_board_heads": 0.8455, "fit_s": 74}
+TRAIN subject  {"train_rows": 4212, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8106, "auc_pc_heads_board_states": 0.8097, "auc_board_heads": 0.8055, "fit_s": 165}
+TRAIN support  {"train_rows": 4212, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8038, "auc_pc_heads_board_states": 0.7981, "auc_board_heads": 0.8049, "fit_s": 163}
+all 629 labelled rows done
+TRAIN source   {"train_rows": 1928, "test_rows": 512, "state_cos": 0.9981, "auc_pc_heads_pc_states": 0.8399, "auc_pc_heads_board_states": 0.8447, "auc_board_heads": 0.8455, "fit_s": 67, "auc_pc_states_same_rows_on_board": 0.8427}
+TRAIN subject  {"train_rows": 4212, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8106, "auc_pc_heads_board_states": 0.8097, "auc_board_heads": 0.8055, "fit_s": 164, "auc_pc_states_same_rows_on_board": 0.8033}
+TRAIN support  {"train_rows": 4212, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8038, "auc_pc_heads_board_states": 0.7981, "auc_board_heads": 0.8049, "fit_s": 163, "auc_pc_states_same_rows_on_board": 0.8051}
+wrote /home/jordan/Documents/AI_Projects/alta-chat-data/probe-board/probe-learn-all.npz; export: LOG_DIR=OUT ./export_check.sh /home/jordan/Documents/AI_Projects/alta-chat-data/probe-board/probe-learn-all.npz topic-l16-board-npu

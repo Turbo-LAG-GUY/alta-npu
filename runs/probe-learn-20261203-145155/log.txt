@@ -54,3 +54,24 @@ session 2: 210 rows (2575 spans) in 4385 s, 20.9 s per row; 361 / 629 done
 session 2 ends: 216 rows, 2652 spans, 75 min
 session 2: engine stopped
 TRAIN source   {"train_rows": 913, "test_rows": 512, "state_cos": 0.9981, "auc_pc_heads_pc_states": 0.8399, "auc_pc_heads_board_states": 0.8447, "auc_board_heads": 0.8222, "fit_s": 35}
+TRAIN subject  {"train_rows": 1978, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8106, "auc_pc_heads_board_states": 0.8097, "auc_board_heads": 0.7786, "fit_s": 69}
+TRAIN support  {"train_rows": 1978, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8038, "auc_pc_heads_board_states": 0.7981, "auc_board_heads": 0.7813, "fit_s": 68}
+session 3: engine ready in 129 s ({"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 25); 262 rows to go
+session 3: 10 rows (135 spans) in 371 s, 37.1 s per row; 377 / 629 done
+session 3: 20 rows (253 spans) in 581 s, 29.0 s per row; 387 / 629 done
+session 3: 30 rows (375 spans) in 761 s, 25.4 s per row; 397 / 629 done
+session 3: 40 rows (492 spans) in 1027 s, 25.7 s per row; 407 / 629 done
+session 3: 50 rows (599 spans) in 1201 s, 24.0 s per row; 417 / 629 done
+session 3: 60 rows (733 spans) in 1406 s, 23.4 s per row; 427 / 629 done
+session 3: 70 rows (883 spans) in 1611 s, 23.0 s per row; 437 / 629 done
+session 3: 80 rows (1010 spans) in 1828 s, 22.9 s per row; 447 / 629 done
+session 3: 90 rows (1129 spans) in 2030 s, 22.6 s per row; 457 / 629 done
+session 3: 100 rows (1260 spans) in 2207 s, 22.1 s per row; 467 / 629 done
+session 3: 110 rows (1386 spans) in 2406 s, 21.9 s per row; 477 / 629 done
+session 3: 120 rows (1514 spans) in 2639 s, 22.0 s per row; 487 / 629 done
+session 3 ends: 123 rows, 1551 spans, 45 min
+session 3: engine stopped
+TRAIN source   {"train_rows": 1383, "test_rows": 512, "state_cos": 0.9981, "auc_pc_heads_pc_states": 0.8399, "auc_pc_heads_board_states": 0.8447, "auc_board_heads": 0.8436, "fit_s": 50}
+TRAIN subject  {"train_rows": 3059, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8106, "auc_pc_heads_board_states": 0.8097, "auc_board_heads": 0.7964, "fit_s": 106}
+TRAIN support  {"train_rows": 3059, "test_rows": 955, "state_cos": 0.9975, "auc_pc_heads_pc_states": 0.8038, "auc_pc_heads_board_states": 0.7981, "auc_board_heads": 0.8022, "fit_s": 105}
+time budget used (210 min)

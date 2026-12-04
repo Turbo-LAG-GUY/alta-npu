@@ -1,0 +1,5 @@
+probe: topic-l16-board-npu.jba, layer 16, hidden 128, heads source subject support
+probe-check: source   C -8.77060 numpy -8.77060
+probe-check: subject  C -1.22795 numpy -1.22795
+probe-check: support  C -27.99724 numpy -27.99724
+probe-check topic-l16-board-npu.jba: PASS, worst rel error 2.23e-06
