@@ -1,0 +1,9 @@
+# kmsg-catch start 2026-12-02T07:03:38-0500 uptime=32676.80
+[32706.188570] <4> panfrost_gem_shrinker_scan: 10 callbacks suppressed
+[32706.188583] <6> Purging 2551808 bytes
+[32859.428923] <6> Purging 2555904 bytes
+[32859.429497] <6> Purging 2093056 bytes
+[32859.429844] <6> Purging 692224 bytes
+[32859.430073] <6> Purging 614400 bytes
+[32859.430430] <6> Purging 614400 bytes
+# kmsg-catch end uptime=32904.24

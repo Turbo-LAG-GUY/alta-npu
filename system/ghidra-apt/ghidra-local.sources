@@ -1,0 +1,6 @@
+# Root step 308: Ghidra packages built from the official release zips by ghidra-apt-update.service.
+# The directory is root-owned; only ghidra-apt-publish (root) writes to it.
+Types: deb
+URIs: file:/var/local/ghidra-apt
+Suites: ./
+Trusted: yes

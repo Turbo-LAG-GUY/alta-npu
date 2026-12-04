@@ -1,0 +1,24 @@
+{
+ "delegate": "/home/jordan/Documents/AI_Projects/mesa-strips/build/src/gallium/targets/teflon/libteflon.so.231ab7b4-columns-auto-cached",
+ "model": "/home/jordan/Documents/AI_Projects/npu-upscale/models/hist2_n32_planar_64x64.tflite",
+ "setup_ms": 50.6,
+ "invoke_ms": [
+  0.56,
+  0.33,
+  0.31,
+  0.28,
+  0.27,
+  0.34,
+  0.33,
+  0.34,
+  0.35,
+  0.4
+ ],
+ "invoke_ms_median": 0.34,
+ "diff_vs_cpu_mean": 0.001,
+ "diff_vs_cpu_p999": 0.0,
+ "diff_vs_cpu_max": 2,
+ "output_mean": 128.876,
+ "output_std": 9.856,
+ "match": true
+}

@@ -1,0 +1,23 @@
+jb_prefill: 30 layers, D 576, H 9 / KV 3 x 64, I 1536, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 30 (0 ms, MemAvailable 2158 MB)
+loading layer 2 / 30 (353 ms, MemAvailable 2147 MB)
+loading layer 4 / 30 (703 ms, MemAvailable 2141 MB)
+loading layer 6 / 30 (1062 ms, MemAvailable 2134 MB)
+loading layer 8 / 30 (1408 ms, MemAvailable 2127 MB)
+loading layer 10 / 30 (1754 ms, MemAvailable 2119 MB)
+loading layer 12 / 30 (2095 ms, MemAvailable 2111 MB)
+loading layer 14 / 30 (2465 ms, MemAvailable 2103 MB)
+loading layer 16 / 30 (2820 ms, MemAvailable 2096 MB)
+loading layer 18 / 30 (3170 ms, MemAvailable 2089 MB)
+loading layer 20 / 30 (3520 ms, MemAvailable 2083 MB)
+loading layer 22 / 30 (3880 ms, MemAvailable 2082 MB)
+loading layer 24 / 30 (4248 ms, MemAvailable 2074 MB)
+loading layer 26 / 30 (4610 ms, MemAvailable 2063 MB)
+loading layer 28 / 30 (4965 ms, MemAvailable 2055 MB)
+loaded + compiled 120 steps in 5331 ms
+pair-test: positions 0..300 decoded in 7138 ms (kv16 1); chunks at p0 = 300 and 556, 256 logits rows each
+pairing: second chunk's buffers 54.3 MB, read-out buffers 2 x 0.8 MB
+pair 1/1: serial 3466.5 ms (glue 3146.3), paired 3325.5 ms (glue 3163.2, NPU wait 41.7, read-out 75.9, submit 42.4) = 1.04x; logits A 4807dd71d07b8af3 B 0ede7e4e1795f72a, cache rows c3b99f4b9a62f011: IDENTICAL to serial; argmax 260 / 260
+{"rep": 0, "serial_ms": 3466.5, "pair_ms": 3325.5, "speedup": 1.042, "glue_serial_ms": 3146.3, "glue_pair_ms": 3163.2, "wait_ms": 41.7, "readout_ms": 75.9, "submit_ms": 42.4, "identical": true, "logits_a": "4807dd71d07b8af3", "logits_b": "0ede7e4e1795f72a", "cache": "c3b99f4b9a62f011", "total_ms": 20098.6}
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261202-164105-Q2-135m-pair300-all

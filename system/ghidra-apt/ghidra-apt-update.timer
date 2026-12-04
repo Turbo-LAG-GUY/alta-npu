@@ -1,0 +1,12 @@
+# Root step 308: look for a new Ghidra release 30 min after boot, then every 24 h of uptime (monotonic, so the
+# board's clock jumps don't matter). Checking costs one GitHub API call; only a new release downloads and builds.
+[Unit]
+Description=Check for a new Ghidra release (local apt repository)
+
+[Timer]
+OnBootSec=30min
+OnUnitActiveSec=24h
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

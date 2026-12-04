@@ -1,0 +1,82 @@
+engine: {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 640], "offset_chunks": 1, "kv16": 1, "head8": 1, "max_s": 2100, "mlock_mb": 445, "kv_files": 0, "pair": 1, "lora": {"1": "planner-qv-r8-v2"}}
+  1/79 #0 ok=0 fp_ok=0 same_fp=1 sim_ok=1 same_sim=0  npu-chunk+decode 8750 ms prompt, 20 s  What does JB_HEAD8 do?
+  2/79 #1 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4944 ms prompt, 17 s  Why did the half ladder hang the NPU?
+  3/79 #2 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=1  decode 4052 ms prompt, 16 s  How much RAM does my board have?
+  4/79 #3 ok=0 fp_ok=0 same_fp=1 sim_ok=1 same_sim=0  decode 4634 ms prompt, 17 s  What CPU cores does the Alta board have?
+  5/79 #4 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  npu-chunk 7447 ms prompt, 20 s  Why did the board freeze at the first NPU job?
+  6/79 #5 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 5035 ms prompt, 17 s  What GPU is on the A311D board?
+  7/79 #6 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 5703 ms prompt, 17 s  Does Alta Chat need the NPU in CPU mode?
+  8/79 #7 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  npu-chunk 7918 ms prompt, 22 s  How much memory does the 1.7B need in Alta Chat?
+  9/79 #8 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3991 ms prompt, 14 s  Which kernel version does the board run?
+ 10/79 #9 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4218 ms prompt, 15 s  What clock speed does the NPU run at?
+ 11/79 #10 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4912 ms prompt, 18 s  How big is the NPU's on-chip SRAM?
+ 12/79 #11 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4685 ms prompt, 16 s  Which CPU cores does the Alta Chat engine run on?
+ 13/79 #12 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4218 ms prompt, 16 s  How fast is the SoC DMA engine?
+ 14/79 #13 ok=1 fp_ok=0 same_fp=0 sim_ok=0 same_sim=0  decode 5885 ms prompt, 18 s  How many TOPS does a 3x3 convolution reach on the NPU?
+ 15/79 #14 ok=0 fp_ok=1 same_fp=0 sim_ok=1 same_sim=0  decode 5211 ms prompt, 17 s  What does GOMP_SPINCOUNT do in Alta Chat?
+ 16/79 #15 ok=0 fp_ok=1 same_fp=0 sim_ok=0 same_sim=1  decode 3649 ms prompt, 8 s  What is root step 304?
+ 17/79 #16 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4455 ms prompt, 15 s  Which incident was the kpc 24 hang?
+ 18/79 #17 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4019 ms prompt, 15 s  Where are the devcoredumps saved?
+ 19/79 #18 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 5349 ms prompt, 17 s  What FPS does the NPU upscaler get in Portal?
+ 20/79 #19 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3251 ms prompt, 14 s  Did the offset ladder pass?
+ 21/79 #20 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 5692 ms prompt, 18 s  What does ETNA_ML_KEEP_IMAGE_CACHE do?
+ 22/79 #21 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=0  decode 4062 ms prompt, 15 s  How do I start the Alta Chat engine?
+ 23/79 #22 ok=0 fp_ok=1 same_fp=0 sim_ok=1 same_sim=0  decode 4046 ms prompt, 15 s  what model does kb.py use for embeddings
+ 24/79 #23 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4450 ms prompt, 15 s  find my notes on the teflon disk cache
+ 25/79 #24 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=0  npu-chunk 4038 ms prompt, 17 s  How long does a 256-token chunk take on the NPU with the 1.7
+ 26/79 #25 ok=0 fp_ok=1 same_fp=0 sim_ok=0 same_sim=1  decode 3543 ms prompt, 13 s  What did memwatch report last night?
+ 27/79 #26 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4884 ms prompt, 16 s  Which Mesa patches did I write for etnaviv?
+ 28/79 #27 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  npu-chunk 5381 ms prompt, 17 s  Is the x86 PC set up for the LLM simulations?
+ 29/79 #28 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4818 ms prompt, 15 s  Why does Steam need the launcher override on my board?
+ 30/79 #29 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  npu-chunk 4886 ms prompt, 17 s  what was the perplexity of the 135M in 8-bit
+ 31/79 #30 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3670 ms prompt, 15 s  What's the latest Mesa release?
+ 32/79 #31 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3675 ms prompt, 14 s  What's the weather in New York right now?
+ 33/79 #32 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=1  decode 2507 ms prompt, 13 s  What's the weather like today?
+ 34/79 #33 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3272 ms prompt, 13 s  What is the capital of Australia?
+ 35/79 #34 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3377 ms prompt, 14 s  Who wrote Romeo and Juliet?
+ 36/79 #35 ok=0 fp_ok=0 same_fp=1 sim_ok=0 same_sim=1  decode 3628 ms prompt, 7 s  How many legs does a spider have?
+ 37/79 #36 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  npu-chunk 5573 ms prompt, 16 s  What's the price of a Raspberry Pi 5 right now?
+ 38/79 #37 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4006 ms prompt, 15 s  Who won the last Formula 1 race?
+ 39/79 #38 ok=1 fp_ok=0 same_fp=0 sim_ok=1 same_sim=1  decode 4776 ms prompt, 15 s  How do I use argparse subparsers in Python?
+ 40/79 #39 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3560 ms prompt, 13 s  What is the newest Linux kernel version?
+ 41/79 #40 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3525 ms prompt, 14 s  Is SearXNG open source?
+ 42/79 #41 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=1  decode 3512 ms prompt, 13 s  What's the population of Canada?
+ 43/79 #42 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 2649 ms prompt, 13 s  bitcoin price today
+ 44/79 #43 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=0  npu-chunk 7300 ms prompt, 21 s  What does the Vulkan extension VK_KHR_dynamic_rendering do?
+ 45/79 #44 ok=0 fp_ok=1 same_fp=0 sim_ok=0 same_sim=1  decode 3212 ms prompt, 7 s  best budget mechanical keyboard this year
+ 46/79 #45 ok=0 fp_ok=0 same_fp=1 sim_ok=0 same_sim=0  npu-chunk 5805 ms prompt, 18 s  How many TOPS is the RK3588's NPU rated for?
+ 47/79 #46 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4180 ms prompt, 15 s  Did Valve announce a new Steam Deck?
+ 48/79 #47 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=1  decode 3858 ms prompt, 14 s  When was the Eiffel Tower built?
+ 49/79 #48 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=0  npu-chunk 8152 ms prompt, 28 s  Is my NPU's conv throughput better than the RK3588's NPU?
+ 50/79 #49 ok=0 fp_ok=0 same_fp=1 sim_ok=0 same_sim=1  decode 5447 ms prompt, 17 s  Is the Mesa version on my board older than the latest Mesa r
+ 51/79 #50 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=0  npu-chunk 6707 ms prompt, 24 s  Compare my upscaler's FPS in Portal with what FSR gets on a 
+ 52/79 #51 ok=0 fp_ok=0 same_fp=1 sim_ok=0 same_sim=1  decode 5374 ms prompt, 18 s  Does the newest Linux kernel release include my etnaviv rese
+ 53/79 #52 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=0  npu-chunk 6007 ms prompt, 25 s  Is my SmolLM engine faster than llama.cpp on a Raspberry Pi 
+ 54/79 #53 ok=1 fp_ok=1 same_fp=1 sim_ok=0 same_sim=0  decode 4544 ms prompt, 15 s  Summarize ~/notes/todo.md
+ 55/79 #54 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4123 ms prompt, 14 s  What's in /etc/fstab?
+ 56/79 #55 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  npu-chunk 6414 ms prompt, 20 s  Read ~/alta-npu/chat/README.md and tell me what it says
+ 57/79 #56 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  npu-chunk 8843 ms prompt, 22 s  Show me the last lines of /var/log/display-wake-guard.log
+ 58/79 #57 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 6860 ms prompt, 20 s  What does ~/alta-npu/memwatch/memwatch.py do?
+ 59/79 #58 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4389 ms prompt, 8 s  Write a python one-liner that reverses a string
+ 60/79 #59 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 2584 ms prompt, 6 s  Write a haiku about winter
+ 61/79 #60 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4332 ms prompt, 8 s  What is 12 times 12?
+ 62/79 #61 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3504 ms prompt, 7 s  Make this more formal gonna be late sorry
+ 63/79 #62 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3259 ms prompt, 7 s  Tell me a joke about robots
+ 64/79 #63 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3679 ms prompt, 8 s  Translate "good morning" into French
+ 65/79 #64 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3729 ms prompt, 7 s  Write a short birthday message for my mom
+ 66/79 #65 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4573 ms prompt, 8 s  What's 15% of 80?
+ 67/79 #66 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 3860 ms prompt, 8 s  Give me three name ideas for a robot dog
+ 68/79 #67 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 5071 ms prompt, 9 s  Write a bash loop that counts from 1 to 10
+ 69/79 #68 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4263 ms prompt, 8 s  Thanks, that answer helped me a lot today!
+ 70/79 #69 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 4910 ms prompt, 9 s  Can you put what you just told me into one sentence?
+ 71/79 #70 ok=0 fp_ok=1 same_fp=0 sim_ok=0 same_sim=0  npu-chunk 5373 ms prompt, 16 s  Earlier question: What does JB_HEAD8 do? Question: Why does 
+ 72/79 #71 ok=1 fp_ok=1 same_fp=0 sim_ok=1 same_sim=1  npu-chunk 3266 ms prompt, 13 s  Earlier question: Why did the board freeze at the first NPU 
+ 73/79 #72 ok=0 fp_ok=0 same_fp=0 sim_ok=0 same_sim=0  npu-chunk 2157 ms prompt, 12 s  Earlier question: What CPU cores does the Alta board have? Q
+ 74/79 #73 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  npu-chunk 6029 ms prompt, 17 s  Earlier question: How fast is the SoC DMA engine? Question: 
+ 75/79 #74 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  npu-chunk 9462 ms prompt, 21 s  Earlier question: What's the latest Mesa release? Question: 
+ 76/79 #75 ok=1 fp_ok=1 same_fp=1 sim_ok=0 same_sim=0  decode 5363 ms prompt, 16 s  Earlier question: What's the weather in New York right now? 
+ 77/79 #76 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 5474 ms prompt, 15 s  Earlier question: Who wrote Romeo and Juliet? Question: When
+ 78/79 #77 ok=1 fp_ok=1 same_fp=1 sim_ok=1 same_sim=1  decode 5267 ms prompt, 9 s  Earlier question: Write a haiku about winter Question: Make 
+ 79/79 #78 ok=0 fp_ok=0 same_fp=0 sim_ok=1 same_sim=0  npu-chunk 9182 ms prompt, 22 s  Earlier question: Is my NPU's conv throughput better than th
+{"n": 79, "correct": 65, "fp_correct": 69, "same_fp": 59, "minutes": 20.0, "sim_correct": 67, "same_sim": 62}
+wrote /home/jordan/Documents/AI_Projects/npu-llm/lora/results/eng-qv-r8-v2-npu.json

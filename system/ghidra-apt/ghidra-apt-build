@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# ghidra-apt-build - (unprivileged) build the newest Ghidra release as a .deb for the local apt repository.
+# Part of root step 308 (~/alta-npu/root-steps/308-ghidra-apt-repo.sh). ghidra-apt-update.service runs it as a
+# throwaway systemd DynamicUser, then runs ghidra-apt-publish as root to put the .deb into /var/local/ghidra-apt.
+#
+# Steps: ask GitHub for the latest NationalSecurityAgency/ghidra release; stop if the repository (or $STATE/out)
+# already has it; download the release zip; check its SHA-256 against GitHub's asset digest; unzip; build the
+# native binaries for this machine if the zip has none (arm64: decompile, sleigh, demanglers, lzfse); point
+# launch.properties at the JDK the release needs; package it as /opt/ghidra + /usr/bin/ghidra + a menu entry.
+#
+# Usage: ghidra-apt-build             build if GitHub has a release the repository lacks
+#        ghidra-apt-build --check     only print the latest release and the newest version in the repository
+#        ghidra-apt-build --zip FILE  use FILE instead of downloading (it must be the latest release's zip;
+#                                     its SHA-256 is still checked against GitHub)
+#        ghidra-apt-build --force     build even if the repository already has this version
+# Env:   STATE_DIRECTORY (systemd sets it; default /var/lib/ghidra-apt), GHIDRA_APT_REPO (default
+#        /var/local/ghidra-apt), GHIDRA_APT_WORKERS (gradle workers for the native build, default 2)
+set -euo pipefail
+umask 022
+
+PKGREV=1   # packaging revision: bump it when this script's output changes, so the same Ghidra gets rebuilt
+STATE=${STATE_DIRECTORY:-/var/lib/ghidra-apt}
+REPO=${GHIDRA_APT_REPO:-/var/local/ghidra-apt}
+WORKERS=${GHIDRA_APT_WORKERS:-2}
+API=https://api.github.com/repos/NationalSecurityAgency/ghidra/releases/latest
+DL_PREFIX=https://github.com/NationalSecurityAgency/ghidra/releases/download/
+UA=ghidra-apt-build
+
+log()  { echo "ghidra-apt-build: $*"; }
+fail() { echo "ghidra-apt-build: FAILED: $*" >&2; exit 1; }
+trap 'echo "ghidra-apt-build: FAILED at line $LINENO: $BASH_COMMAND" >&2' ERR
+
+mode=build zip_arg=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --check) mode=check ;;
+    --force) mode=force ;;
+    --zip)   zip_arg=${2:?--zip needs a file}; shift ;;
+    -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+    *) fail "unknown option $1 (see --help)" ;;
+  esac
+  shift
+done
+
+arch=$(dpkg --print-architecture)
+case $arch in
+  arm64) plat=linux_arm_64 ;;
+  amd64) plat=linux_x86_64 ;;
+  *) fail "no Ghidra platform name for $arch" ;;
+esac
+
+# ---- 1. latest release --------------------------------------------------------------------------------------
+rel=$(curl -fsSL --retry 3 --retry-delay 20 --max-time 60 -A "$UA" -H 'Accept: application/vnd.github+json' "$API") \
+  || fail "GitHub API request failed ($API)"
+asset=$(jq -c '[.assets[] | select(.name | test("^ghidra_[0-9][0-9.]*_PUBLIC_[0-9]{8}\\.zip$"))]
+               | if length == 1 then .[0] else empty end' <<<"$rel")
+[ -n "$asset" ] || fail "latest release $(jq -r .tag_name <<<"$rel") has no single ghidra_*_PUBLIC_*.zip asset"
+name=$(jq -r .name <<<"$asset")
+url=$(jq -r .browser_download_url <<<"$asset")
+sha=$(jq -r '.digest // "" | sub("^sha256:"; "")' <<<"$asset")
+if ! [[ $sha =~ ^[0-9a-f]{64}$ ]]; then
+  # assets uploaded before GitHub kept digests: the release notes list the SHA-256
+  sha=$(jq -r '.body // ""' <<<"$rel" | grep -oiE '\b[0-9a-f]{64}\b' | tr A-F a-f | sort -u || true)
+  [[ $sha =~ ^[0-9a-f]{64}$ ]] || fail "no SHA-256 for $name (no asset digest, and not exactly one in the release notes)"
+fi
+[[ $name =~ ^ghidra_([0-9][0-9.]*)_PUBLIC_([0-9]{8})\.zip$ ]] || fail "unexpected asset name $name"
+ver=${BASH_REMATCH[1]} date=${BASH_REMATCH[2]}
+[[ $url == "$DL_PREFIX"* ]] || fail "unexpected download URL $url"
+debver="$ver+$date-$PKGREV"
+deb="ghidra_${debver}_${arch}.deb"
+
+have=$(cd "$REPO" 2>/dev/null && ls ghidra_*.deb 2>/dev/null | sort -t_ -k2,2V | tail -1 | cut -d_ -f2 || true)
+log "latest release: Ghidra $ver ($name, sha256 $sha); repository has: ${have:-nothing}"
+[ "$mode" = check ] && exit 0
+if [ "$mode" != force ] && { [ -e "$REPO/$deb" ] || [ -e "$STATE/out/$deb" ]; }; then
+  log "up to date ($deb)"
+  exit 0
+fi
+
+# ---- 2. download and verify ---------------------------------------------------------------------------------
+cache=$STATE/cache out=$STATE/out work=$STATE/work
+export HOME=$STATE TMPDIR=$STATE/tmp GRADLE_USER_HOME=$STATE/gradle
+mkdir -p "$cache" "$out" "$TMPDIR"
+if [ -n "$zip_arg" ]; then
+  [ "$(basename -- "$zip_arg")" = "$name" ] || fail "--zip $zip_arg is not the latest release's zip ($name)"
+  zip=$zip_arg
+else
+  zip=$cache/$name
+  if ! { [ -f "$zip" ] && echo "$sha  $zip" | sha256sum -c --status; }; then
+    rm -f "$cache"/*.zip "$cache"/*.part
+    log "downloading $url"
+    curl -fL -sS --retry 3 --retry-delay 30 --max-time 3600 -A "$UA" -o "$zip.part" "$url" || fail "download failed"
+    mv "$zip.part" "$zip"
+  fi
+fi
+if ! echo "$sha  $zip" | sha256sum -c --status; then
+  [ -n "$zip_arg" ] || rm -f "$zip"
+  fail "SHA-256 of $zip is not $sha"
+fi
+log "SHA-256 matches GitHub's"
+
+# ---- 3. unpack ----------------------------------------------------------------------------------------------
+rm -rf "$work"
+trap 'rm -rf "$work"' EXIT   # ~900 MB on the root disk: never leave it behind
+mkdir -p "$work/root/opt"
+unzip -q "$zip" -d "$work/unz" || fail "unzip $zip"
+top=$work/unz/ghidra_${ver}_PUBLIC
+{ [ -x "$top/ghidraRun" ] && [ -f "$top/Ghidra/application.properties" ]; } \
+  || fail "unexpected zip layout (no ghidra_${ver}_PUBLIC/ghidraRun)"
+prop() { sed -n "s/^$1=//p" "$top/Ghidra/application.properties" | tr -d '\r'; }
+[ "$(prop application.version)" = "$ver" ] || fail "application.version is '$(prop application.version)', expected $ver"
+jmin=$(prop application.java.min)
+[[ $jmin =~ ^[0-9]+$ ]] || fail "bad application.java.min '$jmin'"
+jdk=/usr/lib/jvm/java-$jmin-openjdk-$arch
+[ -x "$jdk/bin/javac" ] || fail "Ghidra $ver needs JDK $jmin: install openjdk-$jmin-jdk; the next run builds it"
+export JAVA_HOME=$jdk PATH=$jdk/bin:$PATH
+
+# ---- 4. native binaries (release zips carry linux_x86_64 ones, not linux_arm_64) ------------------------------
+if [ -x "$top/Ghidra/Features/Decompiler/os/$plat/decompile" ]; then
+  log "the zip has $plat natives"
+else
+  log "building $plat natives (gradle buildNatives, $WORKERS workers, ~10-15 min on the Alta)"
+  find "$top" -type d \( -name build -o -name .gradle \) | sort > "$work/dirs-before"
+  ( cd "$top/support/gradle" &&
+    GRADLE_OPTS="-Duser.home=$STATE" sh ./gradlew --no-daemon --console=plain --max-workers="$WORKERS" buildNatives ) \
+    || fail "gradle buildNatives"
+  n=0
+  while IFS= read -r -d '' d; do
+    m=${d%/build/os/$plat}
+    mkdir -p "$m/os/$plat"
+    cp -p "$d"/* "$m/os/$plat/"
+    n=$((n + 1))
+  done < <(find "$top" -type d -path "*/build/os/$plat" -print0)
+  for b in Ghidra/Features/Decompiler/os/$plat/decompile Ghidra/Features/Decompiler/os/$plat/sleigh; do
+    [ -x "$top/$b" ] || fail "buildNatives made no $b"
+  done
+  # drop what the build left behind (object files, gradle state, reports); keep anything the zip itself had
+  find "$top" -type d \( -name build -o -name .gradle \) | sort > "$work/dirs-after"
+  comm -13 "$work/dirs-before" "$work/dirs-after" | xargs -r -d '\n' rm -rf --
+  log "natives in $n modules: $(cd "$top" && find . -path "*/os/$plat/*" -type f | sort | tr '\n' ' ')"
+fi
+
+# ---- 5. launch.properties: use the JDK the package depends on ----------------------------------------------
+lp=$top/support/launch.properties
+grep -q '^JAVA_HOME_OVERRIDE=' "$lp" || fail "no JAVA_HOME_OVERRIDE line in $lp"
+sed -i "s|^JAVA_HOME_OVERRIDE=.*|JAVA_HOME_OVERRIDE=$jdk|" "$lp"
+
+# ---- 6. package ---------------------------------------------------------------------------------------------
+chmod -R u+rwX,go+rX,go-w "$top"
+r=$work/root
+mv "$top" "$r/opt/ghidra"
+mkdir -p "$r/usr/bin" "$r/usr/share/applications" "$r/DEBIAN"
+printf '#!/bin/sh\nexec /opt/ghidra/ghidraRun "$@"\n' > "$r/usr/bin/ghidra"
+printf '#!/bin/sh\nexec /opt/ghidra/support/analyzeHeadless "$@"\n' > "$r/usr/bin/ghidra-analyzeHeadless"
+chmod 755 "$r/usr/bin/ghidra" "$r/usr/bin/ghidra-analyzeHeadless"
+# menu icons: the zip has only ghidra.ico; Gui.jar carries images/GhidraIcon<N>.png
+icons=0
+for s in 16 24 32 48 64 128 256; do
+  i=$r/usr/share/icons/hicolor/${s}x${s}/apps
+  mkdir -p "$i"
+  if unzip -p "$r/opt/ghidra/Ghidra/Framework/Gui/lib/Gui.jar" "images/GhidraIcon$s.png" > "$i/ghidra.png" 2> /dev/null &&
+     [ -s "$i/ghidra.png" ]; then
+    chmod 644 "$i/ghidra.png"
+    icons=$((icons + 1))
+  else
+    rm -rf "$r/usr/share/icons/hicolor/${s}x${s}"
+  fi
+done
+[ "$icons" -gt 0 ] || log "warning: no GhidraIcon*.png in Gui.jar; the menu entry has no icon"
+cat > "$r/usr/share/applications/ghidra.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Ghidra
+GenericName=Software reverse engineering
+Comment=Ghidra $ver (apt package built from the official release zip)
+Exec=/usr/bin/ghidra
+Icon=ghidra
+Terminal=false
+Categories=Development;Debugger;
+StartupWMClass=ghidra-Ghidra
+EOF
+chmod 644 "$r/usr/share/applications/ghidra.desktop"
+( cd "$r" && find opt usr -type f -print0 | sort -z | xargs -0 md5sum ) > "$r/DEBIAN/md5sums"
+cat > "$r/DEBIAN/control" <<EOF
+Package: ghidra
+Version: $debver
+Architecture: $arch
+Maintainer: ghidra-apt local build <root@localhost>
+Installed-Size: $(du -sk --exclude=DEBIAN "$r" | cut -f1)
+Depends: openjdk-$jmin-jdk
+Section: devel
+Priority: optional
+Homepage: https://github.com/NationalSecurityAgency/ghidra
+Description: Ghidra software reverse engineering framework (local build)
+ The official Ghidra $ver release ($name,
+ SHA-256 $sha) in /opt/ghidra, with $plat native binaries
+ built from its sources by ghidra-apt-build. Start it with "ghidra".
+EOF
+chmod 644 "$r/DEBIAN/control" "$r/DEBIAN/md5sums"
+log "packaging $deb"
+dpkg-deb --root-owner-group -Zzstd -b "$r" "$work/$deb" > /dev/null || fail "dpkg-deb"
+mv "$work/$deb" "$out/$deb"
+rm -rf "$work"
+[ -n "$zip_arg" ] || rm -f "$zip"
+log "built $out/$deb ($(du -h "$out/$deb" | cut -f1))"

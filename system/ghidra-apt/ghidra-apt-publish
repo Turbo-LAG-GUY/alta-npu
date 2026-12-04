@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# ghidra-apt-publish - (root) move the .deb that ghidra-apt-build left in $STATE/out into the local apt repository,
+# keep the newest $KEEP versions (an older one stays installable: sudo apt install ghidra=<version>), rebuild
+# Packages + Release, and refresh apt's lists for this repository. Part of root step 308.
+# The build runs unprivileged, so its .deb is checked before root takes it: a regular file named
+# ghidra_<Version>_<Architecture>.deb that matches its control fields; no maintainer scripts (control part = control
+# + md5sums only); every path under /opt/ghidra or one of the package's files in /usr (2 launchers, menu entry, hicolor icons); only plain files and
+# directories, all root-owned, none setuid/setgid/sticky or group/world-writable.
+# Env: STATE_DIRECTORY (systemd sets it; default /var/lib/ghidra-apt), GHIDRA_APT_REPO (default /var/local/ghidra-apt)
+set -euo pipefail
+umask 022
+
+STATE=${STATE_DIRECTORY:-/var/lib/ghidra-apt}
+REPO=${GHIDRA_APT_REPO:-/var/local/ghidra-apt}
+SOURCES=/etc/apt/sources.list.d/ghidra-local.sources
+KEEP=2
+
+log() { echo "ghidra-apt-publish: $*"; }
+trap 'echo "ghidra-apt-publish: FAILED at line $LINENO: $BASH_COMMAND" >&2' ERR
+
+read -r -d '' CHECK_TAR <<'PY' || true
+import re, sys, tarfile
+exact = {"opt", "usr", "usr/bin", "usr/share", "usr/share/applications", "opt/ghidra", "usr/bin/ghidra",
+         "usr/bin/ghidra-analyzeHeadless", "usr/share/applications/ghidra.desktop"}
+icon = re.compile(r"usr/share/icons(/hicolor(/[0-9]+x[0-9]+(/apps(/ghidra\.png)?)?)?)?")
+bad, n = [], 0
+with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as t:
+    for m in t:
+        name = m.name[2:] if m.name.startswith("./") else m.name
+        name = name.rstrip("/")
+        if name in ("", "."):
+            continue
+        n += 1
+        why = None
+        if ".." in name.split("/") or name.startswith("/"):
+            why = "path escapes"
+        elif not (name in exact or name.startswith("opt/ghidra/") or icon.fullmatch(name)):
+            why = "outside /opt/ghidra and the package's /usr files"
+        elif not (m.isfile() or m.isdir()):
+            why = "not a plain file or directory"
+        elif m.mode & 0o7022:
+            why = "mode %o (setuid/setgid/sticky or group/world-writable)" % m.mode
+        elif m.uid or m.gid:
+            why = "owner %d:%d" % (m.uid, m.gid)
+        if why:
+            bad.append("%s: %s" % (m.name, why))
+if n < 100:
+    bad.append("only %d entries" % n)
+for b in bad[:20]:
+    print("  " + b)
+sys.exit(1 if bad else 0)
+PY
+
+check_deb() {   # $1 = root's copy of the file, $2 = its name
+  local f=$1 b=$2 p v a extra
+  { [ -f "$f" ] && [ ! -L "$f" ]; } || { log "$b: not a regular file"; return 1; }
+  p=$(dpkg-deb -f "$f" Package 2>/dev/null) && v=$(dpkg-deb -f "$f" Version) && a=$(dpkg-deb -f "$f" Architecture) \
+    || { log "$b: not a readable .deb"; return 1; }
+  { [ "$p" = ghidra ] && [ "$b" = "ghidra_${v}_${a}.deb" ]; } || { log "$b: control fields say $p $v $a"; return 1; }
+  extra=$(dpkg-deb --ctrl-tarfile "$f" | tar -t | sed 's|^\./||; s|/$||' | grep -vxE '|control|md5sums' || true)
+  [ -z "$extra" ] || { log "$b: unexpected control files: $(echo $extra)"; return 1; }
+  dpkg-deb --fsys-tarfile "$f" | python3 -I -c "$CHECK_TAR" || { log "$b: bad contents (above)"; return 1; }
+}
+
+mkdir -p "$REPO"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+changed=0
+
+# copy without following links (cp -P), then check root's copy, never the build user's file
+while IFS= read -r -d '' f; do
+  b=${f##*/}
+  cp -P "$f" "$tmp/$b"
+  rm -f "$f"
+  if check_deb "$tmp/$b" "$b"; then
+    install -m 644 "$tmp/$b" "$REPO/$b"
+    log "added $b"
+    changed=1
+  else
+    log "REJECTED $b"
+  fi
+  rm -f "$tmp/$b"
+done < <(find "$STATE/out" -maxdepth 1 -name '*.deb' -print0 2> /dev/null)
+
+cd "$REPO"
+mapfile -t debs < <(ls ghidra_*.deb 2> /dev/null | sort -t_ -k2,2V)
+while [ "${#debs[@]}" -gt "$KEEP" ]; do
+  rm -f -- "${debs[0]}"
+  log "removed old ${debs[0]}"
+  debs=("${debs[@]:1}")
+  changed=1
+done
+
+if [ "$changed" = 1 ] || [ ! -f Packages ] || [ ! -f Release ]; then
+  apt-ftparchive packages . > "$tmp/Packages"
+  gzip -9n < "$tmp/Packages" > "$tmp/Packages.gz"
+  install -m 644 "$tmp/Packages" "$tmp/Packages.gz" .
+  rm -f Release
+  apt-ftparchive -o APT::FTPArchive::Release::Origin=ghidra-apt -o APT::FTPArchive::Release::Label=ghidra-apt \
+    -o APT::FTPArchive::Release::Description="Ghidra built from the official release zips (local)" \
+    release . > "$tmp/Release"
+  install -m 644 "$tmp/Release" .
+  log "index rebuilt: ${debs[*]:-no packages}"
+  changed=1
+else
+  log "nothing new"
+fi
+
+if [ "$changed" = 1 ] && [ "$(id -u)" -eq 0 ] && [ -f "$SOURCES" ]; then
+  apt-get update -qq -o DPkg::Lock::Timeout=300 -o Dir::Etc::SourceList="$SOURCES" -o Dir::Etc::SourceParts=- \
+    -o APT::Get::List-Cleanup=0 \
+    || log "apt-get update for $SOURCES failed (the next regular apt update picks the package up)"
+  log "apt: $(apt-cache policy ghidra | sed -n 's/^ *\(Installed\|Candidate\): */\1 /p' | paste -sd' ')"
+fi

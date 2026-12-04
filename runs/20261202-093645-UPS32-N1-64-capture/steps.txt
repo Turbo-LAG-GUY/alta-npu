@@ -1,0 +1,29 @@
+[41872.123466] pid=646519 start: delegate=/home/jordan/Documents/AI_Projects/mesa-strips/build/src/gallium/targets/teflon/libteflon.so.231ab7b4-columns-auto-cached model=/home/jordan/Documents/AI_Projects/npu-upscale/models/hist2_n32_planar_64x64.tflite | npu=active irqs=93782
+[41872.127943] pid=646519 load_delegate: begin | npu=active irqs=93782
+[41872.183443] pid=646519 load_delegate: done | npu=active irqs=93782
+[41872.185959] pid=646519 Interpreter(): begin | npu=active irqs=93782
+[41872.231670] pid=646519 Interpreter(): done | npu=active irqs=93782
+[41872.234430] pid=646519 allocate_tensors: begin | npu=active irqs=93782
+[41872.236535] pid=646519 allocate_tensors: done (50.6 ms) | npu=active irqs=93782
+[41872.243965] pid=646519 input set | npu=active irqs=93782
+[41872.248376] pid=646519 invoke 1/10: begin | npu=active irqs=93782
+[41872.252055] pid=646519 invoke 1/10: done (0.56 ms) | npu=active irqs=93784
+[41872.255044] pid=646519 invoke 2/10: begin | npu=active irqs=93784
+[41872.258228] pid=646519 invoke 2/10: done (0.33 ms) | npu=active irqs=93785
+[41872.261218] pid=646519 invoke 3/10: begin | npu=active irqs=93785
+[41872.265788] pid=646519 invoke 3/10: done (0.31 ms) | npu=active irqs=93786
+[41872.270304] pid=646519 invoke 4/10: begin | npu=active irqs=93786
+[41872.273261] pid=646519 invoke 4/10: done (0.28 ms) | npu=active irqs=93787
+[41872.276300] pid=646519 invoke 5/10: begin | npu=active irqs=93787
+[41872.279068] pid=646519 invoke 5/10: done (0.27 ms) | npu=active irqs=93788
+[41872.281812] pid=646519 invoke 6/10: begin | npu=active irqs=93788
+[41872.287389] pid=646519 invoke 6/10: done (0.34 ms) | npu=active irqs=93789
+[41872.291804] pid=646519 invoke 7/10: begin | npu=active irqs=93789
+[41872.295139] pid=646519 invoke 7/10: done (0.33 ms) | npu=active irqs=93790
+[41872.298655] pid=646519 invoke 8/10: begin | npu=active irqs=93790
+[41872.302054] pid=646519 invoke 8/10: done (0.34 ms) | npu=active irqs=93791
+[41872.305428] pid=646519 invoke 9/10: begin | npu=active irqs=93791
+[41872.310643] pid=646519 invoke 9/10: done (0.35 ms) | npu=active irqs=93792
+[41872.315327] pid=646519 invoke 10/10: begin | npu=active irqs=93792
+[41872.319509] pid=646519 invoke 10/10: done (0.40 ms) | npu=active irqs=93793
+[41872.325174] pid=646519 finished | npu=active irqs=93793

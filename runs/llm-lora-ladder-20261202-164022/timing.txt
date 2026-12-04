@@ -1,0 +1,2 @@
+Q3-135m-pair0-time         two chunks: serial  1031.5  paired   847.5 ms = 1.22x  (NPU wait 44.4, read-out 72.9, submit 41.6 ms; 4 repeats)
+Q4-1p7b-pair0-time         two chunks: serial 17018.8  paired  8007.2 ms = 2.13x  (NPU wait 440.5, read-out 1386.2, submit 331.9 ms; 2 repeats)

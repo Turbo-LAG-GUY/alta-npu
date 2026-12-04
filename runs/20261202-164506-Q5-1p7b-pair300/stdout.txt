@@ -1,0 +1,20 @@
+int8 head: 100.7 MB built in 2855 ms (bf16 table pages dropped)
+jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 24 (0 ms, MemAvailable 2202 MB)
+loading layer 2 / 24 (5291 ms, MemAvailable 1892 MB)
+loading layer 4 / 24 (10441 ms, MemAvailable 1760 MB)
+loading layer 6 / 24 (15644 ms, MemAvailable 1626 MB)
+loading layer 8 / 24 (20833 ms, MemAvailable 1500 MB)
+loading layer 10 / 24 (26057 ms, MemAvailable 1589 MB)
+loading layer 12 / 24 (31327 ms, MemAvailable 1361 MB)
+loading layer 14 / 24 (36889 ms, MemAvailable 1231 MB)
+loading layer 16 / 24 (42213 ms, MemAvailable 1195 MB)
+loading layer 18 / 24 (47473 ms, MemAvailable 1053 MB)
+loading layer 20 / 24 (52723 ms, MemAvailable 825 MB)
+loading layer 22 / 24 (58562 ms, MemAvailable 757 MB)
+loaded + compiled 96 steps in 63981 ms
+pair-test: positions 0..300 decoded in 75754 ms (kv16 1); chunks at p0 = 300 and 556, 1 logits row each
+pairing: second chunk's buffers 22.0 MB, read-out buffers 2 x 4.2 MB
+pair 1/1: serial 35204.2 ms (glue 28101.7), paired 8644.0 ms (glue 7533.9, NPU wait 393.5, read-out 391.9, submit 264.1) = 4.07x; logits A 72680b14b106d474 B c671d23bd685cd84, cache rows 217eefa6c5d67f77: IDENTICAL to serial; argmax 634 / 260
+{"rep": 0, "serial_ms": 35204.2, "pair_ms": 8644.0, "speedup": 4.073, "glue_serial_ms": 28101.7, "glue_pair_ms": 7533.9, "wait_ms": 393.5, "readout_ms": 391.9, "submit_ms": 264.1, "identical": true, "logits_a": "72680b14b106d474", "logits_b": "c671d23bd685cd84", "cache": "217eefa6c5d67f77", "total_ms": 189557.4}

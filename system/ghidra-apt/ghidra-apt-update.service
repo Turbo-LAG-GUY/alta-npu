@@ -1,0 +1,21 @@
+# Root step 308: build new Ghidra releases into the local apt repository /var/local/ghidra-apt.
+# The build runs as a throwaway DynamicUser (no /home, writes only /var/lib/ghidra-apt); the publish step ("+")
+# runs as root and checks the .deb before indexing it. Started by ghidra-apt-update.timer, or by hand:
+#   sudo systemctl start ghidra-apt-update.service ; journalctl -u ghidra-apt-update
+[Unit]
+Description=Build new Ghidra releases into the local apt repository
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=ghidra-apt
+ProtectHome=yes
+Environment=GHIDRA_APT_WORKERS=2
+ExecStart=/usr/local/lib/ghidra-apt/ghidra-apt-build
+ExecStart=+/usr/local/lib/ghidra-apt/ghidra-apt-publish
+Nice=19
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+TimeoutStartSec=3h
