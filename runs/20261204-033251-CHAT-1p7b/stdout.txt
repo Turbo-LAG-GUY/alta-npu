@@ -1,0 +1,40 @@
+lora: planner-qv-r8-v2, ranks q 8 k 0 v 8 -> slot 1
+probe: topic-l16.jba, layer 16, hidden 128, heads source subject support
+probe-log: /home/jordan/Documents/AI_Projects/alta-chat-data/probe-log/features.plog, 0.6 MB so far, limit 16.0 GB, 8288 bytes per span
+int8 head: 100.7 MB built in 5174 ms (bf16 table pages dropped)
+jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 24 (0 ms, MemAvailable 1955 MB)
+loading layer 2 / 24 (6110 ms, MemAvailable 1735 MB)
+loading layer 4 / 24 (12391 ms, MemAvailable 1623 MB)
+loading layer 6 / 24 (18899 ms, MemAvailable 1488 MB)
+loading layer 8 / 24 (25487 ms, MemAvailable 1343 MB)
+loading layer 10 / 24 (32008 ms, MemAvailable 1185 MB)
+loading layer 12 / 24 (38533 ms, MemAvailable 1108 MB)
+loading layer 14 / 24 (44992 ms, MemAvailable 1000 MB)
+loading layer 16 / 24 (51610 ms, MemAvailable 914 MB)
+loading layer 18 / 24 (58323 ms, MemAvailable 827 MB)
+loading layer 20 / 24 (64819 ms, MemAvailable 751 MB)
+loading layer 22 / 24 (71485 ms, MemAvailable 679 MB)
+loaded + compiled 96 steps in 78046 ms
+slot 0: probe states 8.4 MB
+slot 0: 1024 positions, 201.3 MB of keys + values
+slot 1: probe states 5.2 MB
+slot 1: 640 positions, 125.8 MB of keys + values
+mlock: 444.8 MB of the engine's own memory locked (limit 494 MB) in 362 ms
+pairing: second chunk's buffers 25.4 MB, read-out buffers 2 x 4.2 MB
+serve: listening on /run/user/1000/alta-chat/engine.sock {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 256, "ctx": 1024, "slots": [1024, 640], "offset_chunks": 1, "kv16": 1, "head8": 1, "max_s": 10800, "mlock_mb": 445, "kv_files": 1, "pair": 1, "lora": {"1": "planner-qv-r8-v2"}, "probe": {"name": "topic-l16.jba", "layer": 16, "log": 1}}
+serve: client connected
+serve: slot 1 prompt 29 tokens (29 new: 1 chunks, 1 decode steps, npu-chunk+decode) 4066 ms; 35 generated, 312.3 ms per token (stop)
+serve: chunk pair at p0 = 0 and 256 in 4213 ms (chunk estimate 2718 ms; NPU wait 550, read-out 320 ms)
+serve: slot 0 prompt 566 tokens (566 new: 3 chunks, 1 decode steps, npu-chunk+decode) 7486 ms; 116 generated, 340.4 ms per token (stop)
+serve: slot 1 prompt 72 tokens (69 new: 1 chunks, 0 decode steps, npu-chunk) 2793 ms; 46 generated, 370.0 ms per token (stop)
+serve: chunk pair at p0 = 23 and 279 in 4133 ms (chunk estimate 2808 ms; NPU wait 508, read-out 343 ms)
+serve: slot 0 prompt 572 tokens (548 new: 3 chunks, 0 decode steps, npu-chunk) 7139 ms; 148 generated, 359.2 ms per token (stop)
+serve: slot 1 prompt 12 tokens (9 new: 1 chunks, 0 decode steps, npu-chunk) 4710 ms; 13 generated, 377.6 ms per token (stop)
+serve: slot 0 prompt 33 tokens (9 new: 0 chunks, 9 decode steps, decode) 2296 ms; 27 generated, 314.4 ms per token (stop)
+serve: slot 1 prompt 17 tokens (14 new: 1 chunks, 0 decode steps, npu-chunk) 2743 ms; 13 generated, 313.9 ms per token (stop)
+serve: slot 0 prompt 38 tokens (14 new: 1 chunks, 0 decode steps, npu-chunk) 2099 ms; 430 generated, 343.6 ms per token (stop)
+serve: slot 1 prompt 16 tokens (13 new: 1 chunks, 0 decode steps, npu-chunk) 2956 ms; 13 generated, 365.1 ms per token (stop)
+serve: slot 0 prompt 37 tokens (13 new: 1 chunks, 0 decode steps, npu-chunk) 2320 ms; 43 generated, 364.4 ms per token (stop)
+serve: client gone

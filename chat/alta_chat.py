@@ -21,6 +21,9 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent as A  # noqa: E402
 import autotune as T  # noqa: E402
+import memory  # noqa: E402
+from reply_format import file_contents, file_request  # noqa: E402
+from reply_view import render_markdown  # noqa: E402
 
 # the meta line's word for certainty.check()'s level (agent emits "certainty")
 CERT_LABEL = dict(sure="sure", unsure="not sure", dont_know="not in the sources", unchecked="not checked",
@@ -36,6 +39,9 @@ CSS = b"""
 .stats { font-size: smaller; color: alpha(@window_fg_color, 0.65); font-feature-settings: "tnum"; }
 .composer { padding: 8px 10px; border-radius: 14px; background: @card_bg_color; border: 1px solid alpha(@borders, .7); }
 .step { font-size: smaller; color: alpha(@window_fg_color, 0.6); }
+.reply-code { border: 1px solid @borders; border-radius: 8px; }
+.reply-code-toolbar { padding: 0 6px 0 10px; background: alpha(@window_fg_color, .06); }
+.reply-quote { padding-left: 10px; border-left: 3px solid alpha(@window_fg_color, .35); }
 .sources { font-size: smaller; }
 .autohint { font-size: smaller; color: alpha(@window_fg_color, 0.65); }
 """
@@ -44,17 +50,18 @@ AUTO_ROOM = 384     # Auto: the agent's max_new for its context budget (reply ro
                     # source and topic-pack budgets (and the packs' saved cache prefixes) stay the same
 SPECS = [("Temperature (0 = greedy)", "temp", 0, 2, 0.05, 2), ("Top-k", "top_k", 0, 200, 1, 0),
          ("Top-p", "top_p", 0.05, 1, 0.05, 2), ("Repetition penalty", "rep_pen", 1, 2, 0.05, 2),
-         ("Max reply tokens", "max_new", 16, 1024, 16, 0)]
+         ("Max reply tokens", "max_new", 16, 8192, 16, 0)]
 
 
 class Bubble(Gtk.Box):
-    def __init__(self, kind, text=""):
+    def __init__(self, kind, text="", save=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.label = Gtk.Label(label=text, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, xalign=0, selectable=True)
         self.label.set_max_width_chars(70)
-        self.label.add_css_class("bubble")
-        self.label.add_css_class(kind)
-        self.append(self.label)
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["bubble", kind])
+        self.body.append(self.label)
+        self.append(self.body)
+        self.save = save
         self.set_halign(Gtk.Align.END if kind == "user" else Gtk.Align.START)
         self.set_margin_start(60 if kind == "user" else 12)
         self.set_margin_end(12 if kind == "user" else 60)
@@ -73,6 +80,21 @@ class Bubble(Gtk.Box):
             self.meta.set_margin_start(6)
             self.meta.set_margin_top(2)
             self.append(self.meta)
+        elif kind == "user":
+            self.set_markdown(text)
+
+    def set_markdown(self, text):
+        rendered = render_markdown(text, self.open_link, self.save)
+        if rendered.get_first_child():
+            self.body.remove(self.label)
+            self.body.append(rendered)
+        else:
+            self.set_text(text)
+
+    def add_file(self, filename, content):
+        button = Gtk.Button(label=f"Save {filename}", halign=Gtk.Align.START)
+        button.connect("clicked", lambda *_: self.save(filename, content))
+        self.body.append(button)
 
     def set_text(self, t):
         self.label.set_text(t)
@@ -108,6 +130,7 @@ class Window(Adw.ApplicationWindow):
         super().__init__(application=app, title="Alta Chat", default_width=760, default_height=860)
         self.client = None
         self.conv = None
+        self.chat_id = None
         self.model = None
         self.backend = None
         self.busy = False
@@ -128,6 +151,14 @@ class Window(Adw.ApplicationWindow):
         self.new_btn = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="New chat")
         self.new_btn.connect("clicked", lambda *_: self.new_chat())
         hb.pack_start(self.new_btn)
+        self.history_popover = Gtk.Popover()
+        self.history_popover.connect("notify::visible", self.refresh_history)
+        self.history_btn = Gtk.MenuButton(icon_name="document-open-recent-symbolic",
+                                          tooltip_text="Chat history", popover=self.history_popover)
+        hb.pack_start(self.history_btn)
+        self.model_btn = Gtk.Button(label="Load model", visible=False)
+        self.model_btn.connect("clicked", self.show_model_setup)
+        hb.pack_start(self.model_btn)
         menu = Gio.Menu()
         look = Gio.Menu()
         look.append("Light", "win.theme::light")
@@ -235,7 +266,8 @@ class Window(Adw.ApplicationWindow):
                                    valign=Gtk.Align.END, tooltip_text="Send (Enter)")
         self.send_btn.connect("clicked", lambda *_: self.send_or_stop())
         comp.append(self.send_btn)
-        outer.append(Adw.Clamp(maximum_size=820, child=comp))
+        self.composer = Adw.Clamp(maximum_size=820, child=comp)
+        outer.append(self.composer)
         self.stats = Gtk.Label(xalign=0.5, css_classes=["stats"])
         self.stats.set_margin_bottom(8)
         outer.append(self.stats)
@@ -438,27 +470,37 @@ class Window(Adw.ApplicationWindow):
             self.backend = "cpu" if info["backend"].startswith("cpu") else "npu"
         self.agent = A.Agent(A.JbBackend(self.client), E.MODELS[self.model]["tok"], self.agent_settings,
                              planner=E.MODELS[self.model].get("route", "model"))
+        self.agent.logical_ctx = E.MODELS[self.model].get("logical_ctx", self.agent.be.ctx(0))
+        self.agent.cancelled = lambda: self.stop_flag
         self.agent.ask_web = self.ask_web
         label = E.MODELS[self.model].get("label", self.model)
         self.tuner = T.Tuner(label, self.prefs["autotune"].setdefault(label, {}),
                              on_change=lambda: GLib.idle_add(self.save_prefs))
         where = "NPU + CPU" if self.backend == "npu" else "CPU"
-        self.title.set_subtitle("%s · %s · %d-token context%s" % (self.model, where, info["ctx"],
-                                                                  " (compressed)" if info.get("kvq") else ""))
+        context = "%d-token window" % info["ctx"] + (" (compressed)" if info.get("kvq") else "")
+        if self.agent.logical_ctx > info["ctx"]:
+            context += " · %d with compaction" % self.agent.logical_ctx
+        self.title.set_subtitle("%s · %s · %s" % (self.model, where, context))
         self.progress.set_visible(False)
         self.load_btn.set_sensitive(True)
         self.new_btn.set_sensitive(True)
-        self.new_chat()
-        self.stack.set_visible_child_name("chat")
+        self.model_btn.set_visible(False)
+        self.composer.set_visible(True)
+        if not self.chat_id or not self.open_chat(self.chat_id):
+            self.new_chat()
         self.entry.grab_focus()
 
     def go_setup(self, msg=""):
-        self.stack.set_visible_child_name("setup")
+        self.show_model_setup()
         self.title.set_subtitle("no model loaded")
-        self.new_btn.set_sensitive(False)
         self.load_btn.set_sensitive(True)
         self.progress.set_visible(False)
         self.load_status.set_text(msg)
+
+    def show_model_setup(self, *_):
+        self.stack.set_visible_child_name("setup")
+        self.new_btn.set_sensitive(False)
+        self.model_btn.set_visible(False)
 
     def unload(self):
         if self.busy:
@@ -475,21 +517,89 @@ class Window(Adw.ApplicationWindow):
     def new_chat(self):
         if self.busy:
             return
-        c = self.msgs.get_first_child()
-        while c:
-            n = c.get_next_sibling()
-            self.msgs.remove(c)
-            c = n
-        if self.agent:
-            self.agent.reset()
-            self.agent.system = self.sys_entry.get_text().strip() or A.CHAT_SYSTEM
+        self.chat_id = None
+        self.clear_chat()
+        if not self.client:
+            self.model_btn.set_visible(False)
+            self.new_btn.set_sensitive(False)
+            self.stack.set_visible_child_name("setup")
+            return
+        self.agent.reset()
+        self.agent.system = self.sys_entry.get_text().strip() or A.CHAT_SYSTEM
         self.add_bubble("note", "New chat with %s. Enter sends, Shift+Enter adds a line. Tools: %s, web search: %s, "
-                                "settings: %s." % (self.model, "on" if self.agent_settings["tools"] else "off",
+                                "settings: %s. Use /file filename.ext to generate a text file." % (self.model, "on" if self.agent_settings["tools"] else "off",
                                                    self.agent_settings["web"], self.prefs["gen_mode"]))
+        self.stack.set_visible_child_name("chat")
+        self.entry.grab_focus()
+
+    def clear_chat(self):
+        while child := self.msgs.get_first_child():
+            self.msgs.remove(child)
         self.stats.set_text("")
+        self.entry.get_buffer().set_text("")
+
+    def refresh_history(self, popover, _prop):
+        if not popover.get_visible():
+            return
+        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        entries = memory.chat_history()
+        if not entries:
+            rows.append(Gtk.Label(label="No saved conversations"))
+        for updated, chat_id, title in entries:
+            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            row.append(Gtk.Label(label=title or "Untitled chat", xalign=0, max_width_chars=42,
+                                 ellipsize=Pango.EllipsizeMode.END))
+            row.append(Gtk.Label(label=time.strftime("%b %d, %Y · %H:%M", time.localtime(updated)),
+                                 xalign=0, css_classes=["stats"]))
+            button = Gtk.Button(child=row, css_classes=["flat"], tooltip_text=title)
+            button.connect("clicked", self.select_chat, chat_id)
+            rows.append(button)
+        popover.set_child(Gtk.ScrolledWindow(child=rows, min_content_width=280, max_content_height=440,
+                                            propagate_natural_height=True,
+                                            hscrollbar_policy=Gtk.PolicyType.NEVER))
+
+    def select_chat(self, _button, chat_id):
+        self.history_popover.popdown()
+        if chat_id != self.chat_id or self.stack.get_visible_child_name() != "chat":
+            self.open_chat(chat_id)
+
+    def open_chat(self, chat_id):
+        if self.busy:
+            return False
+        try:
+            chat = memory.load_chat(chat_id)
+            if self.client:
+                self.agent.system = self.sys_entry.get_text().strip() or A.CHAT_SYSTEM
+                self.agent.resume(chat)
+        except (OSError, ValueError) as error:
+            self.toast(f"Could not open conversation: {error}")
+            return False
+        self.chat_id = chat_id
+        self.clear_chat()
+        for turn in chat["turns"]:
+            self.add_bubble("user", turn.get("display_user") or turn["user"])
+            bot = self.add_bubble("bot")
+            reply, note = turn["reply"], turn.get("note")
+            bot.set_markdown((reply + "\n\n" + note if note else reply) or "(no reply)")
+            pack = turn.get("pack_source")
+            bot.set_sources(([pack] if pack else []) + turn.get("sources", []))
+            bot.meta.set_text(CERT_LABEL.get(turn.get("certainty"), ""))
+            attachment = turn.get("attachment")
+            if attachment:
+                content = file_contents(attachment["raw"])
+                if content is not None:
+                    bot.add_file(attachment["name"], content)
+        self.new_btn.set_sensitive(True)
+        self.model_btn.set_visible(not self.client)
+        self.composer.set_visible(bool(self.client))
+        self.stack.set_visible_child_name("chat")
+        if self.client:
+            self.entry.grab_focus()
+        GLib.idle_add(self.scroll_end)
+        return True
 
     def add_bubble(self, kind, text=""):
-        b = Bubble(kind, text)
+        b = Bubble(kind, text, save=self.save_file if kind == "bot" else None)
         self.msgs.append(b)
         GLib.idle_add(self.scroll_end)
         return b
@@ -517,16 +627,22 @@ class Window(Adw.ApplicationWindow):
         text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False).strip()
         if not text or not self.client:
             return
+        try:
+            filename, prompt = file_request(text)
+        except ValueError as error:
+            self.toast(str(error))
+            return
         buf.set_text("")
         self.add_bubble("user", text)
         bot = self.add_bubble("bot", "…")
         self.busy = True
+        self.history_btn.set_sensitive(False)
         self.stop_flag = False
         self.send_btn.set_icon_name("media-playback-stop-symbolic")
         self.send_btn.set_tooltip_text("Stop")
-        threading.Thread(target=self.worker, args=(text, bot), daemon=True).start()
+        threading.Thread(target=self.worker, args=(prompt, bot, filename, text), daemon=True).start()
 
-    def worker(self, text, bot):
+    def worker(self, text, bot, filename, display_user):
         info, steps = {}, {}
         s = self.settings
         seed = int(time.time() * 1000) & 0x7FFFFFFF
@@ -574,13 +690,24 @@ class Window(Adw.ApplicationWindow):
                 GLib.idle_add(self.show_auto, *a)
             elif kind == "compaction":
                 info["compacted"] = a[0].original_tokens
+            elif kind == "file_content":
+                info["file_content"] = a[0]
             elif kind == "error":
                 info["err"] = a[0]
+            elif kind == "history_error":
+                info["history_error"] = True
+        before = len(self.agent.turns)
         try:
-            reply = self.agent.turn(text, emit, ga)
+            reply = self.agent.turn(text, emit, ga, filename=filename, format_code=bool(T.CODE.search(text)),
+                                    display_user=display_user)
         except Exception as e:  # noqa: BLE001
             reply, info["err"] = "", str(e)
-        GLib.idle_add(self.finish, bot, reply, info)
+        if len(self.agent.turns) > before:
+            if info.get("err") or self.agent.turns[-1]["reply_ids"] is None:
+                self.agent.turns.pop()
+            elif not info.get("history_error"):
+                info["chat_id"] = self.agent.memory.id
+        GLib.idle_add(self.finish, bot, reply, info, filename)
 
     def add_step(self, bot, name, text, steps):
         lab = Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["step"])
@@ -603,17 +730,29 @@ class Window(Adw.ApplicationWindow):
         self.scroll_end()
         return False
 
-    def finish(self, bot, reply, info):
+    def finish(self, bot, reply, info, filename):
         self.busy = False
+        self.history_btn.set_sensitive(True)
+        self.chat_id = info.get("chat_id", self.chat_id)
+        if info.get("history_error"):
+            self.toast("Could not save this conversation to history.")
         self.send_btn.set_icon_name("go-up-symbolic")
         self.send_btn.set_tooltip_text("Send (Enter)")
-        bot.set_text(reply or "(no reply)")
+        bot.set_markdown(reply or "(no reply)")
         if info.get("err"):
             self.toast("Engine: " + info["err"])
             if "context full" in info["err"]:
                 self.add_bubble("note", "The conversation fills the context. Start a new chat (+).")
             return False
         p, e = info.get("prefill"), info.get("end")
+        if filename:
+            complete = e and e[1] == "stop" and not (info.get("loop_cut") or info.get("drift_cut"))
+            content = file_contents(info.get("file_content", "")) if complete else None
+            if content is None:
+                self.toast("No complete file was generated.")
+            else:
+                bot.add_file(filename, content)
+        GLib.idle_add(self.scroll_end)
         if e:
             why = {"stop": "", "length": " · hit the length limit", "user": " · stopped",
                    "context": " · context full"}.get(e[1], "")
@@ -636,6 +775,29 @@ class Window(Adw.ApplicationWindow):
                                    self.agent.be.ctx(0), " (compacted from %d)" % info["compacted"]
                                    if info.get("compacted") else ""))
         return False
+
+    def save_file(self, filename, content):
+        dialog = Gtk.FileDialog(title="Save generated file", initial_name=filename)
+        data = GLib.Bytes.new(content.encode("utf-8"))
+
+        def saved(file, result):
+            try:
+                file.replace_contents_finish(result)
+            except GLib.Error as error:
+                self.toast(f"Could not save file: {error.message}")
+            else:
+                self.toast(f"Saved {file.get_basename()}")
+
+        def chosen(dialog, result):
+            try:
+                file = dialog.save_finish(result)
+            except GLib.Error as error:
+                if not error.matches(Gtk.DialogError.quark(), Gtk.DialogError.DISMISSED):
+                    self.toast(f"Could not choose a file: {error.message}")
+                return
+            file.replace_contents_bytes_async(data, None, False, Gio.FileCreateFlags.NONE, None, saved)
+
+        dialog.save(self, None, chosen)
 
     def ask_web(self, query):
         """settings web = ask: a yes / no dialog from the worker thread"""

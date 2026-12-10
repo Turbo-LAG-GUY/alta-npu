@@ -1,0 +1,61 @@
+# kmsg-catch start 2026-12-04T23:41:32-0500 uptime=215.01
+[  230.525398] <6> Purging 5812224 bytes
+[  234.179752] <6> Purging 573440 bytes
+[  234.639499] <6> Purging 1032192 bytes
+[  234.695389] <6> Purging 561152 bytes
+[  234.811850] <6> Purging 524288 bytes
+[  234.821410] <6> Purging 524288 bytes
+[  234.821678] <6> Purging 536576 bytes
+[  234.821909] <6> Purging 581632 bytes
+[  234.931896] <6> Purging 540672 bytes
+[  234.943156] <6> Purging 8040448 bytes
+[  237.901048] <4> panfrost_gem_shrinker_scan: 1 callbacks suppressed
+[  237.901066] <6> Purging 847872 bytes
+[  237.920650] <6> Purging 552960 bytes
+[  237.926619] <6> Purging 6131712 bytes
+[  240.324342] <6> Purging 946176 bytes
+[  240.334220] <6> Purging 581632 bytes
+[  240.334489] <6> Purging 532480 bytes
+[  241.136633] <6> Purging 847872 bytes
+[  241.144527] <6> Purging 532480 bytes
+[  241.144751] <6> Purging 544768 bytes
+[  241.161358] <6> Purging 6197248 bytes
+[  253.993484] <4> panfrost_gem_shrinker_scan: 1 callbacks suppressed
+[  253.993499] <6> Purging 536576 bytes
+[  254.066896] <6> Purging 8388608 bytes
+[  255.795344] <6> Purging 8114176 bytes
+[  257.278875] <6> Purging 536576 bytes
+[  257.290776] <6> Purging 9129984 bytes
+[  257.291047] <6> Purging 749568 bytes
+[  257.291375] <6> Purging 524288 bytes
+[  258.336171] <6> Purging 1200128 bytes
+[  306.536953] <6> Purging 536576 bytes
+[  306.559792] <6> Purging 532480 bytes
+[  306.587946] <6> Purging 532480 bytes
+[  306.716156] <6> Purging 524288 bytes
+[  306.716685] <6> Purging 532480 bytes
+[  306.717178] <6> Purging 532480 bytes
+[  313.083554] <6> Purging 1224704 bytes
+[  313.083927] <6> Purging 1347584 bytes
+[  313.084511] <6> Purging 2412544 bytes
+[  313.085373] <6> Purging 3727360 bytes
+[  313.085679] <6> Purging 561152 bytes
+[  313.085882] <6> Purging 540672 bytes
+[  315.093758] <6> Purging 532480 bytes
+[  318.952857] <6> Purging 581632 bytes
+[  400.776021] <6> Purging 684032 bytes
+[  444.447256] <6> Purging 557056 bytes
+[  494.286066] <6> Purging 528384 bytes
+[  500.777705] <6> Purging 1957888 bytes
+[  566.529703] <6> usb 1-1.2: USB disconnect, device number 4
+[  566.529966] <3> xpad 1-1.2:1.0: xpad_try_sending_next_out_packet - usb_submit_urb failed with result -19
+[  566.840716] <6> usb 1-1.2: new full-speed USB device number 6 using xhci-hcd
+[  566.949405] <6> usb 1-1.2: New USB device found, idVendor=1a34, idProduct=f517, bcdDevice= 1.00
+[  566.949427] <6> usb 1-1.2: New USB device strings: Mfr=0, Product=2, SerialNumber=0
+[  566.949432] <6> usb 1-1.2: Product: Receiver Update
+[  567.041261] <6> hid-generic 0003:1A34:F517.0003: hiddev1,hidraw2: USB HID v1.11 Device [Receiver Update] on usb-xhci-hcd.1.auto-1.2/input0
+[  611.189666] <6> Purging 561152 bytes
+[  694.712010] <6> Purging 479232 bytes
+[  719.263080] <6> Purging 479232 bytes
+[  818.544686] <6> Purging 585728 bytes
+# kmsg-catch end uptime=1020.82

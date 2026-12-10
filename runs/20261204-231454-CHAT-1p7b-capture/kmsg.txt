@@ -1,0 +1,68 @@
+# kmsg-catch start 2026-12-04T23:14:54-0500 uptime=8334.51
+[ 8432.639974] <6> Purging 1441792 bytes
+[ 8433.498483] <6> Purging 2412544 bytes
+[ 8434.662399] <6> Purging 524288 bytes
+[ 8551.854079] <6> Purging 540672 bytes
+[ 8551.862971] <6> Purging 532480 bytes
+[ 8551.863214] <6> Purging 569344 bytes
+[ 8552.398120] <6> Purging 532480 bytes
+[ 8652.595510] <4> hrtimer: interrupt took 4820249 ns
+[ 8978.174208] <6> Purging 569344 bytes
+[ 8978.215885] <6> Purging 524288 bytes
+[ 8980.081320] <6> Purging 557056 bytes
+[ 8980.081597] <6> Purging 548864 bytes
+[ 8980.081874] <6> Purging 585728 bytes
+[ 8980.082219] <6> Purging 1003520 bytes
+[ 8980.083289] <6> Purging 3719168 bytes
+[ 8980.083520] <6> Purging 524288 bytes
+[ 8984.931646] <6> Adding 701888k swap on 1.  Priority:-3 extents:3 across:52534264k SS
+[ 9003.149955] <6> Purging 557056 bytes
+[ 9003.150542] <6> Purging 1445888 bytes
+[ 9003.151024] <6> Purging 1359872 bytes
+[ 9003.151612] <6> Purging 1363968 bytes
+[ 9003.153309] <6> Purging 1363968 bytes
+[ 9003.153812] <6> Purging 532480 bytes
+[ 9003.154166] <6> Purging 528384 bytes
+[ 9029.092643] <6> Purging 577536 bytes
+[ 9076.308283] <6> Purging 536576 bytes
+[ 9090.605693] <6> Purging 565248 bytes
+[ 9196.663606] <6> Purging 8802304 bytes
+[ 9201.357250] <6> Purging 9052160 bytes
+[ 9206.222049] <6> Purging 1863680 bytes
+[ 9210.392602] <6> Purging 3309568 bytes
+[ 9210.393270] <6> Purging 557056 bytes
+[ 9218.301652] <6> Purging 2686976 bytes
+[ 9218.443361] <6> Purging 3280896 bytes
+[ 9218.768459] <6> Purging 1064960 bytes
+[ 9223.336464] <6> Purging 2375680 bytes
+[ 9223.338281] <6> Purging 548864 bytes
+[ 9223.339626] <6> Purging 540672 bytes
+[ 9223.340524] <6> Purging 585728 bytes
+[ 9223.347622] <6> Purging 8359936 bytes
+[ 9371.665263] <6> Purging 1822720 bytes
+[ 9371.665590] <6> Purging 557056 bytes
+[ 9371.665976] <6> Purging 552960 bytes
+[ 9371.666362] <6> Purging 536576 bytes
+[ 9456.986868] <6> Purging 2441216 bytes
+[ 9456.987550] <6> Purging 524288 bytes
+[ 9456.988037] <6> Purging 536576 bytes
+[ 9464.850316] <6> Purging 2392064 bytes
+[ 9533.675593] <6> usb 1-1.2: USB disconnect, device number 4
+[ 9537.219586] <6> usb 1-1.3: new full-speed USB device number 5 using xhci-hcd
+[ 9537.330919] <6> usb 1-1.3: New USB device found, idVendor=25a7, idProduct=fa67, bcdDevice= 7.10
+[ 9537.330939] <6> usb 1-1.3: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+[ 9537.330945] <6> usb 1-1.3: Product: 2.4G Receiver
+[ 9537.330950] <6> usb 1-1.3: Manufacturer: CX
+[ 9537.428164] <6> input: CX 2.4G Receiver as /devices/platform/soc/ffe09000.usb/ff500000.usb/xhci-hcd.1.auto/usb1/1-1/1-1.3/1-1.3:1.0/0003:25A7:FA67.0003/input/input7
+[ 9537.552788] <6> hid-generic 0003:25A7:FA67.0003: input,hidraw0: USB HID v1.10 Keyboard [CX 2.4G Receiver] on usb-xhci-hcd.1.auto-1.3/input0
+[ 9537.561561] <6> input: CX 2.4G Receiver Mouse as /devices/platform/soc/ffe09000.usb/ff500000.usb/xhci-hcd.1.auto/usb1/1-1/1-1.3/1-1.3:1.1/0003:25A7:FA67.0004/input/input8
+[ 9537.563358] <6> input: CX 2.4G Receiver as /devices/platform/soc/ffe09000.usb/ff500000.usb/xhci-hcd.1.auto/usb1/1-1/1-1.3/1-1.3:1.1/0003:25A7:FA67.0004/input/input9
+[ 9537.564444] <6> input: CX 2.4G Receiver Consumer Control as /devices/platform/soc/ffe09000.usb/ff500000.usb/xhci-hcd.1.auto/usb1/1-1/1-1.3/1-1.3:1.1/0003:25A7:FA67.0004/input/input10
+[ 9537.620093] <6> input: CX 2.4G Receiver System Control as /devices/platform/soc/ffe09000.usb/ff500000.usb/xhci-hcd.1.auto/usb1/1-1/1-1.3/1-1.3:1.1/0003:25A7:FA67.0004/input/input11
+[ 9537.622696] <6> hid-generic 0003:25A7:FA67.0004: input,hiddev0,hidraw1: USB HID v1.10 Mouse [CX 2.4G Receiver] on usb-xhci-hcd.1.auto-1.3/input1
+[ 9539.522776] <6> usb 1-1.2: new full-speed USB device number 6 using xhci-hcd
+[ 9539.627140] <6> usb 1-1.2: New USB device found, idVendor=1a34, idProduct=f517, bcdDevice= 1.00
+[ 9539.627164] <6> usb 1-1.2: New USB device strings: Mfr=0, Product=2, SerialNumber=0
+[ 9539.627169] <6> usb 1-1.2: Product: Receiver Update
+[ 9539.728194] <6> hid-generic 0003:1A34:F517.0005: hiddev1,hidraw2: USB HID v1.11 Device [Receiver Update] on usb-xhci-hcd.1.auto-1.2/input0
+# kmsg-catch end uptime=9632.47

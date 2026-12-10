@@ -129,12 +129,90 @@ class Probe(unittest.TestCase):
         self.assertIn("the sources don't back this part", out)
         self.assertIn("“It was invented by the maker", out)
 
+    def test_calculator_code_survives_low_sentence_scores(self):
+        question = "Write a scientific calculator program in C++ with a full interactive interface in the terminal"
+        self.assertEqual(A.autotune.classify(question, False), "code")
+        for tail in ("", " Return the result to the user."):
+            with self.subTest(tail=tail):
+                self.make()
+                out = self.turn(question, "Here is the calculator. Steam is a deliberately low-scoring label." + tail)
+                self.assertIn("low-scoring label.", out)
+                self.assertFalse(self.be.stopped)
+
     def test_drift_cut_off_keeps_the_reply(self):
         self.make(drift_cut=0)
         out = self.turn("What does JB_HEAD8 do?", "JB_HEAD8 keeps an int8 copy of the head. Steam games also run "
                         "on the Mali GPU of the board.")
         self.assertFalse(self.be.stopped)
         self.assertIn("Steam", out)
+
+    def test_long_reply_rolls_within_physical_and_logical_limits(self):
+        self.make(engine_probe=False)
+        self.ag.logical_ctx = 8192
+        self.ag.tuner = A.autotune.Tuner("1p7b")
+        self.ag._semantic_memory = lambda *args: []
+        # This tests engine token accounting. Avoid rendering all 8192 fake tokens after each event.
+        decode = self.ag.dec
+        self.ag.dec = lambda ids: decode(ids[-64:])
+        prompts = []
+        generated = []
+        def gen(slot, ids, max_new, on_event, **kw):
+            self.assertGreater(max_new, 0)
+            self.assertLessEqual(len(ids) + max_new, 1024)
+            if prompts:
+                self.assertEqual(ids[:len(prompts[0])], prompts[0])
+                self.assertEqual(ids[-1], generated[-1])
+            prompts.append(ids)
+            batch = list(range(1000 + len(generated), 1000 + len(generated) + max_new))
+            generated.extend(batch)
+            for token in batch:
+                on_event("TOK", token)
+            return batch, {"end": ("END", "length", max_new, 1, 0)}
+        self.be.gen = gen
+        self.ag.turn("Write a C++ calculator.")
+        self.assertEqual(self.ag.turns[-1]["reply_ids"], generated)
+        self.assertEqual(len(prompts[0]) + len(generated) + 1, 8192)
+
+    def test_recall_preserves_an_earlier_signature_verbatim(self):
+        self.make()
+        self.ag.logical_ctx = 8192
+        self.ag._follow = True
+        signature = "double inverse_sine(const double input, bool degrees)"
+        previous = self.ag.enc("setup output " * 80 + signature + " { return 0; }" + " more output" * 80)
+        self.ag.turns = [dict(user="Implement trigonometry.", reply_ids=previous), dict(user="Add a menu.")]
+        passage = self.ag._recall_passage(self.ag.enc("menu " * 100), self.ag.enc("Call inverse_sine"), "Add a menu.", 64)
+        self.assertIn(signature, self.ag.dec(passage))
+        self.assertLessEqual(len(passage), 64)
+
+    def test_complete_main_uses_the_previous_calculator(self):
+        self.make()
+        self.turn("Write a calculator", "```cpp\ndouble power(double a, double b) { return pow(a,b); }\n"
+                  "int main() {\n    int choice;")
+        calls = self.be.calls
+        self.assertEqual(self.turn("nice job I'll finish it from here", "unused"), "Got it.")
+        self.assertEqual(self.be.calls, calls)
+        self.turn("Complete main() too", "Done.")
+        prompt = self.be.prompts[-1]
+        self.assertIn("Continue the existing main function in cpp", prompt)
+        self.assertIn("double power(double a, double b)", prompt)
+        self.assertIn("int choice;", prompt)
+
+    def test_semantic_recall_before_generation_after_topic_change(self):
+        from unittest.mock import patch
+        self.make(engine_probe=False)
+        self.ag.logical_ctx = 8192
+        self.ag.rules = lambda text: []
+        self.ag.run_tools = lambda *args: ([], [])
+        self.turn("Trip arrangements", "Our overnight accommodation is the Juniper Inn.")
+        self.turn("Explain photosynthesis", "Plants turn light into chemical energy.")
+        def rank(query, docs):
+            return [0.8 if "Juniper" in doc else 0.001 for doc in docs]
+        with patch.object(A.kb, "rerank", side_effect=rank):
+            self.turn("Where are we staying on vacation?", "Juniper Inn.")
+        prompt = self.be.prompts[-1]
+        self.assertIn("Assistant: Our overnight accommodation is the Juniper Inn.", prompt)
+        self.assertNotIn("chemical energy", prompt)
+        self.assertLess(self.ag.ntok(prompt), 1024)
 
     def two_sources(self, **off):
         good = dict(kind="file", title="~/n/m.md:1", ref="/n/m.md", line=1, text=SRC, rerank=0.02)

@@ -38,6 +38,7 @@ import compaction  # noqa: E402
 import memory  # noqa: E402
 import cag  # noqa: E402
 import autotune
+from reply_format import MARKDOWN
 import certainty  # noqa: E402
 
 IM_START, IM_END = 1, 2
@@ -96,6 +97,10 @@ QUESTION = re.compile(r"\?\s*$|^\s*(what|which|who|whom|whose|when|where|why|how
                       r"could|should|will|would|find|show|list|explain|summari[sz]e|tell me about)\b", re.I)
 FOLLOWUP = re.compile(r"\b(it|its|that|this|those|these|they|them|their|there|he|she|him|her|more|else|also|same|"
                       r"why not|how come|instead|then)\b", re.I)
+HANDOFF = re.compile(r"(?:nice job|great|thanks|thank you)?[\s,!.-]*i(?:['’]ll| will) "
+                     r"(?:finish|take|handle) (?:it |this )?from here[.! ]*", re.I)
+FUNCTION_EDIT = re.compile(r"\b(?:complete|finish|fix|update|extend|implement)\s+(?:(?:the|my|our|function)\s+)*"
+                           r"(`?[A-Za-z_]\w*`?)\s*\(", re.I)
 REMEMBER = re.compile(r"^\s*(please\s+)?(remember|note|keep in mind)( that|:)?\s+(.{6,})$", re.I | re.S)
 BACKREF = re.compile(r"\b(you (said|say|told|tell|mentioned|mention|wrote|gave|answered|suggested|explained)|"
                      r"earlier|before|"
@@ -385,6 +390,8 @@ class Agent:
         self.s = settings or load_settings()
         self.system = system
         self.max_new = max_new
+        self.logical_ctx = 0  # Enabled by the model profile for rolling generation.
+        self.cancelled = lambda: False
         self.turns = []                 # dict(user, sources, note, reply_ids)
         # SCORE tags are "<agent id>-<pass>.<span tag>": unique, so the engine's feature log and the texts join, and a
         # late SCORES from an earlier pass is ignored (jb_prefill takes tags of up to 31 characters)
@@ -956,6 +963,8 @@ class Agent:
             kb.stop_server(kind)
 
     def reply_text(self, t):
+        if "reply" in t:
+            return t["reply"]
         return self.clean(self.dec(t["reply_ids"])) if t.get("reply_ids") else ""
 
     # ---- the view sent to the model (compaction.py; the transcript self.turns is never changed)
@@ -1044,6 +1053,8 @@ class Agent:
                     ids += t["rendered"][1]
                     continue
                 txt = self._render_user(m)
+                if t is not None and t.get("response_format"):
+                    txt += "\n\n" + t["response_format"]
                 r = self._msg("user", txt)
                 if t is not None and i == cur:
                     t["_render_now"] = (sig, r)
@@ -1073,11 +1084,20 @@ class Agent:
             # a follow-up keeps the last exchange even when it is big (a 550-token RAG turn missed the 55% window
             # and "How was it fixed?" got answered with nothing in view, 2026-11-29): shrunk / clamped if it must
             recent_fraction=0.85 if clean and self._follow else 0.55)
+        if res.compacted and self.logical_ctx > ctx:
+            ids = self.render(res.messages)
+            budget = min(144, ctx - len(ids) - 128)
+            question = self.turns[-1]["user"]
+            recall = self._semantic_memory(question, [], [], budget, self.dec(ids))
+            if recall:
+                current = next(m for m in reversed(res.messages) if m["role"] == "user")
+                current["content"] = ("Earlier excerpts (quoted):\n" + self.dec(recall) + "\n" + current["content"])
+                res.model_tokens = len(self.render(res.messages)) + 3
         self.last_compaction = res
         return self.render(res.messages) + [IM_START] + self.enc("assistant\n"), res
 
     # ---- one turn
-    def turn(self, text, emit=lambda *a: None, gen_args=None):
+    def turn(self, text, emit=lambda *a: None, gen_args=None, *, filename=None, format_code=False, display_user=None):
         """runs the whole turn; emit(kind, ...) for the UI; returns the reply text"""
         self.memory.cancel_bg()                     # a summary in idle time yields to the user
         with self.lock:
@@ -1085,8 +1105,22 @@ class Agent:
             ga = dict(temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, seed=int(time.time() * 1000) & 0x7FFFFFFF)
             ga.update(gen_args or {})
             t = dict(user=text.strip(), sources=[], notes=[], reply_ids=None)
+            if display_user is not None:
+                t["display_user"] = display_user
+            if filename:
+                t["response_format"] = (
+                    f"Write the complete text of {filename}. Output only the file contents. "
+                    "If you use a code fence, wrap the entire file in one fence."
+                )
+            elif format_code:
+                t["response_format"] = "Put any multi-line code in fenced Markdown blocks with a language name."
+            if not filename and HANDOFF.fullmatch(text.strip()):
+                return self._fixed_reply(t, "Got it.", emit)
+            function_context = self._function_context(text)
+            if function_context:
+                t["response_format"] = (t.get("response_format", "") + "\n" + function_context).strip()
             last = self.turns[-1] if self.turns else None
-            if last and last.get("clarify") and self.s.get("check", "on") == "on" and \
+            if not function_context and last and last.get("clarify") and self.s.get("check", "on") == "on" and \
                     (not QUESTION.match(text) or len(text.split()) <= 4) and \
                     not SMALLTALK.match(text) and not re.match(r"\s*(never ?mind|nvm|forget it|no|nope)\b", text, re.I):
                 # the answer to a question asked back (certainty.py, 2026-12-03): one question with it, e.g. "What
@@ -1106,6 +1140,8 @@ class Agent:
             if self._pinned_now:
                 self.memory.pin(self._pinned_now)
             calls = self.rules(text) if self.s["tools"] and not self._pinned_now else []
+            if function_context:
+                calls = []
             if self._pinned_now:                      # "remember that ...": a fixed acknowledgement, no model call
                 return self._fixed_reply(t, "Noted: %s. I'll keep that in mind." % you_form(self._pinned_now), emit)
             if meta and self.s.get("meta_answer", "list") == "list":
@@ -1221,6 +1257,7 @@ class Agent:
                     # "the ladder" and the files hold several (2026-12-03): ask which one before writing an answer
                     t["clarify"], t["sources"] = "ambiguous", t["sources"] + got
                     emit("sources", t["sources"])
+                    t["certainty"] = "ask"
                     emit("certainty", dict(level="ask", why="several %ss match" % amb[0]))
                     return self._fixed_reply(t, certainty.ask_text(*amb), emit)
                 if self._follow and self.turns and got:
@@ -1256,7 +1293,7 @@ class Agent:
                 prev = self.turns[-2] if len(self.turns) >= 2 else None
                 grounded = bool(t["sources"] or pack or t.get("above") or
                                 (self._follow and prev and (prev.get("sources") or prev.get("pack"))))
-                kind, picked, why = self.tuner.pick(text, grounded, self.be.ctx(0) - len(ids) - 1,
+                kind, picked, why = self.tuner.pick(text + (" code" if function_context else ""), grounded, self.be.ctx(0) - len(ids) - 1,
                                                     SMALLTALK.match(text), TRANSFORM.match(text))
                 ga.update({k: v for k, v in picked.items() if not k.startswith("_")})
                 auto = dict(kind=kind, picked=picked, why=why)
@@ -1267,6 +1304,8 @@ class Agent:
             # Sources it reads as off the question (_probe_drops) stop the first pass a token in: the answer is
             # written again without them (the engine's cached prefix covers the prompt up to the first one dropped)
             probe = bool(getattr(self.be, "probe", None)) and self.s.get("probe", "on") == "on"
+            # Sentence relevance can misread source code and open-ended answers as topic changes.
+            dc = self.s.get("drift_cut", 0.1) if (t["sources"] or pack) and not autotune.CODE.search(text) else 0
             want_new, dropped = ga.pop("max_new", self.max_new), []
             for attempt in (0, 1):
                 reply, cut, cutwhy, drop = [], [None], [None], []
@@ -1276,7 +1315,7 @@ class Agent:
                 src_spans, src_which = self._probe_source_spans(t, ids) if probe else ([], [])
                 t["probe"] = dict(sources=len(src_spans), sentences=sp.sent) if probe else None
                 toks, info = self._answer(t, ids, pack, ga, auto, emit, want_new, attempt, reply, cut, cutwhy, drop,
-                                          sp, src_spans, src_which, P)
+                                          sp, src_spans, src_which, P, dc)
                 if toks is None:
                     return info
                 if cutwhy[0] != "drop":
@@ -1304,7 +1343,6 @@ class Agent:
                             x["subject"], x["support"] = _sig(tr[1]), _sig(tr[2])
                     except Exception:  # noqa: BLE001
                         pass
-                    dc = self.s.get("drift_cut", 0.1)
                     for x in rest:                    # a last sentence that drifted: trimmed after the fact
                         if dc and x["i"] > 0 and x["subject"] is not None and x["subject"] < dc:
                             toks = toks[:sp.sent[x["i"] - 1]["tb"] - sp.base]
@@ -1318,6 +1356,13 @@ class Agent:
                 self._plog(dict(tag=P + "turn", kind="turn", q=t.get("user"), reply=self.clean(self.dec(toks)),
                                 kept_sentences=len(sp.sent), drift_cut=bool(info.get("drift_cut")),
                                 loop_cut=bool(info.get("loop_cut")), dropped=info.get("probe_dropped", [])))
+            if self.logical_ctx > self.be.ctx(0) and not (cutwhy[0] or info.get("drift_cut")):
+                budget = self.logical_ctx - len(ids) - 1
+                if not auto:
+                    budget = min(budget, want_new)
+                toks, info = self._continue_answer(t, ids, ga, auto, emit, budget, toks, info)
+                if toks is None:
+                    return info
             if auto:
                 end = info.get("end")
                 self.tuner.observe(auto["kind"], len(toks), end[1] if end else "", cut[0] is not None,
@@ -1328,12 +1373,201 @@ class Agent:
             if pack:
                 self._cache_event(0, "saved", self.cache.after(0))
             emit("end", info, len(ids))
-            self.memory.turn_done(len(self.turns) - 1)
+            raw_reply = self.dec(toks)
+            if filename:
+                emit("file_content", raw_reply)
+                end = info.get("end")
+                if end and end[1] == "stop" and not (info.get("loop_cut") or info.get("drift_cut")):
+                    t["attachment"] = dict(name=filename, raw=raw_reply)
+            if pack:
+                t["pack_source"] = pack.source()
+            reply_text = self.clean(raw_reply)
+            note = self._check_reply(t, pack, reply_text, text, emit)
+            self._save_turn(emit)
             if self.model_notes:
                 self.memory.start_summary(ids, toks)  # waits for the lock: runs once this turn has returned
-            reply_text = self.clean(self.dec(toks))
-            note = self._check_reply(t, pack, reply_text, text, emit)
             return reply_text + ("\n\n" + note if note else "")
+
+    def _function_context(self, question):
+        match = FUNCTION_EDIT.search(question)
+        if not match:
+            return ""
+        requested_language = re.search(r"\bin\s+(python|c\+\+|cpp|javascript|typescript|rust|java|go|bash)(?!\w)",
+                                       question, re.I)
+        aliases = {"c++": "cpp", "py": "python", "js": "javascript", "ts": "typescript", "sh": "bash"}
+        symbol = match[1].strip("`")
+        name = re.compile(r"\b" + re.escape(symbol) + r"\s*\(")
+        for turn in reversed(self.turns[-4:]):
+            if HANDOFF.fullmatch(turn["user"].strip()):
+                continue
+            parts = re.split(r"(?m)^\s*```", self.reply_text(turn))
+            for block in parts[1::2]:
+                language, _, code = block.partition("\n")
+                if requested_language:
+                    wanted = requested_language[1].lower()
+                    lang = language.strip().lower()
+                    if aliases.get(wanted, wanted) != aliases.get(lang, lang):
+                        continue
+                hit = name.search(code)
+                if hit:
+                    line = code.rfind("\n", 0, hit.start()) + 1
+                    # Keep the function opening verbatim, plus nearby helper declarations.
+                    declarations = [ln for ln in code[:line].splitlines()
+                                    if re.match(r"^\w[^;{}]*\([^;{}]*\)\s*\{", ln)]
+                    snippet = self.dec(self.enc("\n".join(declarations))[-64:]) + "\n" + self.dec(self.enc(code[line:])[:96])
+                    return ("Continue the existing %s function in %s using the code below.\n```%s\n%s\n```"
+                            % (symbol, language.strip() or "the same language", language.strip(), snippet.strip()))
+        return ""
+
+    def _semantic_memory(self, question, tail, earlier, budget, visible=""):
+        """Reread bounded passages, including those sharing no words with the current question."""
+        if budget < 24 or self.cancelled():
+            return []
+        width = min(80, budget - 12)
+        remaining = self.logical_ctx
+        passages = []
+        seen = set()
+        def collect(label, tokens, topic=""):
+            nonlocal remaining
+            if remaining <= 0:
+                return
+            tokens = tokens[-remaining:]
+            remaining -= len(tokens)
+            for start in range(0, len(tokens), width):
+                span = tokens[start:start + width]
+                body = self.dec(span).strip()
+                if body and body not in seen and body not in visible:
+                    seen.add(body)
+                    passages.append((label, (topic + "\n" + body).strip(), span))
+
+        collect("Earlier in this answer", earlier)
+        # A long current message can itself be shortened by hard_clamp.
+        collect("User", self.enc(question))
+        for turn in reversed(self.turns[:-1]):
+            if remaining <= 0:
+                break
+            collect("User", self.enc(turn["user"]))
+            collect("Assistant", turn.get("reply_ids") or self.enc(self.reply_text(turn)), turn["user"][:100])
+        if not passages:
+            return []
+        query = question if len(question) <= 270 else question[:100] + " ... " + question[-160:]
+        if tail:
+            query += "\n" + self.dec(tail[-32:])[-120:]
+        scores = []
+        try:
+            for start in range(0, len(passages), 16):
+                if self.cancelled():
+                    return []
+                scores.extend(kb.rerank(query, [body for _, body, _ in passages[start:start + 16]]))
+        except (RuntimeError, OSError, ValueError):
+            return []
+        if not scores:
+            return []
+        # Short transcript answers score much lower than reference documents. Accept
+        # a weaker hit only when it stands out against the rest of this transcript.
+        baseline = sorted(scores)[(len(scores) - 1) // 2]
+        cutoff = min(kb.RELEVANT, max(0.01, baseline + 0.01))
+        out = []
+        for idx in sorted(range(len(scores)), key=scores.__getitem__, reverse=True):
+            if scores[idx] < cutoff:
+                break
+            label, _, span = passages[idx]
+            entry = self.enc(label + ": ") + [x for x in span if x not in (IM_START, IM_END)] + self.enc("\n")
+            if len(out) + len(entry) <= budget:
+                out.extend(entry)
+        return out
+
+    def _recall_passage(self, earlier, tail, question, budget):
+        """Return one exact transcript span matching the recent output or original request."""
+        if budget < 8:
+            return []
+        recent = set(compaction.terms(self.dec(tail[-96:])))
+        requested = set(compaction.terms(question))
+        query = recent | requested
+        if not query:
+            return []
+        passages = []
+        frequency = {}
+        def collect(tokens):
+            # Overlap windows so declarations crossing a boundary can be recovered whole.
+            for start in range(0, len(tokens), max(1, budget // 2)):
+                span = tokens[start:start + budget]
+                matches = query.intersection(compaction.terms(self.dec(span)))
+                if matches:
+                    passages.append((span, matches))
+                    for word in matches:
+                        frequency[word] = frequency.get(word, 0) + 1
+                if start + budget >= len(tokens):
+                    break
+
+        collect(earlier)
+        remaining = max(0, self.logical_ctx - len(earlier) - len(tail))
+        for turn in reversed(self.turns[:-1]):
+            if remaining <= 0 or not (self._follow or BACKREF.search(question) or FUNCTION_EDIT.search(question)):
+                break
+            for tokens in (turn.get("reply_ids") or [], self.enc(turn["user"])):
+                count = min(remaining, len(tokens))
+                if count:
+                    collect(tokens[-count:])
+                    remaining -= count
+        if not passages:
+            return []
+        def score(item):
+            span, matches = item
+            weight = sum((2 if word in recent else 1) / frequency[word] for word in matches)
+            return weight, len(span)
+        return max(passages, key=score)[0]
+
+    def _continue_answer(self, t, ids, ga, auto, emit, budget, toks, info):
+        """Roll the assistant prefix while keeping the compacted input and full transcript."""
+        end = info.get("end")
+        room = self.be.ctx(0) - len(ids) - 1
+        if not end or room < 2:
+            return toks, info
+        total_ms = end[2] * end[3]
+        marker = self.enc("\n[...]\n")
+        while end[1] in ("length", "context") and toks and len(toks) < budget:
+            if self.cancelled():
+                end = ("END", "user", *end[2:])
+                break
+            retain = room // 2
+            prefix = toks
+            if len(toks) > retain:
+                head = retain // 4
+                tail = retain - head - len(marker)
+                if tail > 0:
+                    earlier = toks[:-tail]
+                    # A retrieved passage may come from a previous speaker. Delimit it from
+                    # the live assistant tail and keep control tokens out of recalled content.
+                    label = self.enc("\n[Transcript excerpt]\n")
+                    passage = self._semantic_memory(t["user"], toks[-tail:], earlier, head - len(label), self.dec(ids))
+                    if not passage:
+                        passage = self._recall_passage(earlier, toks[-tail:], t["user"], head - len(label))
+                    if passage:
+                        prefix = label + [x for x in passage if x not in (IM_START, IM_END)] + marker + toks[-tail:]
+                    else:
+                        digest = compaction.salient_excerpt(self.dec(earlier), head * 4)
+                        prefix = self.enc(digest)[:head] + marker + toks[-tail:]
+                else:
+                    prefix = toks[-retain:]
+            prompt = ids + prefix
+            remaining = min(budget - len(toks), room - len(prefix))
+            before = len(toks)
+            cut, why = [None], [None]
+            chunk, result = self._answer(t, prompt, None, ga, auto, emit, remaining, 1, toks,
+                                         cut, why, [], None, [], [], "", 0)
+            if chunk is None:
+                return None, result
+            end = result["end"]
+            total_ms += end[2] * end[3]
+            if why[0] == "loop":
+                toks = toks[:cut[0]]
+                info["loop_cut"] = True
+                break
+            if len(toks) == before:
+                break
+        info["end"] = ("END", end[1], len(toks), total_ms / max(1, len(toks)), end[4])
+        return toks, info
 
     def _probe_drops(self, t, which):
         """the topic probe's source head (2026-12-03): the file hits it scores off the question (p < drop_cut) while
@@ -1365,11 +1599,11 @@ class Agent:
                         spans=[(x["ta"], x["tb"]) for x in xs], texts=[x["text"] for x in xs]))
 
     def _answer(self, t, ids, pack, ga, auto, emit, want_new, attempt, reply, cut, cutwhy, drop, sp, src_spans,
-                src_which, P):
+                src_which, P, dc):
         """one generation pass of the answer -> (toks, info); (None, partial reply text) after an engine error.
         cut / cutwhy / drop are filled while it streams. SCORE tags start with P (this pass's)"""
         def probe_event(tag, triples):
-            if not tag.startswith(P):                 # an earlier pass's answer
+            if sp is None or not tag.startswith(P):                 # an earlier pass's answer
                 return
             tag = tag[len(P):]
             if tag == "src":
@@ -1388,7 +1622,6 @@ class Agent:
             if x is None or not triples:
                 return
             x["subject"], x["support"] = _sig(triples[0][1]), _sig(triples[0][2])
-            dc = self.s.get("drift_cut", 0.1)
             if dc and x["i"] > 0 and x["subject"] is not None and x["subject"] < dc and cut[0] is None:
                 # cut right after the last kept sentence: a list number between them ("2.") goes too (the
                 # first live stop, 2026-12-03, ended the reply on a dangling "2.")
@@ -1520,8 +1753,12 @@ class Agent:
         self.turns.append(t)
         emit("token", text)
         emit("end", {"end": ("END", "stop", 0, 0.0, 0.0)}, 0)
-        self.memory.turn_done(len(self.turns) - 1)
+        self._save_turn(emit)
         return text
+
+    def _save_turn(self, emit):
+        if not self.memory.turn_done(len(self.turns) - 1):
+            emit("history_error")
 
     def overview(self, limit=12):
         """one line per earlier turn: the question and the first sentence of the reply (what was said, right or not)"""
@@ -1547,14 +1784,44 @@ class Agent:
     @staticmethod
     def clean(text):
         """drop lines that only repeat a source's path / a "Sources:" list (the UI lists the sources itself)"""
-        out = SOURCE_ECHO.sub("", text)
-        return re.sub(r"\n{3,}", "\n\n", out).strip()
+        def clean_prose(prose):
+            return re.sub(r"\n{3,}", "\n\n", SOURCE_ECHO.sub("", prose)).strip()
 
-    def reset(self):
+        if not re.search(r"(?m)^[ >\t]*(?:```|~~~)|^ {4}|^\t", text):
+            return clean_prose(text)
+        blocks = [token.map for token in MARKDOWN.parse(text) if token.type in ("fence", "code_block")]
+        if not blocks:
+            return clean_prose(text)
+        lines = text.split("\n")
+        parts, start = [], 0
+        for first, end in blocks:
+            parts.extend((clean_prose("\n".join(lines[start:first])), "\n".join(lines[first:end])))
+            start = end
+        parts.append(clean_prose("\n".join(lines[start:])))
+        return "\n\n".join(part for part in parts if part)
+
+    def resume(self, chat):
+        """Rebuild context from transcript text using the currently loaded tokenizer."""
+        turns = []
+        for row in chat["turns"]:
+            sources = row.get("sources", [])
+            turns.append(dict(row, notes=[], reply_ids=self.enc(row["reply"]) + [IM_END],
+                              saved_sources=sources,
+                              sources=[source for source in sources if source.get("text")]))
+        self.reset(chat["id"])
+        self.turns = turns
+        self.memory.restored_count = len(turns)
+        self.memory.created = chat.get("created", self.memory.created)
+        self.memory.model_summary = chat.get("summary", "")
+        self.memory.model_upto = chat.get("summary_upto", 0)
+        self.memory.pinned = list(chat.get("pinned", []))
+        self.system = chat.get("system") or self.system
+
+    def reset(self, chat_id=None):
         self.memory.cancel_bg()
         self.turns = []
         hook = self.memory.on_bg
-        self.memory = memory.ChatMemory(self, store=self.store)
+        self.memory = memory.ChatMemory(self, chat_id=chat_id, store=self.store)
         self.memory.on_bg = hook
 
 

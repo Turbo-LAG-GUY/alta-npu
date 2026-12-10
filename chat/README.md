@@ -66,9 +66,19 @@ The setup page has a **Context** row for the 1.7B. The app remembers the choice 
 - **Costs:** prompt chunks late in a long chat take longer, whatever the cache format, because the CPU attends over the whole history (~2 s per 256 tokens at 700 cached, ~12 s at 3,000). A saved prefix (`SAVE` / `LOAD`) keeps only the 6/4-bit codes, so a loaded prefix has no exact window. Saved prefixes are named per format (`SmolLM217BInstructk6v4-….kv`): a half-cache file doesn't load into the compressed cache.
 - **NPU backend:** `llm/l3/kvq-ladder.sh` passed 5/5 on the NPU on 2026-12-10 (`runs/llm-kvq-ladder-20261210-050223`): bit-identical with compression off, KL 0.0046 vs the half cache with it on, a chunk at position 3800 (24 s) and a 9-turn agent session in the 4096 mode. Jordan turned the compressed modes on for the NPU backend the same day (`KVQ_NPU_PROVEN = True` in `engine.py`).
 
+Compaction (`logical_ctx` 8192) works the same in every mode. The window size only decides when it starts.
+
 ## Memory (1.7B)
 The 1.7B needs about 2.5 GB of free memory; below that the board swaps and replies slow from ~0.3 s to ~3 s per token (CHAT-1p7b, 2026-11-24). The app warns once before loading, but doesn't refuse. Two settings cut what it needs:
 - `ETNA_ML_SHARE_TENSORS=1` (mesa-llm): one set of NPU input and output buffers for all layers (llm/l3/share-ladder.sh).
 - `JB_HEAD8=1` (1.7B only): an 8-bit copy of the word table. The bf16 table's pages are dropped, so each token reads 101 MB of memory instead of 201 MB of disk-backed pages. Measured on the float model's own hidden states: KL 5.6e-4 / 1.8e-3, perplexity 2.176 → 2.186.
 
 The engine's threads are pinned to the four A73 cores (`GOMP_CPU_AFFINITY=2-5`).
+
+## Markdown and generated files
+
+Alta Chat formats Markdown in chat messages, including headings, lists, links, tables, and fenced code. Finished code blocks have a copy button. Assistant code blocks also have a save button. Replies stream as text and are formatted when generation ends.
+
+To generate a text file, enter `/file notes.md Write setup notes for a new developer`. Quote filenames with spaces, as in `/file "setup notes.md" Write setup notes`. Completed files have a Save button. Use this for Markdown, CSV, JSON, and source files.
+
+The desktop app uses `python3-markdown-it` and `python3-pygments` from the system Python.

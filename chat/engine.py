@@ -99,7 +99,7 @@ MODELS = {
                          env=[], mem_mb=600),
     "SmolLM2 1.7B": dict(packs=AI + "/npu-llm/models/jb/real-1p7b-split4",
                          aux=AI + "/npu-llm/models/jb/aux-1p7b/model.jba",
-                         tok=AI + "/npu-llm/models/SmolLM2-1.7B-Instruct/tokenizer.json", ctx=1024, planner=640,
+                         tok=AI + "/npu-llm/models/SmolLM2-1.7B-Instruct/tokenizer.json", ctx=1024, logical_ctx=8192, planner=640,
                          label="1p7b", route="model",       # its own function-calling format (~27/32 on the test set)
                          # int8 head: 101 MB per token instead of 201 MB of evictable file pages (x86 PC, the float
                          # model's own hidden states: KL 5.6e-4 / 1.8e-3, ppl 2.176 -> 2.186 / 24.19 -> 24.10)
@@ -195,6 +195,10 @@ def start(model, backend, ctx=None):
     probe = new and PROBE and os.path.exists(PROBE_FILE) and os.access(PROBE_ENGINE, os.X_OK)
     plog = probe and PROBE_LOG and model == "SmolLM2 1.7B" and os.access(PROBE_LOG_ENGINE, os.X_OK)
     executable = (PROBE_LOG_ENGINE if plog else PROBE_ENGINE if probe else ENGINE) if new else ENGINE_PROVEN
+    if backend == "npu" and new:
+        sram_engine = AI + "/npu-llm/bin/jb_prefill-sram"
+        if os.access(sram_engine, os.X_OK):
+            executable = sram_engine
     if kvq:                                                          # 1b4c3b81 = 52818d8e + JB_KVQ: every flag below
         executable = KVQ_SRAM_ENGINE if backend == "npu" and os.access(KVQ_SRAM_ENGINE, os.X_OK) else KVQ_ENGINE
         plog = probe and PROBE_LOG and model == "SmolLM2 1.7B"

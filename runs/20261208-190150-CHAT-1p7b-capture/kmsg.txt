@@ -1,0 +1,86 @@
+# kmsg-catch start 2026-12-08T19:01:51-0500 uptime=101.38
+[  111.566468] <6> Purging 552960 bytes
+[  111.844783] <6> Purging 548864 bytes
+[  112.327933] <6> Purging 524288 bytes
+[  112.437629] <6> Purging 4329472 bytes
+[  114.674141] <6> Purging 4763648 bytes
+[  114.865070] <6> Purging 4329472 bytes
+[  118.564240] <6> Purging 540672 bytes
+[  118.666443] <6> Purging 528384 bytes
+[  118.821331] <6> Purging 573440 bytes
+[  132.447587] <7> rfkill: input handler enabled
+[  137.663248] <7> rfkill: input handler disabled
+[  138.922282] <6> Purging 548864 bytes
+[  138.938486] <6> Purging 528384 bytes
+[  140.042044] <6> Purging 524288 bytes
+[  145.812487] <6> Purging 524288 bytes
+[  149.163064] <6> Purging 524288 bytes
+[  149.519710] <6> Purging 524288 bytes
+[  152.743594] <6> Purging 536576 bytes
+[  155.926732] <6> Purging 540672 bytes
+[  155.926913] <6> Purging 524288 bytes
+[  172.590367] <6> Purging 540672 bytes
+[  188.628498] <6> Purging 548864 bytes
+[  188.628755] <6> Purging 524288 bytes
+[  192.698472] <6> Adding 524284k swap on /var/lib/mirrored-swap/emmc-01.swap.  Priority:129 extents:1 across:524284k SS
+[  203.566599] <6> Purging 548864 bytes
+[  204.987965] <6> Adding 524284k swap on /var/lib/mirrored-swap/emmc-02.swap.  Priority:128 extents:2 across:41336812k SS
+[  205.540840] <6> Purging 1499136 bytes
+[  205.679329] <6> Purging 2015232 bytes
+[  205.789873] <6> Purging 532480 bytes
+[  205.798628] <6> Purging 532480 bytes
+[  205.798882] <6> Purging 528384 bytes
+[  205.912894] <6> Purging 4263936 bytes
+[  207.704010] <6> Purging 1347584 bytes
+[  207.790473] <6> Purging 2015232 bytes
+[  207.790882] <6> Purging 532480 bytes
+[  223.273818] <6> Purging 544768 bytes
+[  223.308867] <6> Purging 4263936 bytes
+[  258.852924] <6> Purging 524288 bytes
+[  258.855738] <6> Purging 4722688 bytes
+[  258.855979] <6> Purging 262144 bytes
+[  262.551047] <6> Purging 540672 bytes
+[  276.734008] <6> Purging 561152 bytes
+[  277.631509] <6> Purging 540672 bytes
+[  277.760517] <6> Purging 4526080 bytes
+[  277.760917] <6> Purging 524288 bytes
+[  279.743640] <6> Purging 573440 bytes
+[  290.880588] <6> Purging 565248 bytes
+[  292.432973] <6> Purging 561152 bytes
+[  292.433232] <6> Purging 528384 bytes
+[  292.435394] <6> Purging 4591616 bytes
+[  292.435578] <6> Purging 327680 bytes
+[  294.126559] <6> Purging 65536 bytes
+[  320.118607] <6> Purging 540672 bytes
+[  344.443569] <6> Purging 1196032 bytes
+[  344.444435] <6> Purging 548864 bytes
+[  344.445662] <6> Purging 544768 bytes
+[  344.449057] <6> Purging 4395008 bytes
+[  344.449723] <6> Purging 524288 bytes
+[  344.450512] <6> Purging 524288 bytes
+[  346.964386] <6> Purging 4681728 bytes
+[  346.964856] <6> Purging 544768 bytes
+[  651.203064] <6> Purging 540672 bytes
+[  651.203280] <6> Purging 528384 bytes
+[  651.204616] <6> Purging 4395008 bytes
+[  651.204714] <6> Purging 262144 bytes
+[  652.474252] <6> Purging 65536 bytes
+[  654.523757] <6> Purging 4759552 bytes
+[  654.523926] <6> Purging 196608 bytes
+[  657.116127] <6> Purging 544768 bytes
+[  657.119039] <6> Purging 4329472 bytes
+[  657.119271] <6> Purging 196608 bytes
+[  659.964506] <6> Purging 532480 bytes
+[  659.966845] <6> Purging 4263936 bytes
+[  659.967092] <6> Purging 262144 bytes
+[  661.738732] <6> Purging 4595712 bytes
+[  661.738931] <6> Purging 196608 bytes
+[  664.559518] <6> Purging 528384 bytes
+[  664.564122] <6> Purging 4329472 bytes
+[  664.564492] <6> Purging 262144 bytes
+[  665.912884] <6> Purging 4726784 bytes
+[  665.913171] <6> Purging 196608 bytes
+[  667.489524] <6> display-wake-gu (962): drop_caches: 3
+[  781.023120] <6> Purging 524288 bytes
+[  793.858754] <6> Purging 4784128 bytes
+# kmsg-catch end uptime=892.70

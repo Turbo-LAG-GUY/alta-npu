@@ -15,12 +15,15 @@ so old turns come back only when a question asks for them. Everything else lives
 Why notes and not verbatim turns: the 1.7B copies older answers it sees verbatim (agent tests 2026-11-26).
 Recall thresholds (bge-small, 2026-11-28): related follow-ups 0.62-0.84 with a 0.11-0.32 lead; unrelated 0.41-0.53.
 """
+from contextlib import closing
 import json
 import os
 import re
 import tempfile
 import threading
 import time
+import uuid
+from pathlib import Path
 
 import compaction
 import kb
@@ -31,6 +34,45 @@ RECALL_MIN, RECALL_LEAD = 0.60, 0.08
 SUMMARY_PROMPT = ("Summarize our conversation so far in at most three short sentences for later. Keep the topics, "
                   "key facts, names and numbers. Earlier summary: %s")
 BAD_SUMMARY = re.compile(r"^(i'?m sorry|i cannot|as an ai|i apologi[sz]e)", re.I)
+CHAT_ID = re.compile(r"\d{8}-\d{6}(?:-[0-9a-f]{12})?")
+TURN_FIELDS = ("pack", "kind", "clarify", "above", "prev_q", "note", "display_user",
+               "response_format", "attachment", "certainty", "pack_source")
+SOURCE_FIELDS = ("kind", "title", "ref", "text", "line", "n")
+
+
+def load_chat(chat_id):
+    if not CHAT_ID.fullmatch(chat_id):
+        raise ValueError("Invalid chat ID")
+    with open(os.path.join(CHATS, chat_id + ".json"), encoding="utf-8") as file:
+        chat = json.load(file)
+    if not isinstance(chat, dict) or chat.get("id") != chat_id or not isinstance(chat.get("turns"), list):
+        raise ValueError("Invalid chat file")
+    for turn in chat["turns"]:
+        if (not isinstance(turn, dict) or not isinstance(turn.get("user"), str) or
+                not isinstance(turn.get("reply"), str)):
+            raise ValueError("Invalid saved turn")
+        sources = turn.get("sources", [])
+        if not isinstance(sources, list) or any(
+                not isinstance(source, dict) or
+                any(not isinstance(source.get(key), str) for key in ("kind", "title", "ref"))
+                for source in sources):
+            raise ValueError("Invalid saved sources")
+    return chat
+
+
+def chat_history():
+    entries = []
+    for path in Path(CHATS).glob("*.json"):
+        try:
+            chat = load_chat(path.stem)
+            updated = path.stat().st_mtime
+        except (OSError, ValueError):
+            continue
+        if chat["turns"]:
+            first = chat["turns"][0]
+            title = " ".join((first.get("display_user") or first["user"]).split())
+            entries.append((updated, path.stem, title))
+    return sorted(entries, reverse=True)
 
 
 def first_sentence(text, limit=180):
@@ -45,8 +87,9 @@ class ChatMemory:
     def __init__(self, agent, chat_id=None, store=True):
         self.ag = agent
         self.store = store             # False (tests): nothing written to the knowledge base or to chats/
-        self.id = chat_id or time.strftime("%Y%m%d-%H%M%S")
+        self.id = chat_id or time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:12]
         self.vecs = {}                 # turn index -> unit vector (bge-small)
+        self.restored_count = 0
         self.model_summary = ""        # the model's notes ...
         self.model_upto = 0            # ... covering turns [0, model_upto)
         self.job = None                # background summary thread
@@ -96,11 +139,18 @@ class ChatMemory:
     def recall(self, question, window_from, k=1, min_sim=RECALL_MIN, lead=RECALL_LEAD):
         """earlier turns (before window_from) that the question clearly refers to -> source dicts"""
         # an overview turn ("what have we talked about?") holds every topic: it would win every recall
-        cands = [i for i in range(min(window_from, len(self.ag.turns))) if i in self.vecs and
-                 self.ag.turns[i].get("kind") != "meta"]
+        cands = [i for i in range(min(window_from, len(self.ag.turns)))
+                 if self.ag.turns[i].get("kind") != "meta" and self.ag.turns[i]["reply_ids"] is not None]
         if not cands:
             return []
         try:
+            missing = [i for i in cands if i < self.restored_count and i not in self.vecs]
+            if missing:
+                texts = [self.turn_text(self.ag.turns[i]) for i in missing]
+                self.vecs.update(zip(missing, kb.embed(texts)))
+            cands = [i for i in cands if i in self.vecs]
+            if not cands:
+                return []
             q = kb.embed([question], query=True)[0]
         except Exception:  # noqa: BLE001
             return []
@@ -141,46 +191,61 @@ class ChatMemory:
             if lines else []
 
     # ---- after each turn
-    def turn_done(self, idx):
-        """store the turn (vector, KB, json) in the background; then, if the model writes notes, start that job"""
-        threading.Thread(target=self._store, args=(idx,), daemon=True).start()
+    def turn_text(self, turn):
+        return "Q: %s\nA: %s" % (turn["user"], self.ag.reply_text(turn))
 
-    def _store(self, idx):
-        t = self.ag.turns[idx]
-        text = "Q: %s\nA: %s" % (t["user"], self.ag.reply_text(t))
+    def turn_done(self, idx):
+        """Save the transcript before returning the reply. Keep indexing off the critical path."""
+        turn = self.ag.turns[idx]
+        reply = self.ag.reply_text(turn)
+        saved = self.save()
+        threading.Thread(target=self._store, args=(idx, turn["user"], reply), daemon=True).start()
+        return saved
+
+    def _store(self, idx, user, reply):
         try:
-            self.vecs[idx] = kb.embed([text])[0]
+            self.vecs[idx] = kb.embed(["Q: %s\nA: %s" % (user, reply)])[0]
         except Exception:  # noqa: BLE001
             pass
         self.ag.release_models()                     # this embedding restarted the model: free it again if short
         if not self.store:
             return
         try:
-            db = kb.connect()
-            kb.add_text(db, "chat://%s/%d" % (self.id, idx + 1), "User: %s\n\nAssistant: %s" % (
-                t["user"], self.ag.reply_text(t)), tier=0)
-            db.commit()
-            db.close()
+            with closing(kb.connect()) as db, db:
+                kb.add_text(db, "chat://%s/%d" % (self.id, idx + 1),
+                            "User: %s\n\nAssistant: %s" % (user, reply), tier=0)
         except Exception:  # noqa: BLE001
             pass
-        self.save()
 
     def save(self):
         if not self.store:
-            return
+            return True
+        tmp = None
         try:
             os.makedirs(CHATS, mode=0o700, exist_ok=True)
+            turns = []
+            for turn in self.ag.turns:
+                if turn["reply_ids"] is None:
+                    continue
+                row = {key: turn[key] for key in TURN_FIELDS if key in turn}
+                sources = [{key: source[key] for key in SOURCE_FIELDS if key in source}
+                           for source in turn.get("saved_sources", turn["sources"])]
+                row.update(user=turn["user"], reply=self.ag.reply_text(turn), sources=sources)
+                turns.append(row)
             d = dict(id=self.id, created=self.created, summary=self.model_summary, summary_upto=self.model_upto,
-                     pinned=self.pinned,
-                     turns=[dict(user=t["user"], reply=self.ag.reply_text(t), pack=t.get("pack"),
-                                 sources=[dict(kind=s["kind"], title=s["title"], ref=s.get("ref", ""))
-                                          for s in t["sources"]]) for t in self.ag.turns])
-            tmp = os.path.join(CHATS, self.id + ".json.tmp")
-            with open(tmp, "w") as f:
-                json.dump(d, f, indent=1)
+                     pinned=self.pinned, system=self.ag.system, turns=turns)
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=CHATS, delete=False) as f:
+                tmp = f.name
+                json.dump(d, f, indent=1, ensure_ascii=False)
             os.replace(tmp, os.path.join(CHATS, self.id + ".json"))
-        except OSError:
-            pass
+            return True
+        except (OSError, ValueError, TypeError):
+            if tmp is not None:
+                try:
+                    Path(tmp).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            return False
 
     # ---- the model's notes, in idle time
     def start_summary(self, last_ids, reply_ids):

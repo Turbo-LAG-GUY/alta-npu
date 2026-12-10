@@ -1,0 +1,16 @@
+label: CHAT-1p7b
+cmd: /home/jordan/Documents/AI_Projects/npu-llm/bin/jb_prefill-sram --npu --serve /run/user/1000/alta-chat/engine.sock --slots 1024,640 --kv-dir /home/jordan/Documents/AI_Projects/alta-chat-data/kvcache --readout zero --pair --lora /home/jordan/Documents/AI_Projects/npu-llm/models/jb/lora/planner-qv-r8-v2.jba@1 --probe /home/jordan/Documents/AI_Projects/npu-llm/models/jb/probe/topic-l16.jba --probe-log /home/jordan/Documents/AI_Projects/alta-chat-data/probe-log/features.plog --probe-log-max-gb 16 --max-s 10800 /home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4 /home/jordan/Documents/AI_Projects/npu-llm/models/jb/aux-1p7b/model.jba
+cwd: /home/jordan/alta-npu
+start: 2026-12-04T18:16:36-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 1741
+deadline_s: 12600
+journal_cursor: s=6b69447fd2f54596865bd5d10efe27ca;i=1d777b;b=a7c187cdca414631ab6d64497d09d347;m=2d28873a7;t=661d711402eae;x=ba4bbb2d4a228ed0
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=416 pool_allocs=26 npu_claims=0 npu_reserved_kib=0
+ETNA_ML_EXACT_BO=1
+ETNA_ML_CACHED_COEFFS=1
+ETNA_ML_SHARE_TENSORS=1
+ETNA_ML_V7_TILE_FIT=262144
+ETNA_ML_KEEP_IMAGE_CACHE=1

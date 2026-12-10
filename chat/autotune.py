@@ -42,8 +42,8 @@ MODEL_ADJ = {"135M": dict(temp=-0.05, rep_pen=0.05)}
 CREATIVE = re.compile(r"\b(poems?|poetry|haikus?|limericks?|sonnets?|stor(y|ies)|tales?|jokes?|riddles?|songs?|lyrics|"
                       r"raps?|slogans?|taglines?|brainstorm|ideas? for|names? for|imagine|pretend|role-?play|fiction|"
                       r"creative|fun facts?)\b", re.I)
-CODE = re.compile(r"```|\b(code|script|function|regexp?|regular expression|bash|shell (command|script)|python|c\+\+|"
-                  r"c#|javascript|typescript|rust|golang|sql|snippet|one-?liner|compile[sd]?|syntax|makefile|"
+CODE = re.compile(r"```|\bc(?:\+\+|#)(?!\w)|\b(code|script|function|regexp?|regular expression|bash|shell (command|script)|python|"
+                  r"javascript|typescript|rust|golang|sql|snippet|one-?liner|compile[sd]?|syntax|makefile|"
                   r"systemd unit)\b", re.I)
 BRIEF = re.compile(r"\b(brief(ly)?|short(ly)?|quick(ly)?|in (one|a|1) (sentence|line|word)|tl;?dr|concise(ly)?|"
                    r"yes or no|just the)\b", re.I)
