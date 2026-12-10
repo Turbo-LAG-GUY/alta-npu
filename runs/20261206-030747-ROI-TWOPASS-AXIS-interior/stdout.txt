@@ -1,0 +1,17 @@
+pattern 0 bin 0 got 26 expected 26
+pattern 0 bin 1 got 28 expected 28
+pattern 0 bin 2 got 42 expected 42
+pattern 0 bin 3 got 44 expected 44
+pattern 1 bin 0 got 231 expected 231
+pattern 1 bin 1 got 229 expected 229
+pattern 1 bin 2 got 215 expected 215
+pattern 1 bin 3 got 213 expected 213
+pattern 2 bin 0 got 247 expected 247
+pattern 2 bin 1 got 224 expected 224
+pattern 2 bin 2 got 242 expected 242
+pattern 2 bin 3 got 233 expected 233
+pattern 3 bin 0 got 207 expected 207
+pattern 3 bin 1 got 207 expected 207
+pattern 3 bin 2 got 207 expected 207
+pattern 3 bin 3 got 207 expected 207
+two TP submissions per ROI, CPU combines row maxima; failures=0

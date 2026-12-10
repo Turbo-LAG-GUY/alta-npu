@@ -1,0 +1,7 @@
+sram gpu rows=16 frames=5 produce median_ms=6.040 p95_ms=21.777
+sram gpu rows=16 frames=5 blend median_ms=7.063 p95_ms=23.696
+sram gpu rows=16 frames=5 verify median_ms=4.821 p95_ms=17.974
+sram gpu rows=16 frames=5 total median_ms=19.621 p95_ms=67.294
+device: Mali-G52 MC2
+import: buffer needs 122880 bytes (types 0x3), dma-buf types 0x3
+import: buffer needs 61440 bytes (types 0x3), dma-buf types 0x3

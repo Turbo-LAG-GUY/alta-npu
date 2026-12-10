@@ -65,7 +65,7 @@ chmod +x "$B"/*
 mkdir -p "$T/hs"; cp "$T/state/state.json" "$T/hs/state.json"
 printf 'PAUSE_UNITS="alta-kb-index.service alta-kb-embed-bg.service"\nNOTIFY_HOLD_S=1\n' > "$T/conf"
 echo danger > "$T/hs/level"                       # still in danger when the hold ends
-hook() { PATH=$B:$PATH MEMWATCH_CONF=$T/conf MEMWATCH_DATA=$T/hd bash "$H/on-level" "$@"; }
+hook() { XDG_CONFIG_HOME=$T/config PATH=$B:$PATH MEMWATCH_CONF=$T/conf MEMWATCH_DATA=$T/hd bash "$H/on-level" "$@"; }
 hook danger watch 0.9 "$T/hs/state.json"; sleep 1.6
 check "froze the running kb indexer" grep -q 'systemctl --user freeze alta-kb-index.service' "$T/calls"
 check "skipped the stopped embedder" bash -c "! grep -q 'freeze alta-kb-embed-bg' '$T/calls'"
@@ -85,6 +85,16 @@ rm -f "$T/hs/last_notify"; : > "$T/calls"; echo watch > "$T/hs/level"   # a blip
 hook danger watch 0.9 "$T/hs/state.json"; sleep 1.6
 check "no notification for a blip shorter than NOTIFY_HOLD_S" bash -c "! grep -q notify-send '$T/calls'"
 check "the blip still paused the helpers" grep -q 'freeze alta-kb-index.service' "$T/calls"
+
+echo danger > "$T/hs/level"; : > "$T/calls"
+hook danger watch 0.9 "$T/hs/state.json"
+mkdir -p "$T/config/alta-memwatch"
+touch "$T/config/alta-memwatch/notifications-muted"; sleep 1.6
+check "mute suppresses a pending popup" bash -c "! grep -q notify-send '$T/calls'"
+check "mute preserves notification cooldown" test ! -e "$T/hs/last_notify"
+rm "$T/config/alta-memwatch/notifications-muted"
+hook danger watch 0.9 "$T/hs/state.json"; sleep 1.6
+check "unmute restores popups" grep -q notify-send "$T/calls"
 
 echo "4. status and preflight"
 UP=$(cut -d' ' -f1 /proc/uptime)

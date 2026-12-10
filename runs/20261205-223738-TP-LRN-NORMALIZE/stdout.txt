@@ -1,0 +1,17 @@
+output[0]=0 expected=0
+output[1]=2 expected=1
+output[2]=4 expected=2
+output[3]=8 expected=4
+output[4]=10 expected=4
+output[5]=12 expected=4
+output[6]=16 expected=5
+output[7]=20 expected=6
+output[8]=22 expected=6
+output[9]=24 expected=5
+output[10]=28 expected=4
+output[11]=32 expected=6
+output[12]=36 expected=9
+output[13]=40 expected=8
+output[14]=48 expected=8
+output[15]=64 expected=12
+mode=lrn-normalize elements=16 mismatched=15 tail_changed=0

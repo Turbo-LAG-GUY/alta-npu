@@ -69,3 +69,6 @@ __pycache__/
 /research/axi-sram-consumers/tools/readout_model
 /research/axi-sram-consumers/tools/sram_tier_bench
 /research/axi-sram-consumers/gpu-counters/mali_prof
+
+# devcoredumps over GitHub's 100 MB file limit: committed as .bin.xz, the raw dump stays on the board
+/incidents/devcoredumps/28aa63fe-up41639-devcd1.bin

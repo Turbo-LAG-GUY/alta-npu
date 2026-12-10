@@ -1,0 +1,14 @@
+label: cache-perceptron
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python alta-filecache/predictor-test/run.py --npu
+cwd: /home/jordan/Documents/AI_Projects
+start: 2026-12-04T02:38:50-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 2154
+deadline_s: 120
+journal_cursor: s=62ae889a37014344a58b71803d759015;i=1cea10;b=d12891e51aa74a7db02e133b09e47636;m=32401453;t=661c9f7508aa5;x=bf928faf32f368f4
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=400 pool_allocs=25 npu_claims=0 npu_reserved_kib=0
+end: 2026-12-04T02:38:55-05:00  rc: 0  wall_s: 5
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0

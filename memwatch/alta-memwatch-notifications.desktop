@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Memory Watch Notifications
+Comment=Mute or unmute memory pressure alerts
+Exec=/bin/sh -c "cd && exec bash alta-npu/memwatch/notifications"
+Icon=preferences-system-notifications
+Terminal=false
+Categories=Settings;System;

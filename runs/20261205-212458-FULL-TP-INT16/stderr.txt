@@ -1,0 +1,32 @@
+Teflon delegate: loaded etnaviv driver
+idx type            ver support     inputs
+================================================================================================
+  0 TRANSPOSE       v5  supported   in: 0(i16) 1(i32) out: 2(i16)
+
+teflon: compiling graph: 3 tensors 1 operations
+idx scale     zp has_data size        
+=======================================
+  0 0.125000   0 no       1x8x4x4
+  1 0.000000   0 yes      1x1x1x4
+  2 0.125000   0 no       1x4x8x4
+
+idx type            inputs               outputs             
+==========================================================================
+  0 TRANSPOSE       0,1                  2                   
+
+operation 19 input tensor 0 layouts 1 1.
+type 19 i 0 tensor 2 layout 2 == 2
+created resource 0xecddd90 for tensor 0 with size 256
+Ensuring all output tensors have their memory backing.
+created resource 0xecdde80 for tensor 2 with size 256
+
+dumping intermediate graph: 1 operations
+
+idx type  in out  operation type-specific
+================================================================================================
+  0 TP     0   2
+
+int16 transpose: one TP core
+teflon: compiled graph, took 1 ms
+Running the NN job took 0 ms.
+teflon: invoked graph, took 0 ms

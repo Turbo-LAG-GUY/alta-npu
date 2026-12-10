@@ -1,0 +1,14 @@
+label: AA-NATIVE1080
+cmd: bash /tmp/alta-aa-1080.sh
+cwd: /home/jordan/Documents/AI_Projects
+start: 2026-12-06T13:35:31-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 2233
+deadline_s: 120
+journal_cursor: s=a4c5f046c0a34f1a8de20186391df31f;i=1f4054;b=f43c2e4674bc4041811a47db5410d4b0;m=2798d21c;t=661fb5fa9a8d1;x=71d3304e67cf5556
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0
+end: 2026-12-06T13:35:38-05:00  rc: 0  wall_s: 7
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0

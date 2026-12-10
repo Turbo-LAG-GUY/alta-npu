@@ -1,0 +1,14 @@
+label: NATIVE-720P-TEMPORAL
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python -I /home/jordan/Documents/AI_Projects/msaa-bench/native_temporal.py --delegate /home/jordan/Documents/AI_Projects/mesa-strips/build/src/gallium/targets/teflon/libteflon.so.231ab7b4-columns-auto-cached
+cwd: /home/jordan/Documents/AI_Projects
+start: 2026-12-05T20:08:12-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 1838
+deadline_s: 90
+journal_cursor: s=397744217f78406582c920395b296e48;i=1e5fff;b=695b4d61a89347dfa2111e0e408ed5a5;m=ef43d1940;t=661ecbbfbd8eb;x=d11edc128f5a7e14
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0
+end: 2026-12-05T20:08:15-05:00  rc: 0  wall_s: 3
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0

@@ -1,0 +1,32 @@
+Teflon delegate: loaded etnaviv driver
+idx type            ver support     inputs
+================================================================================================
+  0 MAXPOOL         v1  supported   in: 0(u8) out: 1(u8)
+
+teflon: compiling graph: 2 tensors 1 operations
+idx scale     zp has_data size        
+=======================================
+  0 0.125000  7f no       1x16x63x1
+  1 0.125000  7f no       1x15x62x1
+
+idx type            inputs               outputs             
+==========================================================================
+  0 POOL            0                    1                   
+
+operation 2 input tensor 0 layouts 1 1.
+Copying layout to output tensor 1.
+type 2 i 0 tensor 1 layout 1 == 1
+created resource 0x26ccaf30 for tensor 0 with size 1008
+Ensuring all output tensors have their memory backing.
+created resource 0x26ccb910 for tensor 1 with size 930
+
+dumping intermediate graph: 1 operations
+
+idx type  in out  operation type-specific
+================================================================================================
+  0 TP     0   1
+
+maxpool: 63x16, one TP core
+teflon: compiled graph, took 0 ms
+Running the NN job took 1 ms.
+teflon: invoked graph, took 1 ms

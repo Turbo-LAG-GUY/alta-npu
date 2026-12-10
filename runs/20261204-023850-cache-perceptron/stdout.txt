@@ -1,0 +1,16 @@
+lookups
+4284 page accesses; 2142 held out; 7,566,840 held-out bytes
+exact         5,754,880 hit bytes (76.05%),  1,811,960 fill bytes
+contained     7,022,072 hit bytes (92.80%),    544,768 fill bytes
+two-bit       7,144,952 hit bytes (94.42%),     57,344 fill bytes
+perceptron    7,132,664 hit bytes (94.26%),     86,016 fill bytes
+current kernel, warm pread replay: 8.75 us/page access
+delegate: 2142 decisions matched; median set/invoke/get 124.7 us/64
+mixed
+8904 page accesses; 4452 held out; 17,112,516 held-out bytes
+exact         5,435,392 hit bytes (31.76%), 11,677,124 fill bytes
+contained     6,585,096 hit bytes (38.48%), 10,527,420 fill bytes
+two-bit       9,485,764 hit bytes (55.43%),      4,096 fill bytes
+perceptron    7,109,484 hit bytes (41.55%),  8,917,592 fill bytes
+current kernel, warm pread replay: 7.78 us/page access
+delegate: 4452 decisions matched; median set/invoke/get 191.6 us/64

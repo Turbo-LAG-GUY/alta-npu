@@ -1,0 +1,23 @@
+# npu-observe start 2026-12-05T22:55:20-05:00 duration=300s interval=1s
+22:55:20 up=74293.17 npu=active active_ms=74280937 npu_irqs=193 cma_free_kb=380 memavail_mb=2005 temps_c=cpu:41,ddr:45
+22:55:21 up=74294.45 npu=active active_ms=74282219 npu_irqs=193 cma_free_kb=28 memavail_mb=1992 temps_c=cpu:41,ddr:44
+22:55:22 up=74295.70 npu=active active_ms=74283461 npu_irqs=193 cma_free_kb=28 memavail_mb=1991 temps_c=cpu:39,ddr:42
+22:55:23 up=74296.81 npu=active active_ms=74284573 npu_irqs=193 cma_free_kb=28 memavail_mb=1989 temps_c=cpu:39,ddr:43
+22:55:25 up=74297.92 npu=active active_ms=74285684 npu_irqs=193 cma_free_kb=28 memavail_mb=1987 temps_c=cpu:39,ddr:42
+22:55:26 up=74299.05 npu=active active_ms=74286806 npu_irqs=193 cma_free_kb=20 memavail_mb=2000 temps_c=cpu:42,ddr:45
+22:55:27 up=74300.21 npu=active active_ms=74287969 npu_irqs=193 cma_free_kb=332 memavail_mb=1997 temps_c=cpu:44,ddr:48
+22:55:28 up=74301.30 npu=active active_ms=74289076 npu_irqs=193 cma_free_kb=0 memavail_mb=1992 temps_c=cpu:46,ddr:49
+22:55:29 up=74302.47 npu=active active_ms=74290230 npu_irqs=193 cma_free_kb=20 memavail_mb=1957 temps_c=cpu:49,ddr:51
+22:55:30 up=74303.60 npu=active active_ms=74291363 npu_irqs=193 cma_free_kb=48 memavail_mb=1961 temps_c=cpu:48,ddr:49
+22:55:31 up=74304.69 npu=active active_ms=74292450 npu_irqs=193 cma_free_kb=2640 memavail_mb=1956 temps_c=cpu:46,ddr:50
+22:55:32 up=74305.79 npu=active active_ms=74293556 npu_irqs=193 cma_free_kb=5112 memavail_mb=1937 temps_c=cpu:45,ddr:49
+22:55:34 up=74306.93 npu=active active_ms=74294688 npu_irqs=208 cma_free_kb=112 memavail_mb=1964 temps_c=cpu:44,ddr:47
+22:55:35 up=74308.08 npu=active active_ms=74295838 npu_irqs=208 cma_free_kb=112 memavail_mb=1946 temps_c=cpu:47,ddr:48
+22:55:36 up=74309.20 npu=active active_ms=74296958 npu_irqs=208 cma_free_kb=1376 memavail_mb=1974 temps_c=cpu:46,ddr:49
+22:55:37 up=74310.33 npu=active active_ms=74298088 npu_irqs=208 cma_free_kb=1376 memavail_mb=1976 temps_c=cpu:44,ddr:48
+22:55:38 up=74311.46 npu=active active_ms=74299219 npu_irqs=208 cma_free_kb=1376 memavail_mb=1975 temps_c=cpu:42,ddr:46
+22:55:39 up=74312.68 npu=active active_ms=74300448 npu_irqs=208 cma_free_kb=2092 memavail_mb=1961 temps_c=cpu:44,ddr:47
+22:55:40 up=74313.81 npu=active active_ms=74301572 npu_irqs=208 cma_free_kb=84 memavail_mb=1987 temps_c=cpu:41,ddr:44
+22:55:42 up=74315.02 npu=active active_ms=74302781 npu_irqs=208 cma_free_kb=84 memavail_mb=1988 temps_c=cpu:41,ddr:45
+22:55:43 up=74316.12 npu=active active_ms=74303891 npu_irqs=208 cma_free_kb=84 memavail_mb=1986 temps_c=cpu:44,ddr:48
+22:55:44 up=74317.41 npu=active active_ms=74305171 npu_irqs=208 cma_free_kb=84 memavail_mb=1986 temps_c=cpu:41,ddr:44

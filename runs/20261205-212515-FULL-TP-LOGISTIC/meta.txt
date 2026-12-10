@@ -1,0 +1,18 @@
+label: FULL-TP-LOGISTIC
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python -I /home/jordan/Documents/AI_Projects/npu-shader/teflon_check.py -m /home/jordan/Documents/AI_Projects/mesa-compute/src/gallium/targets/teflon/tests/models/movenetlightning/086.tflite -r /tmp/alta-logistic-reference.npz -e /home/jordan/Documents/AI_Projects/mesa-upstream-fixes/build/src/gallium/targets/teflon/libteflon.so -n 1 --cpu-mean-limit 0
+cwd: /home/jordan/alta-npu
+start: 2026-12-05T21:25:15-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 1821
+deadline_s: 20
+journal_cursor: s=397744217f78406582c920395b296e48;i=1e60c9;b=695b4d61a89347dfa2111e0e408ed5a5;m=ff95f1e3e;t=661edc11ddde8;x=1fa11db92ccd487
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0
+ETNA_MESA_DEBUG=ml_msgs
+TEFLON_DEBUG=verbose
+ETNA_ML_AXI_SRAM=0
+ETNA_ML_DISK_CACHE=0
+end: 2026-12-05T21:25:17-05:00  rc: 0  wall_s: 2
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0

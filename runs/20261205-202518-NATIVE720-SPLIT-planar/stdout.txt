@@ -1,0 +1,7 @@
+layout=planar model_sha256=ed7b32494dd4d0bf77431aaadafb592771ca34a20f7d663a129f6385551b7a83
+delegate=/home/jordan/Documents/AI_Projects/mesa-strips/build/src/gallium/targets/teflon/libteflon.so.231ab7b4-columns-auto-cached sha256=231ab7b4ade2c470b122cc9b6d2951ecc4a4bb34e1d5879fa85a65dc38ee9a1f
+set median_ms=1.759 p95_ms=3.449
+invoke median_ms=6.803 p95_ms=11.270
+get median_ms=0.941 p95_ms=1.685
+total median_ms=9.817 p95_ms=15.561
+1280x720 RGB, 60 timed frames, max error 0.5/255

@@ -1,0 +1,6 @@
+descriptor variant=vertical
+mode=interior fenced_submits=45 guard_bytes_checked=4092 per submit
+bin 0 input byte offsets: 9 10
+bin 1 input byte offsets: 11 12
+bin 2 input byte offsets: 25 26
+bin 3 input byte offsets: 27 28

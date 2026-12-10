@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# This flag is checked again when a pending notification's hold period ends.
+set -eu
+dir=${XDG_CONFIG_HOME:-$HOME/.config}/alta-memwatch
+flag=$dir/notifications-muted
+if [[ -e $flag ]]; then
+  action=Unmute
+  state=muted
+else
+  action=Mute
+  state=enabled
+fi
+if zenity --question --title="Memory Watch Notifications" --text="Memory Watch notifications are $state." \
+    --ok-label="$action" --cancel-label="Close"; then
+  if [[ $action == Mute ]]; then
+    mkdir -p -- "$dir" && touch -- "$flag" && exit 0
+  else
+    rm -f -- "$flag" && exit 0
+  fi
+  zenity --error --text="Could not save the Memory Watch notification preference."
+  exit 1
+fi

@@ -1,0 +1,14 @@
+label: ROI-TWOPASS-origin
+cmd: /tmp/alta-roitwo/roi origin
+cwd: /home/jordan/Documents/AI_Projects
+start: 2026-12-06T03:07:02-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 2162
+deadline_s: 30
+journal_cursor: s=145260a017604546b7b542099b77ed87;i=1f1754;b=a173f41ed7774c6ea4a77923ca86cc63;m=50ebd54e;t=661f272e09d58;x=9dae63d47de1c6cd
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=496 pool_allocs=31 npu_claims=0 npu_reserved_kib=0
+end: 2026-12-06T03:07:04-05:00  rc: 1  wall_s: 2
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=496 pool_allocs=31 npu_claims=0 npu_reserved_kib=0

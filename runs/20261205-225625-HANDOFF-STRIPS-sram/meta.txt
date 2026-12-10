@@ -1,0 +1,15 @@
+label: HANDOFF-STRIPS-sram
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python -I /home/jordan/Documents/AI_Projects/msaa-bench/handoff/run.py /tmp/alta-handoff-build sram --rows 16 --frames 5
+cwd: /home/jordan/Documents/AI_Projects
+start: 2026-12-05T22:56:25-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 1984
+deadline_s: 120
+journal_cursor: s=397744217f78406582c920395b296e48;i=1eee55;b=695b4d61a89347dfa2111e0e408ed5a5;m=112ae21333;t=661eef2a0d2df;x=7afacb88fed7c0eb
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0
+ETNA_ML_AXI_SRAM=0
+end: 2026-12-05T22:56:27-05:00  rc: 1  wall_s: 2
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=496 pool_allocs=31 npu_claims=0 npu_reserved_kib=0

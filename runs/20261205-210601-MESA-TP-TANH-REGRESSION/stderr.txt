@@ -1,0 +1,32 @@
+Teflon delegate: loaded etnaviv driver
+idx type            ver support     inputs
+================================================================================================
+  0 TANH            v2  supported   in: 0(i8) out: 1(i8)
+
+teflon: compiling graph: 2 tensors 1 operations
+idx scale     zp has_data size        
+=======================================
+  0 0.005000 ffffffef no       1x4x64x1
+  1 0.007812   0 no       1x4x64x1
+
+idx type            inputs               outputs             
+==========================================================================
+  0 TANH            0                    1                   
+
+operation 15 input tensor 0 layouts 1 1.
+Copying layout to output tensor 1.
+type 15 i 0 tensor 1 layout 1 == 1
+created resource 0x192434d0 for tensor 0 with size 256
+Ensuring all output tensors have their memory backing.
+created resource 0x192435c0 for tensor 1 with size 256
+
+dumping intermediate graph: 1 operations
+
+idx type  in out  operation type-specific
+================================================================================================
+  0 TP     0   1
+
+tanh: input_width 4 tp_cores_used 1
+teflon: compiled graph, took 1 ms
+Running the NN job took 0 ms.
+teflon: invoked graph, took 1 ms

@@ -1,0 +1,32 @@
+Teflon delegate: loaded etnaviv driver
+idx type            ver support     inputs
+================================================================================================
+  0 ABS             v2  supported   in: 0(i8) out: 1(i8)
+
+teflon: compiling graph: 2 tensors 1 operations
+idx scale     zp has_data size        
+=======================================
+  0 0.125000   0 no       1x48x48x1
+  1 0.125000   0 no       1x48x48x1
+
+idx type            inputs               outputs             
+==========================================================================
+  0 ABS             0                    1                   
+
+operation 9 input tensor 0 layouts 1 1.
+Copying layout to output tensor 1.
+type 9 i 0 tensor 1 layout 1 == 1
+created resource 0x2a9ccd50 for tensor 0 with size 2304
+Ensuring all output tensors have their memory backing.
+created resource 0x2a9cce30 for tensor 1 with size 2304
+
+dumping intermediate graph: 1 operations
+
+idx type  in out  operation type-specific
+================================================================================================
+  0 TP     0   1
+
+absolute: input_width 48 tp_cores_used 4
+teflon: compiled graph, took 0 ms
+Running the NN job took 0 ms.
+teflon: invoked graph, took 0 ms

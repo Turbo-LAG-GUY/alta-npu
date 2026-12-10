@@ -1,0 +1,11 @@
+ddr gpu rows=720 frames=12 produce median_ms=1.641 p95_ms=2.947
+ddr gpu rows=720 frames=12 blend median_ms=2.212 p95_ms=4.768
+ddr gpu rows=720 frames=12 verify median_ms=1.626 p95_ms=2.532
+ddr gpu rows=720 frames=12 total median_ms=6.210 p95_ms=9.006
+ddr npu rows=720 frames=12 produce median_ms=1.842 p95_ms=3.227
+ddr npu rows=720 frames=12 blend median_ms=1.694 p95_ms=2.937
+ddr npu rows=720 frames=12 verify median_ms=2.417 p95_ms=3.361
+ddr npu rows=720 frames=12 total median_ms=6.706 p95_ms=7.814
+device: Mali-G52 MC2
+import: buffer needs 5529600 bytes (types 0x3), dma-buf types 0x3
+import: buffer needs 2764800 bytes (types 0x3), dma-buf types 0x3

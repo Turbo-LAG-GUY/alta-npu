@@ -62,6 +62,7 @@ case $NEW in
         lvl=$(cat "$ST/level" 2>/dev/null)
         case $lvl in danger|thrashing) ;; *) exit 0 ;; esac       # cleared by itself: no notification
         exec 9> "$ST/.notify.lock"; flock -n 9 || exit 0           # two holds ending together: one notification
+        [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/alta-memwatch/notifications-muted" ] || exit 0
         last=$(cat "$ST/last_notify" 2>/dev/null || echo -100000)
         [ $(( $(up) - last )) -ge "$NOTIFY_GAP_S" ] || exit 0
         up > "$ST/last_notify"

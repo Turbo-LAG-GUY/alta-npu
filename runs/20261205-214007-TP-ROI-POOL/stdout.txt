@@ -1,0 +1,5 @@
+output[0]=60 expected=13
+output[1]=60 expected=15
+output[2]=60 expected=21
+output[3]=60 expected=23
+mode=roi elements=4 mismatched=4 tail_changed=0

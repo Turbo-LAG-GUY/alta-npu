@@ -1,0 +1,17 @@
+output[0]=0 expected=0
+output[1]=1 expected=1
+output[2]=7 expected=7
+output[3]=15 expected=15
+output[4]=16 expected=16
+output[5]=31 expected=31
+output[6]=32 expected=32
+output[7]=63 expected=63
+output[8]=64 expected=64
+output[9]=95 expected=95
+output[10]=127 expected=127
+output[11]=128 expected=128
+output[12]=191 expected=191
+output[13]=223 expected=223
+output[14]=254 expected=254
+output[15]=255 expected=255
+mode=lrn-identity elements=16 mismatched=0 tail_changed=0

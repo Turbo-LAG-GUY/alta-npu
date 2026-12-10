@@ -1,6 +1,6 @@
 # What each part of the Alta (Amlogic A311D) can do: capability matrix
 
-Current state as of 2026-12-03 (boot c27bdf87), compiled from RESULTS.md, the run folders, the incident folders and
+Matrix compiled on 2026-12-03 (boot c27bdf87), with TP and counter results added on 2026-12-05. Compiled from RESULTS.md, the run folders, the incident folders and
 the design notes. Older handoffs mix "not run yet" with later results; where they disagree, this file and the
 newer record win, and the board wins over both.
 
@@ -36,8 +36,11 @@ moves) and one programmable shader core (FP32 compute). They are separate paths 
 | Feature | Status | Numbers and evidence |
 |---|---|---|
 | Layout transposes (NHWC <-> channel planes) | **Proven** | ~41 ms each way at 112x112x256; the shader core does the same in 13-15 ms (step 6, 2026-11-13) |
-| Lookup-table activations (PWL LUT: 1024 entries x 16, e.g. sigmoid/tanh) | **Unknown**: listed by the hardware database, never enabled | Mesa's TP code has the `alu_pwl_*` fields but always writes 0 (etnaviv_ml_tp.c). Hardware probe 2026-12-03. |
-| LRN, ROI pooling, max pooling stride 1, real int16 (`TP_LRN`, `TP_ROI_POOLING`, `TP_MAX_POOLING_STRIDE1`, `TP_REAL_INT16`) | **Unknown**: listed by the hardware database, no driver uses them | Hardware probe 2026-12-03 |
+| Lookup-table activations (PWL LUT: 1024 × 16-bit entries) | **Proven** for int8 logistic, ReLU and absolute value on Alta. **Proven** for int8 tanh in the local mesa-upstream-fixes build. | Each single-op test ran on 4 TP cores at 48×48×1 with all 2,304 outputs matching the CPU, covering all 256 int8 inputs. [Logistic](runs/20261205-202619-TP-PWL-LOGISTIC) 3.02 ms, [ReLU](runs/20261205-203032-TP-PWL-RELU) 0.66 ms, [absolute value](runs/20261205-203044-TP-PWL-ABS) 0.38 ms for one invoke each. Tanh matched all 2,560 CPU outputs across a [four-core symmetric case](runs/20261205-203541-TP-PWL-TANH) and a [one-core affine case](runs/20261205-203715-TP-PWL-TANH-AFFINE). |
+| Local response normalization (`TP_LRN`) | **Partial hardware result** | Guarded uint8 same-map probes matched all 16 CPU values with constant LUTs for identity and ×0.5. The nonzero-alpha 3×3 case returned its input and missed 15/16 values. [Run evidence](research/tp-evis/README.md) |
+| ROI pooling (`TP_ROI_POOLING`) | **Unknown** on this board | Two guarded descriptor tests completed and preserved the output guard. Both missed all four max-pool reference values. [Run evidence](research/tp-evis/README.md) |
+| Max pooling, stride 1 (`TP_MAX_POOLING_STRIDE1`) | **Proven** for single-channel uint8 2×2 VALID pooling | A standalone TP job matched all 21 CPU values. The local Mesa path matched all 951 outputs across two Teflon tests. The fused-activation case fell back to the CPU and matched. [Results](RESULTS.md) |
+| Signed int16 (`TP_REAL_INT16`) | **Proven** for a standalone TP transpose and signed NHWC-to-NCHW transpose through local Teflon | Both matched 128/128 values, including both signed endpoints. The reverse permutation fell back to CPU. [Standalone](runs/20261205-210044-TP-INT16-TRANSPOSE), [Teflon](runs/20261205-211445-MESA-TP-INT16-TRANSPOSE) |
 
 ### Shader core (one core, 256 threads, compute only)
 
@@ -54,7 +57,7 @@ moves) and one programmable shader core (FP32 compute). They are separate paths 
 | Teflon ops on the shader core (`ETNA_ML_SHADER=transpose,softmax,avgpool,mean,eltwise`) | **Proven** in the port tree | MobileNet in one submit 6.77 vs 7.54 ms; int8 layernorm exact but 5.4 ms vs CPU 0.9 ms |
 | FP32 training (MLP forward + backward + SGD) | **Proven** 2026-12-03 (TRN-LADDER 7/7, TRN2 2/2) | MLP 128-64-8, 2048 SGD steps as 7 GEMM grids each, bit-identical to a CPU mirror with the core's rounding. 1.43-1.49 ms per step vs the same C code on one A73 0.39 ms, one A53 1.50 ms; the two big GEMMs run at ~1 GFLOPS (load-bound) (training/README.md) |
 | Atomics, fp16 arithmetic | **Unknown** | |
-| EVIS vision instructions (EVIS + `EVIS_VX2`): integer dot products (DP32), IADD, filter, box filter, abs-diff, bit-replace, CORDIC | **Unknown**: listed by the hardware database, never used | minor_features5 EVIS = 1, and none of the EVIS_NO_* bits in minor_features7/8 are set, so the full set is listed. Mesa only defines the bits (common.xml.h), and its compiler doesn't emit these instructions. The integer dot products could make int8 work on the shader core much faster than the FP32 path. Hardware probe 2026-12-03. |
+| EVIS vision instructions (EVIS + `EVIS_VX2`): integer dot products (DP32), IADD, filter, box filter, abs-diff, bit-replace, CORDIC | **Unknown**: listed by the hardware database, never used | The [Linux HWDB entry](https://codebrowser.dev/linux/linux/drivers/gpu/drm/etnaviv/etnaviv_hwdb.c.html#228) sets EVIS in word 5 and EVIS_VX2 in word 10. The named EVIS disable bits are clear in words 7 and 8. The SDK disassembler identifies `vx_dp32x1` at EVIS sub-opcode `0x12` under opcode `0x45`. DP32 still needs a verified operand and uniform payload for a board test. [SDK evidence](research/tp-evis/README.md). |
 
 ### LLM engine (own job builder, NN cores + CPU)
 
@@ -64,15 +67,15 @@ moves) and one programmable shader core (FP32 compute). They are separate paths 
 | Decode on the CPU from the NPU's own weight buffers | **Proven** | 2.94 tok/s, no second weight copy (prefill5) |
 | One token on the NPU vs the CPU | Closed: the memory bus is the limit (NPU + CPU together 7.1-7.4 GB/s vs CPU alone 6.7) | llm/DESIGN.md L3c |
 
-### Other NPU hardware (hardware probe 2026-12-03, read-only, no NPU jobs)
+### Other NPU hardware
 
 | Item | Status | Numbers and evidence |
 |---|---|---|
 | Hidden blocks | **None found** in the device tree, interrupts, reserved memory or the hardware databases | One node `npu@ff100000` (128 KiB register window), one IRQ (SPI 147 = GIC 179), clocks core + bus at 800 MHz, one power domain, one reset. No disabled NPU-related node. 8 NN cores x 64 MAC, 4 TP cores, 1 shader core, 512 KiB VIP SRAM, 1 MiB AXI SRAM, all known. |
-| Live feature registers | **Unknown** | The kernel takes this NPU's feature words from its hardware database (etnaviv_hwdb.c, customer 0x88), not from the chip. Comparing them with the real registers needs a root register read (needs Jordan's OK). |
-| Undocumented registers in the 128 KiB window | **Unknown**, not scanned | Needs root and risks a bus hang |
-| Performance counters (`REG_PerformanceCounters`, `OCB_COUNTER`) | **Unknown** for our work: Mesa has perfmon code, never used in our measurements | |
-| NN power isolation, dynamic frequency scaling (`NN_POWER_ISOLATION`, `REG_DynamicFrequencyScaling`) | Listed; clock changes were left alone on purpose (see research/2026-11-08-npu-power-and-clock-options.md) | |
+| Live feature registers | **Unknown** | For customer `0x88`, etnaviv returns early from identification after loading its HWDB entry. Both the DRM identity query and the debugfs identity printout report those cached words. A live comparison needs Jordan’s approval and a bounded root read of documented feature registers while the NPU is powered. |
+| Undocumented registers in the 128 KiB window | **Unknown**, not scanned | An undocumented offset can hang the bus even during a read. A window-wide scan needs separate approval from a read of documented feature words. |
+| Performance counters (`REG_PerformanceCounters`, `OCB_COUNTER`) | **Enumerated on Alta. Live counter values remain unknown.** | On 2026-12-05 the DRM query listed 47 signals across 8 domains, including HI total/idle cycles, AXI stalls and SH shader cycles. The query lists driver metadata and submits zero jobs. The [kernel perfmon table](https://codebrowser.dev/linux/linux/drivers/gpu/drm/etnaviv/etnaviv_perfmon.c.html) has no NN, TP or OCB-specific domain. |
+| NN power isolation, dynamic frequency scaling (`NN_POWER_ISOLATION`, `REG_DynamicFrequencyScaling`) | **NN isolation listed. Idle power cycling proven. Clock scaling untested.** | The [power trials](research/2026-11-08-npu-power-and-clock-options.md) recorded 70 clean wake-ups with the patched runtime-PM reset path. That test covered whole-NPU power, while the NN isolation bit refers to a feature within the NPU. The etnaviv cooling path uses `clk_set_rate` for this HWDB flag. |
 
 ## On-chip memories
 

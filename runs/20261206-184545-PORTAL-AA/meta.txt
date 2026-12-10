@@ -1,0 +1,14 @@
+label: PORTAL-AA
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python /home/jordan/Documents/AI_Projects/msaa-bench/portal-aa/filter.py 8388783 /run/user/1000/tmprdfzxfvh/enabled
+cwd: /home/jordan
+start: 2026-12-06T18:45:45-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 1241
+deadline_s: 3600
+journal_cursor: s=7c5d23c223464da6bfde093ca1685f43;i=1f84fb;b=28aa63fe8c0e40f9bfca673cefdb4411;m=39b037cdf;t=661ffb46b81c8;x=1c2c02c66c6c78be
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0
+end: 2026-12-06T18:47:15-05:00  rc: 0  wall_s: 90
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0
