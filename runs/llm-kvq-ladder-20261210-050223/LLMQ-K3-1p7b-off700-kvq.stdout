@@ -1,0 +1,45 @@
+int8 head: 100.7 MB built in 5930 ms (bf16 table pages dropped)
+jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 24 (0 ms, MemAvailable 2555 MB)
+loading layer 2 / 24 (6542 ms, MemAvailable 2319 MB)
+loading layer 4 / 24 (13018 ms, MemAvailable 2177 MB)
+loading layer 6 / 24 (19374 ms, MemAvailable 2042 MB)
+loading layer 8 / 24 (25580 ms, MemAvailable 1908 MB)
+loading layer 10 / 24 (31943 ms, MemAvailable 1767 MB)
+loading layer 12 / 24 (38289 ms, MemAvailable 1637 MB)
+loading layer 14 / 24 (44688 ms, MemAvailable 1499 MB)
+loading layer 16 / 24 (51037 ms, MemAvailable 1353 MB)
+loading layer 18 / 24 (57444 ms, MemAvailable 1176 MB)
+loading layer 20 / 24 (63771 ms, MemAvailable 1031 MB)
+loading layer 22 / 24 (70190 ms, MemAvailable 892 MB)
+loaded + compiled 96 steps in 76611 ms
+k6v4 cache: 957 positions, 61.7 MB, window 128 (25.2 MB)
+offset-test: positions 0..956 decoded in 275311 ms (287.7 ms per token, kv16 2)
+offset-test: chunk at p0 = 700 in 9473 ms (attention 2417.7 ms)
+chunk p0=700: 256 positions, KL(decode || chunk) mean 0.117 max 1.53, top-1 agree 88.7%, max |logit diff| 8.28
+{"test": "chunk p0=700", "kl_mean": 0.1167, "kl_max": 1.532, "top1": 0.8867, "max_diff": 8.276}
+offset-test: chunk at p0 = 0 in 12912 ms (attention 2972.6 ms)
+chunk p0=0: 256 positions, KL(decode || chunk) mean 0.104 max 1.97, top-1 agree 90.6%, max |logit diff| 9.11
+{"test": "chunk p0=0", "kl_mean": 0.1043, "kl_max": 1.97, "top1": 0.9062, "max_diff": 9.107}
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU floor, 512 KiB)
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 512 of 512 KiB
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261210-051741-LLMQ-K3-1p7b-off700-kvq

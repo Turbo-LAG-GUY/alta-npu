@@ -148,7 +148,8 @@ class Tuner:
 
 # ---------------------------------------------------------------- window preferences
 DEFAULT_PREFS = dict(gen_mode="auto", manual=dict(temp=0.7, top_k=40, top_p=0.9, rep_pen=1.1, max_new=384),
-                     theme="auto", dark_from="19:00", light_from="07:00", autotune={})
+                     theme="auto", dark_from="19:00", light_from="07:00", autotune={},
+                     context={})                     # model label -> the chat slot size picked last (engine.context_modes)
 
 
 def load_prefs(path=UI_CONFIG):

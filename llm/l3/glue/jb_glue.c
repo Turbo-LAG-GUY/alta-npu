@@ -1162,6 +1162,8 @@ kv_ld4(const void *base, size_t i, int f16)
    return vld1q_f32((const float *)base + i);
 }
 
+#include "jb_kvq.c"                             /* 2026-12-09: the compressed (k6v4) cache, f16 = 2 below */
+
 /* rows src [n, KV, hd] (positions pos0 .. pos0+n-1) into the cache layer base dst */
 EXPORT void
 jbg_kv_store(void *dst, const float *src, int pos0, int n, int KV, int hd, int cap, int f16)
@@ -1344,7 +1346,8 @@ jbg_rope(float *x, int T, int heads, int hd, int pos0, const double *inv_freq)
 #define QB 8                                   /* queries per attention block (2026-12-02: was 4) */
 /* jbg_attention with the first npre key / value rows read straight from a cache layer (kc / vc: [KV][cap][hd], IEEE
  * half if f16, else float) instead of k / v (2026-12-02: saves the separate widening pass kv_load made over the whole
- * history for every layer; half -> float is exact, so the same bits). Rows npre .. S-1 come from k / v [S, KV, hd]. */
+ * history for every layer; half -> float is exact, so the same bits). Rows npre .. S-1 come from k / v [S, KV, hd].
+ * f16 = 2 (2026-12-09): a k6v4 cache (jb_kvq.c); kc = its struct jbg_kvq_layer, vc unused; rows decoded to float. */
 EXPORT void
 jbg_attention_c(const float *q, const float *k, const float *v, float *out, int T, int S, int q0, int H, int KV, int hd,
                 const void *kc, const void *vc, int cap, int f16, int npre)
@@ -1367,7 +1370,14 @@ jbg_attention_c(const float *q, const float *k, const float *v, float *out, int 
          int s0 = b * 16, s1 = s0 + 16 < Sp ? s0 + 16 : Sp;
          float tile[256][16];
          for (int s = s0; s < s1; s++) {
-            if (s < npre) {                              /* from the cache */
+            if (s < npre && f16 == 2) {                  /* from a k6v4 cache */
+               const struct jbg_kvq_layer *ql = kc;
+               float kr[KVQ_HD];
+               jbg_kvq_row(ql, cap, kh, s, 0, hd, kr);
+               jbg_kvq_row(ql, cap, kh, s, 1, hd, vh + ((size_t)kh * Sp + s) * hd);
+               for (int d = 0; d < hd; d++)
+                  tile[d][s - s0] = kr[d];
+            } else if (s < npre) {                       /* from the cache */
                size_t o = ((size_t)kh * cap + s) * hd;
                float *vd = vh + ((size_t)kh * Sp + s) * hd;
                if (f16) {

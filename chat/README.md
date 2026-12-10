@@ -59,6 +59,13 @@ Settings file: `~/.config/alta-chat/ui.json` (Auto / Manual mode, the Manual val
 
 Install the menu entry and icon (~/.local/share only): `chat/install.sh`. Remove them: `chat/install.sh --remove`.
 
+## Context size (1.7B, 2026-12-09)
+The setup page has a **Context** row for the 1.7B. The app remembers the choice per model in `ui.json` (`context`). The options are:
+- **1024 tokens:** the standard mode. This is the engine and cache it always had, proven on the NPU.
+- **2048 / 4096 tokens (compressed cache):** the k6v4 key/value cache (`JB_KVQ=1`, engine `jb_prefill-1b4c3b81`; NPU backend `jb_prefill-sram-1b4c3b81`). Keys are stored in 6 bits and values in 4, after a random rotation (TurboQuant-style). The newest 128 tokens of each slot are also kept as halves. That is 63 KiB per token instead of 192. Engine memory compared with the 1024 mode: 2048 is about 80 MB less, 4096 about 105 MB more. Quality was checked on the CPU against the half cache: KL 1.2e-3 and top-1 97.7% at positions 3800–4056 (llm/DESIGN.md, "TurboQuant-style KV cache, step 2"). The model was trained for 8192 positions.
+- **Costs:** prompt chunks late in a long chat take longer, whatever the cache format, because the CPU attends over the whole history (~2 s per 256 tokens at 700 cached, ~12 s at 3,000). A saved prefix (`SAVE` / `LOAD`) keeps only the 6/4-bit codes, so a loaded prefix has no exact window. Saved prefixes are named per format (`SmolLM217BInstructk6v4-….kv`): a half-cache file doesn't load into the compressed cache.
+- **NPU backend:** `llm/l3/kvq-ladder.sh` passed 5/5 on the NPU on 2026-12-10 (`runs/llm-kvq-ladder-20261210-050223`): bit-identical with compression off, KL 0.0046 vs the half cache with it on, a chunk at position 3800 (24 s) and a 9-turn agent session in the 4096 mode. Jordan turned the compressed modes on for the NPU backend the same day (`KVQ_NPU_PROVEN = True` in `engine.py`).
+
 ## Memory (1.7B)
 The 1.7B needs about 2.5 GB of free memory; below that the board swaps and replies slow from ~0.3 s to ~3 s per token (CHAT-1p7b, 2026-11-24). The app warns once before loading, but doesn't refuse. Two settings cut what it needs:
 - `ETNA_ML_SHARE_TENSORS=1` (mesa-llm): one set of NPU input and output buffers for all layers (llm/l3/share-ladder.sh).

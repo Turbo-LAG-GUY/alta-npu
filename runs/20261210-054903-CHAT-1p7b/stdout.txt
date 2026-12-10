@@ -1,0 +1,46 @@
+lora: planner-qv-r8-v2, ranks q 8 k 0 v 8 -> slot 1
+probe: topic-l16.jba, layer 16, hidden 128, heads source subject support
+int8 head: 100.7 MB built in 5831 ms (bf16 table pages dropped)
+jb_prefill: 24 layers, D 2048, H 32 / KV 32 x 64, I 8192, vocab 49152, 256 tokens after position 0, backend npu
+/dev/dri/renderD128: etnaviv
+loading layer 0 / 24 (0 ms, MemAvailable 2490 MB)
+loading layer 2 / 24 (6456 ms, MemAvailable 2248 MB)
+loading layer 4 / 24 (12506 ms, MemAvailable 2108 MB)
+loading layer 6 / 24 (18909 ms, MemAvailable 1986 MB)
+loading layer 8 / 24 (25225 ms, MemAvailable 1840 MB)
+loading layer 10 / 24 (31642 ms, MemAvailable 1702 MB)
+loading layer 12 / 24 (37958 ms, MemAvailable 1572 MB)
+loading layer 14 / 24 (44224 ms, MemAvailable 1421 MB)
+loading layer 16 / 24 (50690 ms, MemAvailable 1288 MB)
+loading layer 18 / 24 (56990 ms, MemAvailable 1148 MB)
+loading layer 20 / 24 (63112 ms, MemAvailable 1016 MB)
+loading layer 22 / 24 (69457 ms, MemAvailable 829 MB)
+loaded + compiled 96 steps in 76032 ms
+slot 0: probe states 33.6 MB
+slot 0: 4096 positions, 264.2 MB of k6v4 keys + values, window 128 (25.2 MB)
+slot 1: probe states 5.2 MB
+slot 1: 640 positions, 41.3 MB of k6v4 keys + values, window 128 (25.2 MB)
+mlock: offset values (33.6 MB) left swappable: over the memlock limit
+mlock: 490.3 MB of the engine's own memory locked (limit 494 MB) in 188 ms
+pairing: second chunk's buffers 75.8 MB, read-out buffers 2 x 4.2 MB
+serve: listening on /run/user/1000/alta-chat/engine.sock {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 256, "ctx": 4096, "slots": [4096, 640], "offset_chunks": 1, "kv16": 0, "head8": 1, "max_s": 10800, "mlock_mb": 490, "kv_files": 1, "pair": 1, "lora": {"1": "planner-qv-r8-v2"}, "probe": {"name": "topic-l16.jba", "layer": 16}, "kvq": {"window": 128}}
+serve: client connected
+serve: slot 1 prompt 18 tokens (18 new: 1 chunks, 1 decode steps, npu-chunk+decode) 12027 ms; 36 generated, 401.6 ms per token (stop)
+serve: chunk pair at p0 = 0 and 256 in 17055 ms (chunk estimate 8894 ms; NPU wait 541, read-out 766 ms)
+serve: slot 0 prompt 718 tokens (718 new: 3 chunks, 1 decode steps, npu-chunk+decode) 21463 ms; 83 generated, 343.6 ms per token (stop)
+serve: slot 1 prompt 30 tokens (27 new: 1 chunks, 0 decode steps, npu-chunk) 19276 ms; 37 generated, 337.4 ms per token (stop)
+serve: chunk pair at p0 = 799 and 1055 in 40012 ms (chunk estimate 12711 ms; NPU wait 468, read-out 4219 ms)
+serve: slot 0 prompt 1374 tokens (574 new: 3 chunks, 0 decode steps, npu-chunk) 49104 ms; 83 generated, 338.1 ms per token (stop)
+serve: slot 1 prompt 17 tokens (14 new: 0 chunks, 14 decode steps, decode) 6952 ms; 34 generated, 265.5 ms per token (stop)
+serve: chunk pair at p0 = 24 and 280 in 14835 ms (chunk estimate 10815 ms; NPU wait 521, read-out 1387 ms)
+serve: slot 0 prompt 488 tokens (463 new: 2 chunks, 0 decode steps, npu-chunk) 14866 ms; 42 generated, 274.3 ms per token (stop)
+serve: slot 1 prompt 19 tokens (16 new: 0 chunks, 16 decode steps, decode) 5882 ms; 35 generated, 255.5 ms per token (stop)
+serve: chunk pair at p0 = 23 and 279 in 19177 ms (chunk estimate 10815 ms; NPU wait 539, read-out 1921 ms)
+serve: slot 0 prompt 620 tokens (596 new: 3 chunks, 0 decode steps, npu-chunk) 23535 ms; 200 generated, 319.9 ms per token (length)
+serve: slot 0 prompt 40 tokens (16 new: 0 chunks, 16 decode steps, decode) 5266 ms; 21 generated, 265.9 ms per token (stop)
+serve: chunk pair at p0 = 18 and 274 in 16901 ms (chunk estimate 7547 ms; NPU wait 518, read-out 1676 ms)
+serve: slot 0 prompt 425 tokens (406 new: 2 chunks, 0 decode steps, npu-chunk) 16914 ms; 46 generated, 290.8 ms per token (stop)
+serve: slot 0 SAVE 341 SmolLM217BInstructk6v4-c7285e3230a66ab52b5b.kv 88 ms
+serve: chunk pair at p0 = 18 and 274 in 9247 ms (chunk estimate 7547 ms; NPU wait 643, read-out 713 ms)
+serve: slot 0 prompt 373 tokens (354 new: 2 chunks, 0 decode steps, npu-chunk) 9247 ms; 83 generated, 296.0 ms per token (stop)
+serve: client gone

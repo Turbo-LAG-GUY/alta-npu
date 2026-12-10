@@ -139,9 +139,20 @@ def main():
     ap.add_argument("--probe", action="store_true", help="engine.PROBE_ENGINE with the topic probe (engine.PROBE_FILE)")
     ap.add_argument("--trial-engine", action="store_true",
                     help="NPU mode with engine.ENGINE although it is not proven on the NPU yet (needs Jordan's OK)")
+    ap.add_argument("--ctx", type=int, default=0,
+                    help="the chat slot's size (engine.context_modes; 0 = the model's standard size)")
+    ap.add_argument("--trial-kvq", action="store_true",
+                    help="NPU mode with a compressed-cache size although it has no NPU check yet (needs Jordan's OK)")
+    ap.add_argument("--no-probe-log", action="store_true",
+                    help="the probe without its feature log (scripted test turns stay out of Jordan's own chat log)")
     a = ap.parse_args()
+    if a.no_probe_log:
+        E.PROBE_LOG = False
     if a.trial_engine:
         E.NEW_ENGINE_NPU_PROVEN = True
+    if a.trial_kvq:
+        E.KVQ_NPU_PROVEN = True
+    ctx = a.ctx or E.MODELS[a.model]["ctx"]
     if a.probe:
         E.PROBE = True
     out = os.path.join(E.KIT, "runs", "chat-agent-" + time.strftime("%Y%m%d-%H%M%S"))
@@ -153,20 +164,21 @@ def main():
         print(line, flush=True)
         logf.write(line + "\n")
         logf.flush()
-    bad = E.preflight(a.backend)
+    bad = E.preflight(a.backend, a.model, ctx)
     if bad:
         log("preflight: " + "; ".join(bad))
         return 2
     smp = Sampler()
     smp.start()
     a0, sw0, _, _ = meminfo()
-    log("start: %s on %s (%s), MemAvailable %d MB, swap used %d MB" % (
+    log("start: %s on %s (%s), ctx %d, MemAvailable %d MB, swap used %d MB" % (
         a.model, a.backend, os.path.basename(
-            ((E.PROBE_LOG_ENGINE if E.PROBE and E.PROBE_LOG and a.model == "SmolLM2 1.7B" else E.PROBE_ENGINE)
-             if E.PROBE else E.ENGINE) if a.backend != "npu" or E.NEW_ENGINE_NPU_PROVEN else E.ENGINE_PROVEN),
-        a0, sw0))
+            ((E.KVQ_SRAM_ENGINE if a.backend == "npu" else E.KVQ_ENGINE) if E._kvq(a.model, ctx) else
+             ((E.PROBE_LOG_ENGINE if E.PROBE and E.PROBE_LOG and a.model == "SmolLM2 1.7B" else E.PROBE_ENGINE)
+              if E.PROBE else E.ENGINE) if a.backend != "npu" or E.NEW_ENGINE_NPU_PROVEN else E.ENGINE_PROVEN)),
+        ctx, a0, sw0))
     t0 = time.monotonic()
-    r = E.start(a.model, a.backend)
+    r = E.start(a.model, a.backend, ctx)
     if r.returncode:
         log("engine start failed: " + (r.stderr or r.stdout).strip())
         return 2

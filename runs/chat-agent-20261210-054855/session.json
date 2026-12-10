@@ -1,0 +1,653 @@
+{
+ "model": "SmolLM2 1.7B",
+ "backend": "npu",
+ "engine": {
+  "backend": "npu+coef",
+  "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4",
+  "layers": 24,
+  "dim": 2048,
+  "vocab": 49152,
+  "chunk": 256,
+  "ctx": 4096,
+  "slots": [
+   4096,
+   640
+  ],
+  "offset_chunks": 1,
+  "kv16": 0,
+  "head8": 1,
+  "max_s": 10800,
+  "mlock_mb": 490,
+  "kv_files": 1,
+  "pair": 1,
+  "lora": {
+   "1": "planner-qv-r8-v2"
+  },
+  "probe": {
+   "name": "topic-l16.jba",
+   "layer": 16
+  },
+  "kvq": {
+   "window": 128
+  }
+ },
+ "load_s": 91.85047800499888,
+ "load_mem": {
+  "min_avail_mb": 398,
+  "swap_used_mb": 1241,
+  "swap_in_pages": 342,
+  "swap_out_pages": 907
+ },
+ "turns": [
+  {
+   "turn": 1,
+   "question": "What does JB_HEAD8 do?",
+   "seconds": 200.4,
+   "reply": "Based on the provided notes, JB_HEAD8 is an example of a 8-bit word table used by John Beebe's 8-function model in his model for predicting human behavior. It was mentioned as part of the discussion around chat and README files after a previous prompt from the AI project. The notes indicate that it answers the question correctly and provides useful information related to the topic.\n\nNot sure: the sources don't back this part: \u201cBased on the provided notes, JB_HEAD8 is an example of a 8-bit word table used by John ...\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8 function'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"JB_HEAD8 function\"}}]</tool_call>  [own setup, no web cue: web_search -> search_files]",
+     "54.98302340200462"
+    ],
+    [
+     "tool",
+     "search_files",
+     "JB_HEAD8 function"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "41.1 s"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"1 of 3 sentences aren't backed by the sources\", 'specifics': [('name', '8-bit'), ('name', '8-function'), ('acronym', 'README'), ('proper', 'Beebe')], 'missing': [], 'probe'"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 18,
+     "prefill_ms": 12027.4,
+     "path": "npu-chunk+decode",
+     "new": 18,
+     "chunks": 1,
+     "decode_steps": 1,
+     "why": "stop",
+     "generated": 36,
+     "ms_per_token": 401.6,
+     "wall_s": 26.69
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 718,
+     "prefill_ms": 21463.5,
+     "path": "npu-chunk+decode",
+     "new": 718,
+     "chunks": 3,
+     "decode_steps": 1,
+     "why": "stop",
+     "generated": 83,
+     "ms_per_token": 343.6,
+     "wall_s": 50.31,
+     "probe": {
+      "sources": [
+       0.9978561374862448,
+       0.5359627914815932,
+       0.4432703251414402,
+       0.29544160778354966
+      ],
+      "sentences": [
+       [
+        0.8558203017330415,
+        0.00653062879770959
+       ],
+       [
+        0.4728517260364339,
+        0.43045377606077095
+       ],
+       [
+        0.4973000262436939,
+        0.4297184400635913
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 405,
+    "swap_used_mb": 1451,
+    "swap_in_pages": 62198,
+    "swap_out_pages": 86761
+   }
+  },
+  {
+   "turn": 2,
+   "question": "Why does that save memory?",
+   "seconds": 167.6,
+   "reply": "Based on the provided notes, JB_HEAD8 saves memory because it is an example of a 8-bit word table used in John Beebe's 8-function model. This model predicts human behavior and was mentioned as part of the discussion around chat and README files after a previous prompt from the AI project. The notes indicate that using this table helps reduce memory usage compared to other options.\n\nNot sure: the sources don't back these 3 parts: \u201cBased on the provided notes, JB_HEAD8 saves memory because it is an example of a 8-bit ...\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'JB_HEAD8 memory saving'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"JB_HEAD8 memory saving\"}}]</tool_call>  [own setup, no web cue: web_search -> search_files]",
+     "35.87026823499764"
+    ],
+    [
+     "tool",
+     "search_files",
+     "JB_HEAD8 memory saving"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "36.1 s"
+    ],
+    [
+     "tool_done",
+     "dedupe",
+     "1",
+     "already in view from the last turn"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"3 of 3 sentences aren't backed by the sources\", 'specifics': [('name', 'JB_HEAD8'), ('name', '8-bit'), ('name', '8-function'), ('acronym', 'README'), ('proper', 'Beebe')], "
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 30,
+     "prefill_ms": 19276.0,
+     "path": "npu-chunk",
+     "new": 27,
+     "chunks": 1,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 37,
+     "ms_per_token": 337.4,
+     "wall_s": 31.89
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 1374,
+     "prefill_ms": 49103.5,
+     "path": "npu-chunk",
+     "new": 574,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 83,
+     "ms_per_token": 338.1,
+     "wall_s": 77.38,
+     "probe": {
+      "sources": [
+       0.7719755467449194,
+       0.7214368370811992,
+       0.3249753226723991
+      ],
+      "sentences": [
+       [
+        0.8446182817651054,
+        0.0496751058822894
+       ],
+       [
+        0.8852688683948701,
+        0.15281384122220532
+       ],
+       [
+        0.986209651542507,
+        0.010425709687037413
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 405,
+    "swap_used_mb": 1457,
+    "swap_in_pages": 88078,
+    "swap_out_pages": 65724
+   }
+  },
+  {
+   "turn": 3,
+   "question": "What's the latest Mesa release?",
+   "seconds": 121.4,
+   "reply": "Based on the provided notes, the latest Mesa release is Mesa 26.3.0. This is a new development release as indicated by the \"new\" tag in the release notes.",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'web_search', 'arguments': {'query': 'latest Mesa release'}}]",
+     "<tool_call>[{\"name\": \"web_search\", \"arguments\": {\"query\": \"latest Mesa release\"}}]</tool_call>",
+     "17.296758875992964"
+    ],
+    [
+     "tool",
+     "web_search",
+     "latest Mesa release"
+    ],
+    [
+     "tool_done",
+     "web_search",
+     "4",
+     "51.6 s"
+    ],
+    [
+     "compaction",
+     "1924 -> 487"
+    ],
+    [
+     "certainty",
+     "{'level': 'sure', 'why': 'every specific is in the sources', 'specifics': [('number', '26.3.0')], 'missing': [], 'probe': {'scored': 2, 'unsupported': []}}"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 17,
+     "prefill_ms": 6952.2,
+     "path": "decode",
+     "new": 14,
+     "chunks": 0,
+     "decode_steps": 14,
+     "why": "stop",
+     "generated": 34,
+     "ms_per_token": 265.5,
+     "wall_s": 15.98
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 488,
+     "prefill_ms": 14865.8,
+     "path": "npu-chunk",
+     "new": 463,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 42,
+     "ms_per_token": 274.3,
+     "wall_s": 26.43,
+     "probe": {
+      "sources": [
+       0.8616187106157145,
+       0.34163872763878583,
+       0.03469997477429784,
+       0.006706826315894806
+      ],
+      "sentences": [
+       [
+        0.9205760751991001,
+        0.3942934974867748
+       ],
+       [
+        0.9607476323363096,
+        0.34569878194799464
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 703,
+    "swap_used_mb": 1472,
+    "swap_in_pages": 105143,
+    "swap_out_pages": 32742
+   }
+  },
+  {
+   "turn": 4,
+   "question": "Why did the half ladder hang the NPU?",
+   "seconds": 145.9,
+   "reply": "Based on the provided notes, it seems that the half ladder was hanging due to an issue during the execution of the NPU. The fake-NPU checks before the ladder were compiled and submitted all 16 steps of both 128-token sets (17 submits each). However, since the fake NPU executes nothing when there is a hang, it cannot see the hang. \n\nThe first hang occurred in the devcoredump of the first hang, which was saved by alta-devcd-watch. The second hang's dump was not kept, one devcoredump at a time. The fake-NPU checks before the ladder (npu-llm/runs/offline-half-a, -b) compiled and submitted all 16 steps of both 128-token sets (17 submits each). The fake NPU executed nothing, so it could not see the hang.\n\nTo resolve this\n\nNot sure: the sources don't back these 3 parts: \u201cThe first hang occurred in the devcoredump of the first hang, which was saved by ...\u201d",
+   "events": [
+    [
+     "plan",
+     "[{'name': 'search_files', 'arguments': {'query': 'half ladder NPU hang'}}]",
+     "<tool_call>[{\"name\": \"search_files\", \"arguments\": {\"query\": \"half ladder NPU hang\"}}]</tool_call>",
+     "15.054074471001513"
+    ],
+    [
+     "tool",
+     "search_files",
+     "half ladder NPU hang"
+    ],
+    [
+     "tool_done",
+     "search_files",
+     "4",
+     "25.5 s"
+    ],
+    [
+     "compaction",
+     "2566 -> 619"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"3 of 8 sentences aren't backed by the sources\", 'specifics': [('number', '16'), ('number', '128'), ('number', '17'), ('name', '128-token')], 'missing': [], 'probe': {'score"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 1,
+     "prompt_tokens": 19,
+     "prefill_ms": 5881.6,
+     "path": "decode",
+     "new": 16,
+     "chunks": 0,
+     "decode_steps": 16,
+     "why": "stop",
+     "generated": 35,
+     "ms_per_token": 255.5,
+     "wall_s": 14.83
+    },
+    {
+     "slot": 0,
+     "prompt_tokens": 620,
+     "prefill_ms": 23534.6,
+     "path": "npu-chunk",
+     "new": 596,
+     "chunks": 3,
+     "decode_steps": 0,
+     "why": "length",
+     "generated": 200,
+     "ms_per_token": 319.9,
+     "wall_s": 87.6,
+     "probe": {
+      "sources": [
+       0.044629676861875314,
+       0.2967755471193951,
+       0.730015260167349,
+       0.38081273737997584
+      ],
+      "sentences": [
+       [
+        0.5043248921341241,
+        0.6573934514695793
+       ],
+       [
+        0.9824862489326271,
+        0.7329222870339392
+       ],
+       [
+        0.9787475175244028,
+        0.4924755680923012
+       ],
+       [
+        0.843142733693468,
+        0.009110278197692777
+       ],
+       [
+        0.977365823080573,
+        0.630205847067953
+       ],
+       [
+        0.30940552275896843,
+        0.16921513231895755
+       ],
+       [
+        0.9370325444563788,
+        0.20732922216240807
+       ],
+       [
+        0.7642098122164339,
+        2.2632522605761735e-05
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 604,
+    "swap_used_mb": 1505,
+    "swap_in_pages": 149270,
+    "swap_out_pages": 49435
+   }
+  },
+  {
+   "turn": 5,
+   "question": "Make this more formal: gonna be late, sorry",
+   "seconds": 16.1,
+   "reply": "I regret to inform you that I will be running late. My apologies for any inconvenience caused.",
+   "events": [
+    [
+     "compaction",
+     "2787 -> 39"
+    ],
+    [
+     "certainty",
+     "{'level': 'unchecked', 'why': 'no sources: general knowledge', 'specifics': [], 'missing': []}"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 40,
+     "prefill_ms": 5265.5,
+     "path": "decode",
+     "new": 16,
+     "chunks": 0,
+     "decode_steps": 16,
+     "why": "stop",
+     "generated": 21,
+     "ms_per_token": 265.9,
+     "wall_s": 10.94,
+     "probe": {
+      "sources": [],
+      "sentences": [
+       [
+        0.9986646158511417,
+        0.01789635125217286
+       ],
+       [
+        0.9896123941999427,
+        0.0038100334509044275
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 604,
+    "swap_used_mb": 1504,
+    "swap_in_pages": 15424,
+    "swap_out_pages": 2809
+   }
+  },
+  {
+   "turn": 6,
+   "question": "Remember that my board has 3.7 GB of RAM.",
+   "seconds": 0.2,
+   "reply": "Noted: your board has 3.7 GB of RAM. I'll keep that in mind.",
+   "events": [],
+   "calls": [],
+   "mem": {
+    "min_avail_mb": 858,
+    "swap_used_mb": 1504,
+    "swap_in_pages": 331,
+    "swap_out_pages": 0
+   }
+  },
+  {
+   "turn": 7,
+   "question": "How much RAM does my board have?",
+   "seconds": 40.0,
+   "reply": "Based on the information provided, your board has 3.7 GB of RAM. This is indicated by the fact that it mentions having 4 GB LPDDR4 memory with an additional power domain for its NPU.\n\nNot sure: the sources don't mention 3.7.",
+   "events": [
+    [
+     "tool",
+     "notes",
+     "the Alta board"
+    ],
+    [
+     "tool_done",
+     "notes",
+     "1",
+     "topic notes, 302 tokens (match 0.63)"
+    ],
+    [
+     "compaction",
+     "3215 -> 424"
+    ],
+    [
+     "cache",
+     "0",
+     "new",
+     "None"
+    ],
+    [
+     "cache",
+     "0",
+     "saved",
+     "(341, 22000004, 87.8)"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"1 of 2 sentences aren't backed by the sources\", 'specifics': [('number', '3.7'), ('name', 'LPDDR4')], 'missing': ['3.7'], 'probe': {'scored': 2, 'unsupported': ['This is in"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 425,
+     "prefill_ms": 16913.7,
+     "path": "npu-chunk",
+     "new": 406,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 46,
+     "ms_per_token": 290.8,
+     "wall_s": 30.34,
+     "probe": {
+      "sources": [],
+      "sentences": [
+       [
+        0.9983927145494235,
+        0.2982594507352566
+       ],
+       [
+        0.9896841060541516,
+        0.0753619400987303
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 762,
+    "swap_used_mb": 1507,
+    "swap_in_pages": 41912,
+    "swap_out_pages": 13859
+   }
+  },
+  {
+   "turn": 8,
+   "question": "What was that 8-bit word table flag you told me about earlier?",
+   "seconds": 40.4,
+   "reply": "Based on the provided notes, JB_HEAD8 is an example of a 8-bit word table used by John Beebe's 8-function model in his model for predicting human behavior. It was mentioned as part of the discussion around chat and README files after a previous prompt from the AI project.\n\nNot sure: the sources don't back this part: \u201cIt was mentioned as part of the discussion around chat and README files after a previous ...\u201d",
+   "events": [
+    [
+     "tool",
+     "recall",
+     "earlier in this chat"
+    ],
+    [
+     "tool_done",
+     "recall",
+     "2",
+     "turn 1, turn 2"
+    ],
+    [
+     "compaction",
+     "3294 -> 372"
+    ],
+    [
+     "certainty",
+     "{'level': 'unsure', 'why': \"1 of 2 sentences aren't backed by the sources\", 'specifics': [('name', 'JB_HEAD8'), ('name', '8-function'), ('acronym', 'README'), ('proper', 'Beebe')], 'missing': [], 'pro"
+    ]
+   ],
+   "calls": [
+    {
+     "slot": 0,
+     "prompt_tokens": 373,
+     "prefill_ms": 9246.8,
+     "path": "npu-chunk",
+     "new": 354,
+     "chunks": 2,
+     "decode_steps": 0,
+     "why": "stop",
+     "generated": 83,
+     "ms_per_token": 296.0,
+     "wall_s": 33.93,
+     "probe": {
+      "sources": [
+       0.7162427445768339,
+       0.26874485487150995
+      ],
+      "sentences": [
+       [
+        0.3998476356245681,
+        0.44927510381731683
+       ],
+       [
+        0.19177773963306355,
+        0.11410291324788656
+       ]
+      ],
+      "drift_cut": false,
+      "dropped": []
+     }
+    }
+   ],
+   "mem": {
+    "min_avail_mb": 692,
+    "swap_used_mb": 1499,
+    "swap_in_pages": 64544,
+    "swap_out_pages": 13301
+   }
+  },
+  {
+   "turn": 9,
+   "question": "What have we talked about so far?",
+   "seconds": 0.4,
+   "reply": "Here's what we've covered so far:\n- You asked: What does JB_HEAD8 do?\n  I said: JB_HEAD8 is an example of a 8-bit word table used by John Beebe's 8-function model in his model for predicting human behavior.\n- You asked: Why does that save memory?\n  I said: JB_HEAD8 saves memory because it is an example of a 8-bit word table used in John Beebe's 8-function model.\n- You asked: What's the latest Mesa release?\n  I said: the latest Mesa release is Mesa 26.3.0.\n- You asked: Why did the half ladder hang the NPU?\n  I said: it seems that the half ladder was hanging due to an issue during the execution of the NPU.\n- You asked: Make this more formal: gonna be late, sorry\n  I said: I regret to inform you that I will be running late.\n- You asked me to remember: your board has 3.7 GB of RAM.\n- You asked: How much RAM does my board have?\n  I said: Based on the information provided, your board has 3.7 GB of RAM.\n- You asked: What was that 8-bit word table flag you told me about earlier?\n  I said: JB_HEAD8 is an example of a 8-bit word table used by John Beebe's 8-function model in his model for predicting human behavior.",
+   "events": [
+    [
+     "tool",
+     "recall",
+     "this chat so far"
+    ],
+    [
+     "tool_done",
+     "recall",
+     "8",
+     "the turns"
+    ]
+   ],
+   "calls": [],
+   "mem": {
+    "min_avail_mb": 680,
+    "swap_used_mb": 1499,
+    "swap_in_pages": 481,
+    "swap_out_pages": 0
+   }
+  }
+ ]
+}

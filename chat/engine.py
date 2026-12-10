@@ -68,6 +68,22 @@ ENGINE_PROVEN = AI + "/npu-llm/bin/jb_prefill-9e792865"   # proven in chat sessi
 # KL 0.093 / top-1 89.1%, p0=700 0.112 / 90.6%; p0=0 0.124 / 91.4%), 2 slots + a shifted chunk, trips 0, no warnings
 NEW_ENGINE_NPU_PROVEN = True    # d56b97d3: zero-readout-ladder 9/9 on the NPU 2026-11-30 (chunks; --serve uses the same
                                 # run_step); False = back to 9e792865 (no --readout option there)
+# Context modes (2026-12-09, Jordan: "Wire it into Alta Chat", "add a 2048 and 4096 context mode"): the chat slot's
+# size, picked on the setup page. A model's ctx is its standard mode (the engines above, half cache, unchanged). Its
+# kvq_ctx sizes run the compressed k6v4 cache (~/alta-npu/llm/DESIGN.md "TurboQuant-style KV cache, step 2"):
+# 1b4c3b81 = 52818d8e + JB_KVQ=1: keys 6 bits / values 4 bits after a random rotation, the newest 128 tokens also as
+# halves; 63 KiB per token instead of 192. Without JB_KVQ every bit = 52818d8e. CPU-checked: 1.7B KL vs an fp32 cache
+# 1.2e-3..4.5e-3 (1.2e-3 at positions 3800-4056), serve / SAVE / LOAD / --pair all pass. The NPU's part of a chunk is
+# unchanged; llm/l3/kvq-ladder.sh passed 5/5 on the NPU on 2026-12-10 (runs/llm-kvq-ladder-20261210-050223).
+# 4096: the offset values (34 MB) stay swappable (over RLIMIT_MEMLOCK, the rest is locked); prompt chunks late in a
+# long chat take longer (the CPU attention over the history: ~2 s per 256 tokens at 700 cached, ~12 s at 3,000),
+# whatever the cache format.
+KVQ_ENGINE = AI + "/npu-llm/bin/jb_prefill-1b4c3b81"              # CPU backend
+KVQ_SRAM_ENGINE = AI + "/npu-llm/bin/jb_prefill-sram-1b4c3b81"    # NPU backend (build-prefill-sram.sh JB_SRC / JB_OUT)
+KVQ_ENV = ["JB_KVQ=1"]
+# NPU backend: the compressed modes were CPU-only until an NPU check passed (as NEW_ENGINE_NPU_PROVEN for the engines).
+# kvq-ladder.sh 5/5 PASS 2026-12-10; turned on by Jordan the same day.
+KVQ_NPU_PROVEN = True
 UNIT = "alta-chat-engine"
 RUNDIR = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "alta-chat")
 SOCK = os.path.join(RUNDIR, "engine.sock")
@@ -88,8 +104,22 @@ MODELS = {
                          # int8 head: 101 MB per token instead of 201 MB of evictable file pages (x86 PC, the float
                          # model's own hidden states: KL 5.6e-4 / 1.8e-3, ppl 2.176 -> 2.186 / 24.19 -> 24.10)
                          env=["JB_HEAD8=1"], mem_mb=2500,
+                         # context modes with the k6v4 cache: chat size -> engine memory vs the standard mode, MB
+                         # (cache + window + the offset copies + probe states; planner 640 in all; the 4096 engine's
+                         # own printout: slot 0 264 MB of codes + 25 MB window, 33.6 MB probe states)
+                         kvq_ctx={2048: -80, 4096: 105},
                          lora=AI + "/npu-llm/models/jb/lora/planner-qv-r8-v2.jba"),   # planner slot (PLANNER_LORA)
 }
+
+
+def context_modes(model):
+    """[(ctx, compressed)] for the setup page: the model's standard size, then its k6v4 sizes"""
+    m = MODELS[model]
+    return [(m["ctx"], False)] + [(c, True) for c in sorted(m.get("kvq_ctx", {}))]
+
+
+def _kvq(model, ctx):
+    return ctx in MODELS[model].get("kvq_ctx", {})
 # the driver settings of the passing LLM ladders (prefill5-ladder.sh, share-ladder.sh)
 NPU_ENV = ["ETNA_ML_KEEP_IMAGE_CACHE=1", "ETNA_ML_V7_TILE_FIT=262144", "ETNA_ML_EXACT_BO=1",
            "ETNA_ML_CACHED_COEFFS=1", "ETNA_ML_SHARE_TENSORS=1"]
@@ -106,10 +136,15 @@ IM_START, IM_END = 1, 2
 SYSTEM = "You are a helpful AI assistant named SmolLM, trained by Hugging Face"
 
 
-def preflight(backend):
+def preflight(backend, model=None, ctx=None):
     """reasons not to start (empty list: OK)"""
     bad = []
     eng = ENGINE if backend != "npu" or NEW_ENGINE_NPU_PROVEN else ENGINE_PROVEN
+    if model and ctx and _kvq(model, ctx):
+        eng = KVQ_ENGINE
+        if backend == "npu" and not KVQ_NPU_PROVEN:
+            bad.append("The %d-token mode (compressed cache) has not had its NPU check yet: pick \"CPU only\", or "
+                       "the standard %d-token mode" % (ctx, MODELS[model]["ctx"]))
     if not os.access(eng, os.X_OK):
         bad.append("engine binary missing: " + eng)
     if backend == "npu":
@@ -127,9 +162,10 @@ def mem_available_mb():
     return -1
 
 
-def warnings(model):
+def warnings(model, ctx=None):
     """not blockers (Jordan: don't hold runs back for RAM), shown before loading"""
     w, need, avail = [], MODELS[model]["mem_mb"], mem_available_mb()
+    need += MODELS[model].get("kvq_ctx", {}).get(ctx, 0)
     if avail < need:
         w.append("Only %d MB of memory free; %s wants about %d MB. It will run, but slowly if the board swaps "
                  "(close other programs, e.g. a second Claude session)." % (avail, model, need))
@@ -141,8 +177,14 @@ def unit_active():
     return r.stdout.strip() in ("active", "activating")
 
 
-def start(model, backend):
+def start(model, backend, ctx=None):
     m = MODELS[model]
+    ctx = ctx or m["ctx"]
+    kvq = _kvq(model, ctx)
+    if ctx != m["ctx"] and not kvq:
+        raise ValueError("%s has no %d-token mode" % (model, ctx))
+    if kvq and backend == "npu" and not KVQ_NPU_PROVEN:              # preflight says so first; a safety net
+        raise ValueError("the %d-token mode has no NPU check yet (KVQ_NPU_PROVEN)" % ctx)
     os.makedirs(RUNDIR, exist_ok=True)
     for p in (SOCK, STATUS):
         try:
@@ -152,9 +194,12 @@ def start(model, backend):
     new = backend != "npu" or NEW_ENGINE_NPU_PROVEN
     probe = new and PROBE and os.path.exists(PROBE_FILE) and os.access(PROBE_ENGINE, os.X_OK)
     plog = probe and PROBE_LOG and model == "SmolLM2 1.7B" and os.access(PROBE_LOG_ENGINE, os.X_OK)
-    eng = [(PROBE_LOG_ENGINE if plog else PROBE_ENGINE if probe else ENGINE) if new else ENGINE_PROVEN,
-           "--npu" if backend == "npu" else "--ref", "--serve", SOCK]
-    eng += ["--slots", "%d,%d" % (m["ctx"], m["planner"])]          # both binaries have slots (5947e6ad on)
+    executable = (PROBE_LOG_ENGINE if plog else PROBE_ENGINE if probe else ENGINE) if new else ENGINE_PROVEN
+    if kvq:                                                          # 1b4c3b81 = 52818d8e + JB_KVQ: every flag below
+        executable = KVQ_SRAM_ENGINE if backend == "npu" and os.access(KVQ_SRAM_ENGINE, os.X_OK) else KVQ_ENGINE
+        plog = probe and PROBE_LOG and model == "SmolLM2 1.7B"
+    eng = [executable, "--npu" if backend == "npu" else "--ref", "--serve", SOCK]
+    eng += ["--slots", "%d,%d" % (ctx, m["planner"])]               # both binaries have slots (5947e6ad on)
     if new:                                                          # 9e792865 on: SAVE / LOAD
         os.makedirs(KVDIR, mode=0o700, exist_ok=True)
         eng += ["--kv-dir", KVDIR]
@@ -170,14 +215,16 @@ def start(model, backend):
                 os.makedirs(PROBE_LOG_DIR, mode=0o700, exist_ok=True)
                 eng += ["--probe-log", PROBE_LOG_DIR + "/features.plog", "--probe-log-max-gb", str(PROBE_LOG_GB)]
     eng += ["--max-s", str(SESSION_S), m["packs"], m["aux"]]
+    menv = m["env"] + (KVQ_ENV if kvq else [])
     if backend == "npu":
-        cmd = ["env"] + NPU_ENV + CPU_ENV + m["env"] + ["NPU_DEADLINE=%d" % (SESSION_S + 1800),
-                                                       KIT + "/scripts/npu-attempt", "CHAT-" + m["label"], "--"] + eng
+        cmd = ["env"] + NPU_ENV + CPU_ENV + menv + ["NPU_DEADLINE=%d" % (SESSION_S + 1800),
+                                                   KIT + "/scripts/npu-attempt", "CHAT-" + m["label"], "--"] + eng
     else:
-        cmd = ["env"] + CPU_ENV + m["env"] + eng
+        cmd = ["env"] + CPU_ENV + menv + eng
     subprocess.run(["systemctl", "--user", "reset-failed", UNIT], capture_output=True)
     return subprocess.run(["systemd-run", "--user", "--unit=" + UNIT, "--collect", "--working-directory=" + KIT,
-                           "--description=Alta Chat engine (%s, %s)" % (model, backend)] + cmd,
+                           "--description=Alta Chat engine (%s, %s, %d%s)" % (model, backend, ctx,
+                                                                              " k6v4" if kvq else "")] + cmd,
                           capture_output=True, text=True)
 
 

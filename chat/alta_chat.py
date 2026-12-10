@@ -178,8 +178,13 @@ class Window(Adw.ApplicationWindow):
         self.model_row = Adw.ComboRow(title="Model", model=Gtk.StringList.new(list(E.MODELS)))
         self.model_row.set_subtitle("135M loads in seconds; 1.7B takes ~1.5 min and ~2.3 GB")
         self.back_row = Adw.ComboRow(title="Runs on", model=Gtk.StringList.new([b[1] for b in BACKENDS]))
+        # context modes (2026-12-09): the chat slot's size; the bigger ones run the compressed k6v4 cache
+        self.ctx_row = Adw.ComboRow(title="Context")
+        self.model_row.connect("notify::selected", lambda *_: self.fill_ctx_row())
         grp.add(self.model_row)
+        grp.add(self.ctx_row)
         grp.add(self.back_row)
+        self.fill_ctx_row()
         box.append(grp)
         self.load_btn = Gtk.Button(label="Load model", css_classes=["suggested-action", "pill"],
                                    halign=Gtk.Align.CENTER)
@@ -191,6 +196,19 @@ class Window(Adw.ApplicationWindow):
         box.append(self.load_status)
         sp.set_child(box)
         return sp
+
+    def fill_ctx_row(self):
+        model = list(E.MODELS)[self.model_row.get_selected()]
+        self.ctx_modes = E.context_modes(model)
+        names = ["%d tokens%s" % (c, (" (compressed cache%s)" % ("" if E.KVQ_NPU_PROVEN else ", CPU only for now"))
+                                     if q else "") for c, q in self.ctx_modes]
+        self.ctx_row.set_model(Gtk.StringList.new(names))
+        last = self.prefs["context"].get(E.MODELS[model].get("label", model))
+        self.ctx_row.set_selected(next((i for i, (c, _) in enumerate(self.ctx_modes) if c == last), 0))
+        self.ctx_row.set_visible(len(self.ctx_modes) > 1)
+        self.ctx_row.set_subtitle("More history in view; the compressed cache stores keys in 6 bits and values in "
+                                  "4 (newest 128 tokens exact). Prompts late in a long chat take longer."
+                                  if len(self.ctx_modes) > 1 else "")
 
     def chat_page(self):
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -354,17 +372,20 @@ class Window(Adw.ApplicationWindow):
     def load(self):
         self.model = list(E.MODELS)[self.model_row.get_selected()]
         self.backend = BACKENDS[self.back_row.get_selected()][0]
-        bad = E.preflight(self.backend)
+        ctx = self.ctx_modes[min(self.ctx_row.get_selected(), len(self.ctx_modes) - 1)][0]
+        bad = E.preflight(self.backend, self.model, ctx)
         if bad:
             self.load_status.set_text("\n".join(bad))
             return
-        warn = E.warnings(self.model)
+        warn = E.warnings(self.model, ctx)
         if warn and not getattr(self, "warned", False):
             self.warned = True                        # shown once; pressing Load again goes ahead
             self.load_status.set_text("\n".join(warn) + "\n\nPress Load model again to go ahead.")
             return
         self.warned = False
-        r = E.start(self.model, self.backend)
+        self.prefs["context"][E.MODELS[self.model].get("label", self.model)] = ctx
+        self.save_prefs()
+        r = E.start(self.model, self.backend, ctx)
         if r.returncode:
             self.load_status.set_text("could not start the engine: " + (r.stderr or r.stdout).strip())
             return
@@ -422,7 +443,8 @@ class Window(Adw.ApplicationWindow):
         self.tuner = T.Tuner(label, self.prefs["autotune"].setdefault(label, {}),
                              on_change=lambda: GLib.idle_add(self.save_prefs))
         where = "NPU + CPU" if self.backend == "npu" else "CPU"
-        self.title.set_subtitle("%s · %s · %d-token context" % (self.model, where, info["ctx"]))
+        self.title.set_subtitle("%s · %s · %d-token context%s" % (self.model, where, info["ctx"],
+                                                                  " (compressed)" if info.get("kvq") else ""))
         self.progress.set_visible(False)
         self.load_btn.set_sensitive(True)
         self.new_btn.set_sensitive(True)

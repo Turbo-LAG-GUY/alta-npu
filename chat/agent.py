@@ -225,6 +225,9 @@ class JbBackend:
         self.lora = dict(client.info.get("lora") or {})
         # jb_prefill aaaf6fd4 --probe FILE (2026-12-03, PROBE-PLAN.md): {"name", "layer"}; {} = no probe
         self.probe = dict(client.info.get("probe") or {})
+        # jb_prefill 1b4c3b81 JB_KVQ=1 (2026-12-09): the k6v4 cache; its saved prefixes get their own file names (an
+        # fp16 file doesn't LOAD into it, and cag.py deletes a file that fails to load)
+        self.kv_format = "k6v4" if client.info.get("kvq") else ""
 
     def score_send(self, tag, spans):
         """--probe: SCORE while a GEN streams (the answer comes as a SCORES event)"""
@@ -401,7 +404,8 @@ class Agent:
         # (question + the answer's first sentence) ~12 of 14, for free
         self.model_notes = False
         # cache-augmented answers (cag.py, 2026-11-29): topic packs + saved engine prefixes (planner, packs)
-        self.cache = cag.PrefixCache(backend, os.path.basename(os.path.dirname(tok_path)), cag.KVDIR)
+        self.cache = cag.PrefixCache(backend, os.path.basename(os.path.dirname(tok_path)) + getattr(backend, "kv_format", ""),
+                                     cag.KVDIR)
         if self.s.get("kv_cache", "on") != "on":
             self.cache.ok = False
         self.packs = None

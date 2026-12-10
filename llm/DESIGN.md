@@ -76,6 +76,115 @@ plus measurements on this board.
 - Quantization: per-tensor int8 weights + activations, with smoothing (SmoothQuant-style scaling) and channel
   grouping if quality needs it. Checked on the CPU in numpy before any NPU work depends on it.
 
+## 2026-12-09: TurboQuant-style KV cache, step 1 = quality on the x86 PC (Jordan: "Start step 1 on my PC")
+Question: can Google's TurboQuant (random rotation + Lloyd-Max codebook per coordinate + optional 1-bit QJL)
+shrink the 1.7B's KV cache (fp16 = 192 KiB per token: 24 layers x 32 KV heads x 64) so the chat window can grow?
+`llm/ref/kv_turboquant.py`: the fp32 model, teacher-forced over 4096 tokens (GPL-3, README.md, DESIGN.md), every
+K / V quantized after RoPE, KL / top-1 / ppl vs an fp32 cache. Details + full table:
+npu-llm/runs/kvq-20261209/README.md and summary.txt.
+- **Paper-size TurboQuant is too lossy here:** 4-bit K+V KL 0.043-0.27 (top-1 83-90%), 3-bit 0.19-0.84. The keys
+  cause almost all of it (K-only 4-bit 0.038-0.25, V-only 0.005-0.027). QJL is harmful (KL 1.8-2.7). A dense rotation
+  = the randomized 64-point Hadamard. Norm correction and 4 fp16 sink tokens help only slightly.
+- **What works:** K at 6 bits, V at 4 bits, and the newest 128 tokens in fp16 (a window: 24 MiB per slot).
+  tq6n/tq4n+r128 = 63 KiB per token (3.05x), KL 0.0011-0.0040, top-1 98.0-98.2%, about a tenth of the int8
+  weights' own error (0.028). rq8/tq4n+r128 (int8 rotated keys) 75 KiB, KL 0.0008-0.0037. rq8/rq8 without a
+  window 99 KiB, KL 0.0002-0.0011. Per-channel (KIVI) keys: 4-bit beats rotated 4-bit, at 6 bits they tie and
+  drift up with position.
+- For Alta Chat (slots 1024 + 640 = 312 MiB today): tq6n/tq4n+r128 = 150 MiB for the same slots, or chat ~3,580 +
+  planner 640 in today's 312 MiB, or chat 4096 + planner 640 in 339 MiB.
+- Next: step 2 below (done the same day). Still open: a long-context retrieval test; an NPU chat session only with
+  Jordan's OK.
+
+## 2026-12-09: TurboQuant-style KV cache, step 2 = the k6v4 cache in the engine, CPU only (Jordan: "Start step 2")
+**jb_prefill 1b4c3b81** (llm/l3/jb_prefill-1b4c3b81.c + glue/jb_glue-1b4c3b81.c + glue/jb_kvq-1b4c3b81.c; binary
+npu-llm/bin/jb_prefill-1b4c3b81). Opt-in: `JB_KVQ=1` (needs head size 64), `JB_KVQ_W=N` window (default 128, 0 =
+none). Without JB_KVQ every logit is bit-identical to 52818d8e (135M --offset-test 600, decode + chunk, p0 600 and 0).
+Not wired into Alta Chat (chat/engine.py, build-prefill-sram.sh unchanged); no NPU job was run.
+- **Format** (glue/jb_kvq.c): per (layer, KV head, position) a key row of 50 bytes (64 x 6-bit codes + half scale)
+  and a value row of 34 (4-bit codes + half scale); rotation = random signs (splitmix64 per layer / head / side) +
+  64-point Hadamard / 8; norm-corrected scale; the newest W real positions also as halves in a ring per slot and layer
+  with per-layer tags (rpos[L][W]). 1.7B: 63.0 KiB per position (fp16 192, 3.05x) + 24 MiB window per slot. SAVE
+  files keep the code rows (esz 0x0604, header "zero" = format version 1), not the window: 135M, 300 positions =
+  2,269,248 bytes vs 6,913,248.
+- **Codebooks** = the simulation's Lloyd-Max tables made exactly symmetric and rounded to halves (moved <= 1.1e-4, <=
+  0.7% of a cell; the solver's 5e-6 asymmetry was grid noise). Being halves, decode attention looks them up as 2 byte
+  planes. test_kvq.py (vs the numpy quantizer, same rounding): 0 code mismatches in 192,000 per side.
+- **Quality** (KL vs the reference cache; logits of --offset-test):
+  - 135M p0 600, window 128: decode KL 8.1e-4 (top-1 98.8%), p0 0: 2.4e-4 (100%); window 0: 8.7e-3 / 1.8e-2;
+    window 2048 (holds everything): bit-identical to the half cache.
+  - 1.7B (JB_HEAD8=1) p0 700, window 128, vs an fp32 cache (first build, solver codebook): decode KL 4.5e-3 (top-1
+    96.1%), p0 0: 1.2e-3 (98.4%); the half cache 4.4e-6 / 2.0e-6. Matches step 1's 0.0011-0.0040.
+  - Chunks vs the same exact decode reference: k6v4 = the half cache's level (135M p600 0.0115 vs 0.0113, p0 0.0244
+    vs 0.0247; 1.7B p700 0.130 vs 0.111 (fp32 cache 0.094), p0 0.112 vs 0.128): the chunk's own 8-bit noise dominates.
+  - 1.7B long context (npu-llm/runs/kvq-20261209/engine: --offset-test 3800, 4,057 tokens of the README text, window
+    128, vs the half cache; ran on b7be9741, whose offset-test logits equal 1b4c3b81's): decode at positions
+    3801..4056 KL 1.18e-3 (p99 9.9e-3, top-1 97.7%), at 1..256 2.1e-4 (99.6%): no growth with distance, as in step 1.
+    Chunk at p0 3800 vs the exact decode 0.0156 vs the half cache's 0.0138 (top-1 93.0 / 93.8%). The test's chunk at
+    p0 0 reads position 0 from codes (0.093 vs 0.079, max 4.2 vs 1.6); serving never does (a fresh prompt decodes
+    position 0 into the window first). Decode over 0..4056 averaged 402 ms per token vs 476 (partly memory pressure:
+    RSS 2.18 vs 2.54 GB on the 3.7 GB board).
+- **Serve** (llm/l3/kvq_serve_test.py, 135M --serve --ref, JB_SERVE_REF_CHUNK=2): GEN, prefix reuse, rewrite of the
+  last third, SAVE / RESET / LOAD, SLOT switch, INFO ("kvq": {"window": 128}) all OK. Greedy vs the half cache: 19 /
+  24 tokens agree (rewrite: 24 / 24, a loaded prefix without its window: 7 / 24), both continuations fluent.
+- **Pairs:** --pair-test 0 / 300 (135M, --ref) pair = serial bit-identical (logits, rows, window), 2 repeats each.
+  b7be9741 (the first build) kept one tag array for all layers and FAILED this: a chunk's store at layer l retagged
+  the window while the other chunk was at another layer (timing-dependent reads). Per-layer tags fixed it, and every
+  layer of a position now reads the same representation. --pair-test also restores the window before each run.
+- **Speed** (4 A73 threads): decode attention for 24 layers x 32 heads (glue/test_kvq bench, final glue): S 1024
+  half 29 ms vs k6v4 38, S 2048 73 vs 78, S 4096 167 vs 156, S 8192 366 vs 319 (reads 2.9x fewer bytes but is
+  compute-bound). First version: 65 / 274 ms at S 1024 / 4096. Chunk glue (1.7B
+  --glue-bench 840): attention P 700 1700 -> 1786 ms (+86), P 3000 11620 -> 11712 (+92). Encode 1.05 us per vector.
+  How: A73 throughput (cycles per Q op) TBL4 6.1, TBL2 3.0, TBL1 1.8, FMLA 2.0, FCVTL 2.0, ZIP 0.85, so half codebooks
+  as 2 byte planes, 8 key rows per block (one row alone is one dependent chain, IPC 0.5), the ring check as runs (no
+  per-position modulo); row decode and the transform in registers (bit-identical to the scalar version); the encoder's
+  search via buckets of 1/256 (one compare; bit-identical, checked on every midpoint and bucket edge +- 2 ulp).
+  Software prefetch: no effect.
+- **Next:** wired into Alta Chat (step 3 below); an NPU chat session only with Jordan's OK; long-context retrieval test; keep the window in SAVE
+  files (a LOADed prefix's newest rows); position 0 (the attention sink) always as halves (step 1: little gain in
+  decode; would cover a chunk at p0 0 after a LOAD); shrink b.kk / b.vv (float, cap rows: 64 MiB at cap 4096); an int16 key dot
+  (no FCVTL, ~20% more decode speed).
+
+## 2026-12-09: TurboQuant-style KV cache, step 3 = Alta Chat context modes, CPU only (Jordan: "Wire it into Alta Chat", "add a 2048 and 4096 context mode too")
+- **App:** a Context row on the setup page (1.7B): 1024 = the standard mode (engines unchanged), 2048 / 4096 =
+  k6v4 (chat/engine.py `kvq_ctx`, `context_modes`, `KVQ_ENGINE` jb_prefill-1b4c3b81, `KVQ_SRAM_ENGINE`
+  jb_prefill-sram-1b4c3b81, `KVQ_ENV` JB_KVQ=1). The choice is remembered per model (ui.json `context`), and the title
+  shows "4096-token window (compressed)". Every flag of 52818d8e is kept (LoRA, probe, probe log, kv-dir, readout,
+  pair). The default modes' command lines are byte-for-byte unchanged (dry run of start()).
+- **NPU backend:** `KVQ_NPU_PROVEN` was False until the ladder passed: preflight refused 2048 / 4096 with the NPU
+  backend, start() refused as a safety net, and the row said "CPU only for now". Jordan set it True on 2026-12-10
+  after the NPU ladder below. `llm/l3/kvq-ladder.sh` is the proof:
+  K1 / K2 jb_prefill-sram vs -sram-1b4c3b81 offset-test 700 bit-identical; K3 JB_KVQ=1 within bounds vs K1; K4
+  offset-test 3800 (a chunk at p0 3800, never run on the NPU before); K5 chat/agent_session.py --ctx 4096 --trial-kvq.
+- **Build:** build-prefill-sram.sh gains JB_SRC / JB_OUT (default = the old source and output). The SRAM build
+  -sram-1b4c3b81 (sha256 0feec8a7) = 1b4c3b81 on the CPU: offset-test 600 (135M), all 4 logit files bit-identical
+  with JB_KVQ=1 (vs 1b4c3b81) and without (vs 52818d8e).
+- **Saved prefixes:** cag.py deletes a file that fails to LOAD, so the fp16 and k6v4 files would have deleted each
+  other on every mode switch. JbBackend.kv_format ("k6v4" from INFO's "kvq") is appended to the PrefixCache label:
+  SmolLM217BInstructk6v4-<sha1>.kv.
+- **Memory** (the engine's printout, 1.7B, slots 4096,640): slot 0 264.2 MB codes + 25.2 MB window, slot 1 41.3 + 25.2,
+  probe states 33.6 + 5.2 MB, offset copies 2 x 33.6 MB. That is about +105 MB vs the 1024 mode (2048: about -80
+  MB). mlock: 490.3 of 494 MB; the offset values (33.6 MB) stay swappable.
+- **CPU check** (chat/kvq_chat_check.py: engine.start()'s own 4096 command line, --ref under the NPU guard,
+  JB_SERVE_REF_CHUNK=1, the app's Client / JbBackend / PrefixCache; runs: npu-llm/runs/kvq-20261209/chat-cpu-4096):
+  ready in 49 s; GEN 1400 (3 chunks + 632 decode) and then 3000 (1599 new) OK. SCORE: the probe on 3 spans. Planner
+  slot 1 with the LoRA OK. SAVE 1000 = 64.5 MB (fp16 would be 196.6) in 287 ms, LOAD 48 ms; the GEN after the LOAD
+  gave the same 16 greedy tokens as before. rc 0. Decode 345 / 364 / 405 ms per token at 300 / 1400 / 3000
+  cached. On the CPU the engine picked decode for the 3000 prompt (no chunks), so a chunk late in the slot was only
+  covered by step 2's offset-test 3800 (CPU) and is left for K4 on the NPU.
+- **NPU ladder** (llm/l3/kvq-ladder.sh, RAN 2026-12-10 with Jordan's OK, 5/5 PASS, kernel warnings 0;
+  runs/llm-kvq-ladder-20261210-050223): K1 jb_prefill-sram offset-test 700: chunk KL 0.1115 / 90.6% (= the 2026-11-26
+  offset ladder); K2 -sram-1b4c3b81 without JB_KVQ: all 4 logit files bit-identical to K1; K3 JB_KVQ=1: decode vs K1 KL
+  0.00455, top-1 96.5%; chunk-vs-decode 0.1167 (half 0.1115); K4 JB_KVQ=1 offset-test 3800: the chunk at p0 3800 (first
+  NPU chunk past 1024) KL 0.0147 / 94.1% (CPU ref: k6v4 0.0156, half 0.0138); 24.2 s for that chunk, 17.0 s of it
+  the CPU attention (p0 0: 9.3 s); decode 323 ms per token over 0..4056; K5 agent_session.py --ctx 4096 --trial-kvq
+  --no-probe-log: 9 turns, rc 0, largest prompt 1374 tokens (past the old 1024 slot), no SAVE / LOAD failures
+  (runs/chat-agent-20261210-054855). Its JB_HEAD8 answer ("John Beebe's 8-function model") is the same wrong answer
+  the standard cache gave in all four 2026-12-03 sessions: retrieval, not the cache. Jordan then set
+  KVQ_NPU_PROVEN = True (2026-12-10): 2048 / 4096 now run on the NPU backend too; 1024 stays the default.
+- **Note for the UI:** the agent's sources budget is min(700, 2/3 x (ctx - reply room)): 512 tokens at 1024, 700 at
+  2048 and 4096. So 4096 buys longer replies, bigger follow-ups and later compaction, not more notes per answer,
+  unless that cap is raised (agent.py, not changed here).
+
 ## 2026-11-30: zero-copy read-out without the clean pass (jb_prefill d56b97d3, NPU-proven 9/9)
 - Why (research/axi-sram-consumers, track A): the read-out is ~10% of a chunk (135M 45 of 446 ms, 1.7B 221 of 2231).
   A CPU model (readout_model.c) puts ~35-40% of every read-out in the kernel's CPU_FINI clean pass, the rest in the
