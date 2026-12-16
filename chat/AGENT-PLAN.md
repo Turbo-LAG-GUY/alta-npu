@@ -386,3 +386,101 @@ stopped after turn 1 because of swap thrash:
 - **Rollback:** `systemctl --user stop alta-kb-embed-rechunk`; restore the three backup files into alta-chat-data
   (delete kb.sqlite-wal / -shm first); in kb.py `add_text` pass `small=False` (or set SMALL_CHUNK to (900, 1300)).
   Files indexed since the backup are picked up again by the next index run.
+
+## 2026-12-14: small model vs copying lines, again (Jordan: "Could alta chat be used to save tokens now?")
+- **chat/excerpt.py** (new, CPU only): the lines of one big file that answer a question, within a token budget, by
+  compaction.select (lexical relevance x coordination, the kb index's bge vectors as a once-per-chunk concept, novelty
+  of words / literals). For Claude sessions: `excerpt.py FILE -q "..." -b 400` instead of reading the file.
+- **Test** (private data + script: alta-chat-data/eval/summary-20261214/, REPORT.md; SmolLM2 Q8_0 on the PC, greedy).
+  The 2026-11-28 exchanges were scratch and gone, so A uses 4 new real exchanges (17 facts):
+  one sentence per exchange: 135M 3/17, 360M 9/17, 1.7B 12/17, extractive (question + first sentence) 5/17. These
+  answers open with filler ("Sure, I'd be happy to explain!"), so the extractive notes lost this time.
+  B, a question about the notes + a ~6000-char passage (7 questions, 23 facts): 135M 1/23, 360M 6/23, 1.7B 11/23,
+  with wrong statements in 6/7, 7/7 and 3/7 answers (360M: SoC DMA "17-37x faster than the CPU"; 1.7B: k6v4 "3.05x
+  larger", "TOPS (Transfer of Operations Per Second)"). excerpt.py on the passage: -b 150 13/23, -b 400 18/23; on the
+  whole file: -b 400 16/23 (~465 tokens), -b 1000 18/23; never wrong. Model summaries for Claude: ruled out again.
+- Possible follow-up for Alta Chat itself (not built): the 1.7B's one-line notes beat the extractive notes on A.
+- **Same 7 questions through the WHOLE agent** (Jordan: "the full agent with all its tricks could probably do
+  better"; agent_eval.py, 1.7B Q8_0 on the PC via LlamaServerBackend, ctx 2048, Auto, seed 1, web off; RAG +
+  reranker + CAG packs + relevance gate + certainty on; no topic probe / planner LoRA = engine-only): 7/28 facts.
+  Finding worked (right note in view 6/7: freeze via the CAG pack, the rest via search; kvq: no sources, "As an AI
+  ..." labelled unsure). Reading did not: wrong statements in 4/7, ALL labelled sure (SoC DMA "17-37 times slower
+  than the A73 DMA engine", step 5 "partially implemented" from yesterday's index, SRAM block sizes made up, "256
+  chunks before and after"). Bare 1.7B with the passage handed to it: 11/23. So the tricks fix finding, not reading.
+- **A bigger model on the PC's GPUs** (Jordan: "Use my GPUs and use a new model like qwen4"): Qwen4-35B-A3B (MoE,
+  3B active; unsloth UD-IQ4_XS, 32 GB) in llama.cpp b13298 CUDA on the RTX 3080 Ti + 3060, ~10 GB each, ~84
+  tokens/s, thinking off. qwen_eval.py, the same 7 questions, every specific claim checked against its source:
+  passage (the same saved passages) 19/23 (complete lists 23/28), 0 wrong; excerpt.py -b 8000 on the whole file,
+  then Qwen4 answers citing lines: 18/23 (23/28), 0 wrong, 5-8 s, ~80-300 tokens out. The whole agent, Qwen4 behind
+  a backend that turns the SmolLM2 ChatML ids into chat messages (and Qwen4's `<function=...>` tool-call tags into
+  this file's JSON `<tool_call>`, without which it never searched): app budgets (ctx 2048, sources <= 700 tokens)
+  11/28, 1 wrong labelled sure (SRAM: read an old "not enforced yet" rule as enforced) + 1 hedged (step 5 "partial":
+  the 700-token cut dropped "done"); wide (ctx 8192, sources 3000, k_files 6) 16/28, 0 wrong, 15-20 s. vs the 1.7B:
+  11/23 with 3/7 wrong, and 7/28 with 4/7 wrong through the agent. The agent's facts are lower because its chunks
+  are smaller than a passage or an 8k excerpt, not because the reading is off. So a big model fixes reading; for
+  Claude sessions, excerpt -b 8000 -> Qwen4 gives the facts of a 1000-token excerpt in ~200 tokens, with line cites.
+- **chat/ask_pc.py** (built 2026-12-15, Jordan: "build it"): `ask_pc.py FILE... -q "..." [--cited]` = excerpt.py
+  -b 8000 on the board -> Qwen4 on the PC (the tested excerpt8k prompt and sampling) -> a 3-sentence answer citing
+  (L123), ~5-7 s warm. Starts the server on demand through chat/pc/qwen4-ondemand.sh (sent over ssh each time, so
+  the board holds the only copy): ~45 s from disk, ~6 s while the PC still caches the model; refuses while a PC GPU
+  holds > 2000 MiB (a game) unless --force-start; a watchdog stops it after 30 min without a question (tested with
+  1 min: stopped at 61 s, GPUs back to 15 / 171 MiB). PC off / busy / failing -> prints why + the excerpt at -fb
+  1000. `--status`, `--stop` (also closes the tunnel). Checked: PROGRESS.md freeze question right with 3 correct
+  cites (cold, 54 s); a question the file can't answer -> "the excerpt does not contain"; fallback with an
+  unreachable host in 6 s.
+- **Does ask_pc save Claude usage? Measured 2026-12-15** on all 62 Claude Code session logs (Nov 16 - Dec 15, 11,194
+  API calls; script + output in alta-chat-data/eval/summary-20261214/usage_audit.py, usage-audit.txt): reads that
+  ask_pc could have answered (notes / logs read without editing them, not handoffs or memory) = 0.3-0.5% of the
+  context tokens; counting every mixed command whose file reads were all notes as fully replaceable, 0.6-1.3%.
+  Where the tokens go: every call re-sends the conversation (median 204k tokens per call, 74% of all context tokens
+  come from calls over 200k); the fixed start (system prompt, tools, memory, ~43k) is 18%; tool output ~30% (command
+  output 16%, code reads 7%); the rest is the conversation itself. So ask_pc is a convenience, not a saver; the
+  levers are shorter sessions / earlier fresh starts and shorter command output.
+- **chat/pc_worker.py** (built 2026-12-16, Jordan: "make it generate code and look for files ... yes build it and
+  test it"): Qwen4 on the PC does a whole small job and only its answer reaches Claude. `pc_worker.py find "..."`:
+  read-only tools that run on the board (search_notes = kb.py search, grep, find_files, list_dir, read_file; key
+  and credential paths refused; find_files stays on one filesystem: the xrdp thinclient FUSE drive hung it for 10
+  min). `pc_worker.py script "..." -i FILE...`: the same read tools + run_python, which runs Qwen4's script ON THE
+  PC in chat/pc/sandbox.py (Landlock: reads only system dirs + the venv, writes only its job folder; seccomp: no
+  sockets, io_uring, ptrace; no network, no multiprocessing; numpy, tokenizers, yaml; inputs copied to inputs/;
+  bwrap is not possible there, AppArmor blocks unprivileged user namespaces). Structured tool_calls from
+  llama-server (falls back to Qwen's `<function=...>` tags), thinking off, ~2 s per step, <= 14 / 12 steps.
+  Transcripts: alta-chat-data/pc-worker/. **Tested on 40 tasks** (alta-chat-data/eval/summary-20261214/worker-eval):
+  20 find tasks = a random sample of 560 search episodes from the session logs, answers checked against today's
+  files by hand: 19/20 twice (run 1 missed F06 because grep got Qwen's `(?i)` flag as text and reported no match,
+  and kb.py search crashed in its reranker: both fixed, the grep tool now uses -P for Perl syntax and shows grep's
+  errors, search_notes retries --no-rerank; run 2 gave an incomplete answer to F16, NPUS_NPU_PIPE instead of the
+  "two frames in flight" NPUS_NPU_HIST). Median 17 s, mean ~30 s, max 126 s, ~5-6 tool calls. Claude-side tokens:
+  61k in the original episodes vs ~7k for the worker's answers (F60 alone was 22k; without it 39k vs ~6.6k). 20
+  script tasks: 11 replayed from past sessions (the original script, rerun now, is the reference) + 9 written in the
+  same style on the same kinds of files: 19/20 (S02: count right, median 28 s vs 29 s, a different reboot edge
+  case), mean 15 s, 1.8 runs per task (it fixes and reruns on errors). Replays: 32.9k Claude tokens originally
+  (script + output) vs 7.6k (task text + answer). Ceiling, measured over all 62 logs (worker_share.py): search
+  output is 5.4% of context tokens, throwaway scripts (code + output) 6.3% of context and 10.5% of the output tokens
+  Claude writes; delegating ALL of them at the measured reductions would save ~9.6% of context tokens, the real share
+  is lower (code Claude is about to edit has to be read by Claude itself). Context tokens are mostly cache reads.
+- **ask_pc.py --whole + the 1M window on the SSD** (2026-12-15/16, Jordan: "Use the SSD and extend the window",
+  "it has a window up to 1 million tokens"): Qwen4-35B-A3B's n_ctx_train is 1,048,576 and only 10 of its 40 layers
+  keep a KV cache (the other 30 are recurrent): 20 KB/token f16. Two server profiles in pc/qwen4-ondemand.sh: fast =
+  64k window, all on the GPUs (~84 tok/s); long = 1,048,576 window, q8_0 KV (10.9 GB) + indexer, llama.cpp --fit
+  puts most expert weights on the CPU: ~210-310 tokens/s reading, 15-27 tokens/s writing. `start any` keeps
+  whatever runs (excerpt questions, the worker). --whole numbers every line and sends the whole file: <= 56k tokens
+  -> fast, in one go (AGENT-PLAN.md, 15k tokens: 8.5 s, cites right); bigger -> long, and the first read runs on the
+  PC as pc/prepare.py (detached; holds prepare.pid so the profile is kept; keeps the idle watchdog off), which saves
+  the processed context to the SSD (llama-server slot save, ~17.6 KB/token, refused if < 10 GB would stay free);
+  meanwhile --whole answers from the excerpt and says so. Later questions restore it (DESIGN.md, 67.6k tokens: read
+  in 252 s, saved 1.19 GB; then restore < 1 s, 528 new tokens, 30 s per answer). Slots: `qwen4-ondemand.sh slots`,
+  `rmslot NAME`; files in ~/Documents/AI_Projects/qwen-worker/slots on the PC's system SSD (28 GB free 2026-12-16).
+  **Whole PROGRESS.md** (2026-12-16): 592,852 Qwen tokens read in 34.4 min (292 tokens/s, steady from 330 to 296 as
+  the context grew), saved 8.36 GB (14.1 KB/token; / then 21 GB free). Questions after it: restore 16-23 s, answer
+  53-105 s in all (writing is slow next to 593k tokens), ~500-770 new tokens read each (the lines appended since).
+  6 answers, every cited line checked: all main facts right (installs of steps 110 / 250 / 304 with times and
+  sha256s, the first entry of 2026-12-10, "no mention of k6v4" which is true, pointing at the llm-kvq-ladder that
+  proved it), 1 wrong detail (step 250's boot id taken from lines later that day). Two server facts found on the
+  way: (1) llama-server's --cache-idle-slots (on by default) empties every idle slot when another slot gets a task
+  under a unified KV pool (it tries to stash it in the 8 GB RAM prompt cache; 8 GB does not fit, so it is dropped):
+  the long profile runs with --no-cache-idle-slots, whole-file contexts live in slot 1 (marker docs/slot1.key on
+  the PC; skipped restore when it is already there: 53-60 s per answer), excerpts and pc_worker use slot 0.
+  (2) While a big file sits in the unified pool, every other request crawls (pc_worker steps 25-38 s instead of ~2
+  s, an excerpt question 62 s instead of ~7): excerpt questions and pc_worker ask for the fast profile, which
+  restarts the server (~10-45 s) unless a whole-file read is running.
