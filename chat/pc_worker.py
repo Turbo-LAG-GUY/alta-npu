@@ -122,7 +122,7 @@ def cap(text, n=RESULT_CAP):
 
 def t_search_notes(query):
     note = ""
-    for extra in ([], ["--no-rerank"]):           # the reranker can fail (kb.py TypeError when it returns no scores)
+    for extra in ([], ["--no-rerank"]):           # a reranker failure (kb.py handles null scores since 2026-12-16)
         r = subprocess.run([sys.executable, os.path.join(HERE, "kb.py"), "search", "-k", "6"] + extra + [str(query)],
                            capture_output=True, text=True, timeout=150, cwd=HERE)
         if "Traceback" not in r.stderr + r.stdout and r.returncode == 0:

@@ -444,9 +444,35 @@ def rerank(query, docs):
                 raise
     if r is None:
         return [0.0] * len(docs)
-    s = [0.0] * len(docs)
-    for x in r["results"]:
-        s[x["index"]] = x["relevance_score"]
+    s = _scores(r, len(docs))
+    if None in s:
+        # the server sends null for a score that came out NaN (2026-12-16, with the board nearly out of memory: every
+        # search crashed on -None for minutes; not reproducible from the inputs): ask once more, then rank the bad
+        # ones last (all bad: the fused order, as when the documents don't fit)
+        with SERVER_LOCK:
+            s2 = _scores(_post(ensure_server("rerank"), "/v1/rerank", {"query": query[:400],
+                                                                        "documents": [d[:cut] for d in docs]}),
+                         len(docs))
+        if s2.count(None) < s.count(None):
+            s = s2
+        if None in s:
+            good = [v for v in s if v is not None]
+            print("kb: reranker gave no score for %d of %d passages, ranking them last" % (s.count(None), len(s)),
+                  file=sys.stderr)
+            if not good:
+                return [0.0] * len(docs)
+            low = min(good) - 1.0
+            s = [low if v is None else v for v in s]
+    return s
+
+
+def _scores(r, n):
+    """the server's results -> n scores in document order; None where a score is missing or not a finite number"""
+    s = [None] * n
+    for x in r.get("results") or []:
+        v, i = x.get("relevance_score"), x.get("index")
+        if isinstance(i, int) and 0 <= i < n and isinstance(v, (int, float)) and math.isfinite(v):
+            s[i] = float(v)
     return s
 
 

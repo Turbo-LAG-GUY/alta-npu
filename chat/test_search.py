@@ -152,6 +152,42 @@ class SearchRanking(unittest.TestCase):
         self.assertTrue(got and got[0].endswith("T9-GLMARK/stdout.txt"), got)
 
 
+class RerankBadScores(unittest.TestCase):
+    """2026-12-16: the reranker sent null scores (NaN on the server) and every search crashed on -None. No servers:
+    kb._post and kb.ensure_server are replaced."""
+
+    def run_rerank(self, replies):
+        calls = []
+
+        def post(sock, path, body, timeout=600):
+            calls.append(body)
+            return replies[min(len(calls), len(replies)) - 1]
+        old = kb._post, kb.ensure_server
+        kb._post, kb.ensure_server = post, (lambda kind: "/nonexistent.sock")
+        try:
+            return kb.rerank("q", ["a", "b", "c"]), len(calls)
+        finally:
+            kb._post, kb.ensure_server = old
+
+    def res(self, *scores):
+        return {"results": [{"index": i, "relevance_score": v} for i, v in enumerate(scores) if v != "missing"]}
+
+    def test_good_scores_unchanged(self):
+        self.assertEqual(self.run_rerank([self.res(0.5, -0.2, 0.1)]), ([0.5, -0.2, 0.1], 1))
+
+    def test_null_retried_then_ranked_last(self):
+        s, n = self.run_rerank([self.res(0.5, None, 0.1), self.res(0.4, float("nan"), "missing")])
+        self.assertEqual(n, 2)
+        self.assertEqual(s[:1] + s[2:], [0.5, 0.1])       # the first reply had fewer bad scores: kept
+        self.assertLess(s[1], 0.1)
+
+    def test_retry_fixes_it(self):
+        self.assertEqual(self.run_rerank([self.res(None, 0.2, 0.3), self.res(0.1, 0.2, 0.3)]), ([0.1, 0.2, 0.3], 2))
+
+    def test_all_bad_gives_fused_order(self):
+        self.assertEqual(self.run_rerank([self.res(None, None, "missing")])[0], [0.0, 0.0, 0.0])
+
+
 class SmallChunks(unittest.TestCase):
     """kb.chunk(small=True), tier-0 documents since 2026-12-01"""
     NOTE = ("## Resume here\n" +
