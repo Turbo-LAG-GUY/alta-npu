@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""ask_pc.py: ask Qwen4 on the x86 PC's GPUs about big files; get a short answer with line numbers, not the file.
+"""ask_pc.py: ask the LLM on the x86 PC's GPUs about big files; get a short answer with line numbers, not the file.
+
+The model: Inkling 2 Mini since 2026-12-16 (Jordan: "Switch the model from qwen4 to inkling 2 mini"); Qwen4-35B-A3B
+before, still selectable with ASK_PC_MODEL=qwen4 while its GGUF is on the PC. Per-model settings: MODELS below. The
+history below was measured with Qwen4.
 
 Built 2026-12-14 (Jordan: "build it") for Claude Code sessions. Default: excerpt.py picks the lines that answer the
-question (-b 8000 tokens' worth, here on the board), Qwen4-35B-A3B reads them on the PC (thinking off) and answers
+question (-b 8000 tokens' worth, here on the board), the model reads them on the PC (thinking off) and answers
 in a few sentences citing (L123). Tested on 7 note questions (alta-chat-data/eval/summary-20261214, qwen_eval.py
 "excerpt8k"): 18/23 facts, the same as reading a 1000-token excerpt, in ~200 tokens, 0 wrong statements.
---whole (2026-12-15, Jordan: "use the SSD and extend the window"; the model reads up to 1M tokens): Qwen4 reads the
+--whole (2026-12-15, Jordan: "use the SSD and extend the window"; the model reads up to 1M tokens): it reads the
 WHOLE file instead of an excerpt. Up to ~56k tokens that runs in the fast profile (all on the GPUs). Bigger files
 need the long profile (1M-token window, ~300 tokens/s reading): the file is read once, by a background job on the
 PC that saves the processed context to the PC's SSD (llama-server slot save); later questions restore it in seconds
@@ -16,10 +20,11 @@ this is a convenience more than a saver.
 
 Usage: ask_pc.py FILE [FILE ...] -q "question" [-b 8000] [--whole] [--cited] [--sentences 3] [--no-start]
        ask_pc.py --status | --stop
-The server starts on demand (~15-45 s) through chat/pc/qwen4-ondemand.sh, which refuses to start while a PC GPU is
+The server starts on demand (~15-45 s) through chat/pc/llm-ondemand.sh, which refuses to start while a PC GPU is
 in use (a game) and stops the server after 30 idle minutes. When the PC is off, busy or failing, this prints why and
 the excerpt at -fb tokens (default 1000) instead. The server listens on the PC's localhost only; this opens an ssh
-tunnel to it (port 18440). Env: ASK_PC_HOST (jordan@192.168.1.172), ASK_PC_IDLE_MIN (30).
+tunnel to it (port 18440). Env: ASK_PC_MODEL (inkling2 | qwen4), ASK_PC_HOST (jordan@192.168.1.172),
+ASK_PC_IDLE_MIN (30).
 """
 import argparse
 import hashlib
@@ -40,15 +45,38 @@ import excerpt as E  # noqa: E402
 HOST = os.environ.get("ASK_PC_HOST", "jordan@192.168.1.172")
 PORT = 18440
 URL = "http://127.0.0.1:%d" % PORT
-HELPER = os.path.join(HERE, "pc", "qwen4-ondemand.sh")
+HELPER = os.path.join(HERE, "pc", "llm-ondemand.sh")
 PREPARE = os.path.join(HERE, "pc", "prepare.py")
 PC_W = "~/Documents/AI_Projects/qwen-worker"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"]
 TUNNEL_LOG = os.path.expanduser("~/.cache/alta-chat/ask_pc-tunnel.log")
 SYSTEM = "You are a careful assistant. Use only the text you are given."          # as in the 2026-12-14 test
-SAMPLING = dict(temperature=0.7, top_p=0.8, top_k=20, min_p=0.0, presence_penalty=1.5, seed=1)   # Qwen's non-thinking
-MAX_BUDGET = 20000      # excerpt tokens (Qwen's tokenizer counts up to ~1.7x more on tables/code; fast holds 64k)
-FAST_MAX = 56000        # whole files up to this many Qwen tokens run in the fast profile (64k window)
+# per model: its launcher on the PC is run-KEY.sh (pc/llm-ondemand.sh); off / on = chat_template_kwargs for thinking
+# off (ask_pc, pc_worker) and on (pc_worker --think); reason_room = tokens added to max_tokens for reasoning that
+# "off" does not stop; read_tps = whole-file reading speed in the long profile (for the time estimates)
+MODELS = {
+    # Inkling 2 Mini (Thinking Machines; 24 layers, 6-17 looped 3 times = 48 per token; 26.4B MoE, 5.4B active; 1M
+    # window). Measured on the PC 2026-12-16 (ggml-org NVFP4, both GPUs): fast 38 tokens/s out, ~480 in; long (1M,
+    # --fit puts most experts in system RAM) 10 out, 98 in. It reasons a little even at reasoning_effort "none" (80-290
+    # tokens; the model card says the lowest effort does not switch it off; neither does llama-server's top-level
+    # reasoning_effort, and reasoning_budget_tokens 0 made it loop on empty thinking blocks), hence reason_room.
+    # Sampling: temperature 1.0, top_p 1.0, top_k 0, min_p 0 (every guide, Unsloth's included; generation_config: 1.0)
+    "inkling2": dict(name="Inkling 2 Mini", off=dict(reasoning_effort="none"), on=dict(reasoning_effort="medium"),
+                     sampling=dict(temperature=1.0, top_p=1.0, top_k=0, min_p=0.0),
+                     think_sampling=dict(temperature=1.0, top_p=1.0, top_k=0, min_p=0.0), reason_room=1000,
+                     read_tps=100),
+    "qwen4": dict(name="Qwen4", off=dict(enable_thinking=False), on=dict(enable_thinking=True),
+                  sampling=dict(temperature=0.7, top_p=0.8, top_k=20, min_p=0.0, presence_penalty=1.5),  # non-thinking
+                  think_sampling=dict(temperature=0.6, top_p=0.95, top_k=20, min_p=0.0), reason_room=0, read_tps=300),
+}
+MODEL = os.environ.get("ASK_PC_MODEL", "inkling2")
+if MODEL not in MODELS:
+    sys.exit("ask_pc: ASK_PC_MODEL=%s: not one of %s" % (MODEL, ", ".join(MODELS)))
+M = MODELS[MODEL]
+NAME = M["name"]
+SAMPLING = dict(M["sampling"], seed=1)
+MAX_BUDGET = 20000      # excerpt tokens (the model's tokenizer counts up to ~1.7x more on tables/code; fast holds 64k)
+FAST_MAX = 56000        # whole files up to this many model tokens run in the fast profile (64k window)
 LONG_MAX = 950000       # the long profile's window is 1,048,576 tokens, shared with slot 0 (excerpts, pc_worker)
 INLINE_MAX = 40000      # bigger files are read by a background job on the PC the first time (> ~2 min)
 RESAVE_NEW = 4000       # re-save a whole-file context when a question had to read this many new tokens
@@ -61,7 +89,7 @@ class Unavailable(Exception):
 
 
 def helper(cmd, force=False, timeout=60):
-    env = ["PORT=%d" % PORT]
+    env = ["PORT=%d" % PORT, "MODEL=%s" % MODEL]
     if os.environ.get("ASK_PC_IDLE_MIN"):
         env.append("IDLE_MIN=%d" % int(os.environ["ASK_PC_IDLE_MIN"]))
     if force:
@@ -122,16 +150,16 @@ def ensure_server(start, force, wait_s, log, profile="fast"):
     t0 = time.monotonic()
     code, out = helper("start %s" % profile if start else "alive", force)   # "start" also marks a question
     if code == 3:
-        raise Unavailable("the PC's GPUs are in use (%s); --force-start starts Qwen4 anyway" % out)
+        raise Unavailable("the PC's GPUs are in use (%s); --force-start starts %s anyway" % (out, NAME))
     if code != 0:
-        raise Unavailable("Qwen4 is not running (--no-start)" if not start else "Qwen4 did not start: %s" % out)
+        raise Unavailable("%s is not running (--no-start)" % NAME if not start else "%s did not start: %s" % (NAME, out))
     started = "STARTED" in out
     running = "fast" if profile == "any" else profile
     m = re.search(r"RUNNING \d+ (\w+)", out)
     if m:
         running = m.group(1)                  # e.g. long while a whole-file read runs
     if started:
-        log("starting Qwen4 on the PC (%s profile, ~15-45 s) ..." % ("fast" if profile == "any" else profile))
+        log("starting %s on the PC (%s profile, ~15-45 s) ..." % (NAME, "fast" if profile == "any" else profile))
     if not tunnel_up():
         open_tunnel()
     last_check = time.monotonic()
@@ -140,12 +168,12 @@ def ensure_server(start, force, wait_s, log, profile="fast"):
         if h == "ok":
             return (time.monotonic() - t0 if started else 0.0), running
         if time.monotonic() - t0 > wait_s:
-            raise Unavailable("Qwen4 was not ready after %d s (log: ~/Documents/AI_Projects/npu-llm/runs/qwen4/"
-                              "server.log on the PC)" % wait_s)
+            raise Unavailable("%s was not ready after %d s (log: ~/Documents/AI_Projects/npu-llm/runs/pc-llm/"
+                              "server.log on the PC)" % (NAME, wait_s))
         if time.monotonic() - last_check > 15:              # still loading, or did it die?
             last_check = time.monotonic()
             if helper("alive")[0] != 0:
-                raise Unavailable("Qwen4 stopped while loading (see server.log on the PC)")
+                raise Unavailable("%s stopped while loading (see server.log on the PC)" % NAME)
         time.sleep(2)
 
 
@@ -154,9 +182,9 @@ def post(path, body, timeout=300):
     try:
         return json.load(urllib.request.urlopen(req, timeout=timeout))
     except urllib.error.HTTPError as e:
-        raise Unavailable("Qwen4 refused %s: %s" % (path, e.read().decode(errors="replace")[:300]))
+        raise Unavailable("%s refused %s: %s" % (NAME, path, e.read().decode(errors="replace")[:300]))
     except OSError as e:
-        raise Unavailable("lost Qwen4 during %s: %s" % (path, e))
+        raise Unavailable("lost %s during %s: %s" % (NAME, path, e))
 
 
 def chat(body, timeout=300):
@@ -164,7 +192,7 @@ def chat(body, timeout=300):
     c = r["choices"][0]
     out = (c["message"].get("content") or "").strip()
     if not out:
-        raise Unavailable("Qwen4 gave an empty answer")
+        raise Unavailable("%s gave an empty answer" % NAME)
     return out, c.get("finish_reason"), r.get("timings", {})
 
 
@@ -178,8 +206,8 @@ def excerpt_body(paths, question, text, sentences, max_tokens):
             % ("these files" if multi else paths[0], text, question)
             + INSTRUCT % ("excerpt", sentences, "(PROGRESS.md L123)" if multi else "(L123)", "excerpt"))
     return dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content=user)],
-                max_tokens=max_tokens, chat_template_kwargs=dict(enable_thinking=False), cache_prompt=True, id_slot=0,
-                **SAMPLING)
+                max_tokens=max_tokens + M["reason_room"], chat_template_kwargs=dict(M["off"]), cache_prompt=True,
+                id_slot=0, **SAMPLING)
 
 
 def slots():
@@ -210,11 +238,14 @@ def whole_body(path, text, question, sentences, max_tokens):
     user = ("File %s (each line starts with its line number):\n\n%s\n\nQuestion: %s\n\n" % (path, text, question)
             + INSTRUCT % ("file", sentences, "(L123)", "file"))
     return dict(messages=[dict(role="system", content=SYSTEM), dict(role="user", content=user)],
-                max_tokens=max_tokens, chat_template_kwargs=dict(enable_thinking=False), cache_prompt=True, **SAMPLING)
+                max_tokens=max_tokens + M["reason_room"], chat_template_kwargs=dict(M["off"]), cache_prompt=True,
+                **SAMPLING)
 
 
 def slot_key(path):
-    return "whole-" + hashlib.sha1(os.path.abspath(path).encode()).hexdigest()[:16]
+    """per model and file: a saved context only loads into the model that made it (the model is in the key since
+    2026-12-16; the Qwen4 contexts saved before were deleted when the model became Inkling 2 Mini)"""
+    return "whole-" + hashlib.sha1(("%s:%s" % (MODEL, os.path.abspath(path))).encode()).hexdigest()[:16]
 
 
 def prepare_status(key):
@@ -245,7 +276,7 @@ def ask_whole(a, log):
     start_s, running = ensure_server(not a.no_start, a.force_start, a.wait, log, profile)
     n = len(post("/tokenize", {"content": text})["tokens"])
     if n > LONG_MAX:
-        raise Unavailable("the file is %d Qwen tokens, over the 1M window" % n)
+        raise Unavailable("the file is %d tokens for %s, over the 1M window" % (n, NAME))
     if n > FAST_MAX and running != "long":
         s2, running = ensure_server(not a.no_start, a.force_start, a.wait, log, "long")
         start_s += s2
@@ -271,13 +302,13 @@ def ask_whole(a, log):
             st = prepare_status(key)
             if st and st.get("state") == "running":
                 mins = (time.time() - st["started"]) / 60
-                raise Pending("Qwen4 is still reading the whole file (started %.0f min ago; ~%.0f min in all at ~300 "
-                              "tokens/s)" % (mins, n / 300 / 60))
+                raise Pending("%s is still reading the whole file (started %.0f min ago; ~%.0f min in all at ~%d "
+                              "tokens/s)" % (NAME, mins, n / M["read_tps"] / 60, M["read_tps"]))
             if st and st.get("state") == "failed" and time.time() - st.get("updated", 0) < 600:
                 raise Unavailable("the whole-file read failed: %s" % st.get("error", "?"))
             start_prepare(key, whole_body(path, text, "(none yet)", a.sentences, 1))
             raise Pending("started reading the whole file on the PC (%dk tokens, ~%.0f min); it is saved to the SSD "
-                          "when done, then --whole answers in seconds" % (round(n / 1000), n / 300 / 60))
+                          "when done, then --whole answers in seconds" % (round(n / 1000), n / M["read_tps"] / 60))
     body["id_slot"] = WHOLE_SLOT
     make_room(n + 8000, running)
     answer, why, tm = chat(body, timeout=1800)
@@ -313,10 +344,10 @@ def main(argv):
     ap = argparse.ArgumentParser(prog="ask_pc.py", description=__doc__.split("\n")[0])
     ap.add_argument("files", nargs="*")
     ap.add_argument("-q", "--question")
-    ap.add_argument("-b", "--budget", type=int, default=8000, help="excerpt size for Qwen4, tokens (default 8000)")
+    ap.add_argument("-b", "--budget", type=int, default=8000, help="excerpt size for the model, tokens (default 8000)")
     ap.add_argument("-fb", "--fallback-budget", type=int, default=1000,
                     help="excerpt size printed when the PC can't answer (default 1000)")
-    ap.add_argument("--whole", action="store_true", help="Qwen4 reads the whole file (one file; up to 1M tokens)")
+    ap.add_argument("--whole", action="store_true", help="the model reads the whole file (one file; up to 1M tokens)")
     ap.add_argument("--sentences", type=int, default=3)
     ap.add_argument("--max-tokens", type=int, default=400, help="answer length cap (default 400)")
     ap.add_argument("--cited", action="store_true", help="also print the cited lines, copied from the file")
@@ -324,7 +355,7 @@ def main(argv):
     ap.add_argument("--force-start", action="store_true", help="start even when a PC GPU is in use")
     ap.add_argument("--wait", type=int, default=300, help="seconds to wait for a starting server (default 300)")
     ap.add_argument("--status", action="store_true", help="what runs on the PC")
-    ap.add_argument("--stop", action="store_true", help="stop Qwen4 on the PC now")
+    ap.add_argument("--stop", action="store_true", help="stop the model's server on the PC now")
     a = ap.parse_args(argv)
     log = lambda s: print("ask_pc: " + s, file=sys.stderr, flush=True)   # noqa: E731
 
@@ -356,7 +387,7 @@ def main(argv):
     if a.whole:
         try:
             answer, why, note, start_s = ask_whole(a, log)
-            return finish(a, answer, why, "Qwen4 on the PC read %s of %s" % (note, names), t0, start_s)
+            return finish(a, answer, why, "%s on the PC read %s of %s" % (NAME, note, names), t0, start_s)
         except Pending as e:
             pending = str(e)
         except Unavailable as e:
@@ -380,8 +411,8 @@ def main(argv):
                                                             a.fallback_budget))
         print(E.render(E.excerpt(a.files, a.question, a.fallback_budget)))
         return 0
-    what = "Qwen4 on the PC read %d of %d lines (~%dk tokens) of %s" % (
-        shown, total, round(E.est_tokens(len(text)) / 1000), names)
+    what = "%s on the PC read %d of %d lines (~%dk tokens) of %s" % (
+        NAME, shown, total, round(E.est_tokens(len(text)) / 1000), names)
     return finish(a, answer, why, what + ("; NOT the whole file: " + pending if pending else ""), t0, start_s)
 
 

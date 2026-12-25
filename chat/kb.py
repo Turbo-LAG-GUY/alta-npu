@@ -884,8 +884,26 @@ class Searcher:
             self._tot = (max(1, self.db.execute("SELECT MAX(id) FROM chunks").fetchone()[0] or 1), time.monotonic())
         return self._tot[0]
 
+    def _sets(self, rare, n, cap=3000):
+        """your notes (tier 0) that set a named variable: NAME=value, for the rare names with an underscore
+        (JB_HEAD8, ETNA_ML_KEEP_IMAGE_CACHE), in bm25 order. When every candidate holds the rare name, bm25 ranks by
+        how often a short chunk repeats it, and notes ABOUT a question repeat it more than the note that explains
+        it: 2026-12-16, 331 chunks named JB_HEAD8 (planner LoRA data and notes on how the agent answered "What does
+        JB_HEAD8 do?") and llm/DESIGN.md's "int8 head (JB_HEAD8=1, opt-in)" was 226th, 35th of the 39 in notes;
+        5 of those 39 set it, both answers among them. Run captures set variables too: notes only."""
+        out = []
+        for t in [t for t in rare if "_" in t][:2]:
+            rx = re.compile(r"(?<![a-z0-9_])%s\s*=\s*[^\s=]" % re.escape(t), re.I)
+            ids = [cid for cid, body in self.db.execute(
+                "SELECT rowid, body FROM fts WHERE fts MATCH ? ORDER BY bm25(fts, 4.0, 2.0, 1.0) LIMIT ?",
+                ('"%s"' % t, cap)) if rx.search(body or "")]
+            tiers = self._tiers(ids)
+            out += [c for c in ids if tiers.get(c) == 0 and c not in out]
+        return out[:n]
+
     def _keyword(self, query, n, coord=False):
-        """-> (ranked lists, specific). Lists: [identifier-like terms AND-ed] (x2), [each alone], [file-name matches]
+        """-> (ranked lists, specific). Lists: [identifier-like terms AND-ed] (x2), [notes that set one: _sets] (x2),
+        [each alone], [file-name matches]
         (x2), [all terms OR-ed]. A term counts as a key term when it LOOKS like a name (_ or digits, ALLCAPS,
         CamelCase, a file name) and is rare (< 5% of chunks): in a code-heavy index English words ("much") are rarer
         than identifiers. specific = the question names an identifier or a file: search every tier"""
@@ -915,6 +933,9 @@ class Searcher:
             if len(got) < n // 4:
                 got += [r[0] for r in self.db.execute(sql, (req, n)) if r[0] not in got]
             lists.append((2.0, got[:n]))
+            sets = self._sets(rare, n)
+            if sets:
+                lists.append((2.0, sets))
             if len(rare) > 1:                        # no chunk has all of them: each rare term alone
                 for t in rare[:4]:
                     lists.append((1.0, [r[0] for r in self.db.execute(sql, ('"%s"' % t, n // 2))]))

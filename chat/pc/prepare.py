@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""prepare.py KEY: read one whole file into Qwen4's context on the PC and save that context to the SSD.
+"""prepare.py KEY: read one whole file into the PC LLM's context and save that context to the SSD.
 
 For chat/ask_pc.py --whole (2026-12-15, Jordan: "use the SSD and extend the window"). Runs ON THE PC, copied there
 and started detached by ask_pc.py, because a big file takes long to read once (PROGRESS.md, ~575k Qwen tokens: ~30
@@ -7,7 +7,7 @@ min at ~300 tokens/s in the long profile). Reads ~/Documents/AI_Projects/qwen-wo
 request ask_pc.py will send later, with a placeholder question), sends it to the local server in slot 1, then saves
 slot 1 to slots/KEY.bin (llama-server --slot-save-path). Later questions restore that file (seconds) and only read
 what was appended since plus the question. While it runs it touches the idle stamp, so the idle watchdog does not
-stop the server, and holds runs/qwen4/prepare.pid, so qwen4-ondemand.sh does not switch to the fast profile.
+stop the server, and holds runs/pc-llm/prepare.pid, so llm-ondemand.sh does not switch profile or model.
 Status: docs/KEY.status (JSON: state running|done|failed, tokens, seconds).
 """
 import json
@@ -19,7 +19,7 @@ import time
 import urllib.request
 
 W = os.path.expanduser("~/Documents/AI_Projects/qwen-worker")
-RUNS = os.path.expanduser("~/Documents/AI_Projects/npu-llm/runs/qwen4")
+RUNS = os.path.expanduser("~/Documents/AI_Projects/npu-llm/runs/pc-llm")
 URL = "http://127.0.0.1:18440"
 MIN_FREE = 10 << 30                 # leave this much of the PC's system SSD free
 
@@ -55,10 +55,11 @@ def main(key):
         tm = r.get("timings", {})
         open(marker, "w").write(key + "\n")
         n = tm.get("prompt_n", 0) + tm.get("cache_n", 0)
-        need = n * 18000                    # bytes: long profile (q8_0 KV), measured 17.6 KB/token (DESIGN.md, 67.6k)
+        need = n * 21000                    # bytes, long profile (q8_0 KV): Qwen4 17.6 KB/token (DESIGN.md, 67.6k),
+        #                                     Inkling 2 Mini 20.5 (RESULTS.md, 91k tokens -> 1.79 GB; 2026-12-16)
         free = shutil.disk_usage(os.path.join(W, "slots")).free
         if free - need < MIN_FREE:
-            raise RuntimeError("not saved: ~%.1f GB needed, %.1f GB free, %d GB must stay free (qwen4-ondemand.sh "
+            raise RuntimeError("not saved: ~%.1f GB needed, %.1f GB free, %d GB must stay free (llm-ondemand.sh "
                                "slots / rmslot NAME)" % (need / 1e9, free / 1e9, MIN_FREE >> 30))
         s = post("/slots/1?action=save", {"filename": key + ".bin"}, timeout=3600)
         status(state="done", tokens=n, seconds=time.time() - t0,

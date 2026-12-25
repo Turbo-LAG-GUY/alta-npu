@@ -421,7 +421,7 @@ stopped after turn 1 because of swap thrash:
   Claude sessions, excerpt -b 8000 -> Qwen4 gives the facts of a 1000-token excerpt in ~200 tokens, with line cites.
 - **chat/ask_pc.py** (built 2026-12-15, Jordan: "build it"): `ask_pc.py FILE... -q "..." [--cited]` = excerpt.py
   -b 8000 on the board -> Qwen4 on the PC (the tested excerpt8k prompt and sampling) -> a 3-sentence answer citing
-  (L123), ~5-7 s warm. Starts the server on demand through chat/pc/qwen4-ondemand.sh (sent over ssh each time, so
+  (L123), ~5-7 s warm. Starts the server on demand through chat/pc/qwen4-ondemand.sh (pc/llm-ondemand.sh since 2026-12-16; sent over ssh each time, so
   the board holds the only copy): ~45 s from disk, ~6 s while the PC still caches the model; refuses while a PC GPU
   holds > 2000 MiB (a game) unless --force-start; a watchdog stops it after 30 min without a question (tested with
   1 min: stopped at 61 s, GPUs back to 15 / 171 MiB). PC off / busy / failing -> prints why + the excerpt at -fb
@@ -461,7 +461,7 @@ stopped after turn 1 because of swap thrash:
   is lower (code Claude is about to edit has to be read by Claude itself). Context tokens are mostly cache reads.
 - **ask_pc.py --whole + the 1M window on the SSD** (2026-12-15/16, Jordan: "Use the SSD and extend the window",
   "it has a window up to 1 million tokens"): Qwen4-35B-A3B's n_ctx_train is 1,048,576 and only 10 of its 40 layers
-  keep a KV cache (the other 30 are recurrent): 20 KB/token f16. Two server profiles in pc/qwen4-ondemand.sh: fast =
+  keep a KV cache (the other 30 are recurrent): 20 KB/token f16. Two server profiles in pc/qwen4-ondemand.sh (now pc/llm-ondemand.sh): fast =
   64k window, all on the GPUs (~84 tok/s); long = 1,048,576 window, q8_0 KV (10.9 GB) + indexer, llama.cpp --fit
   puts most expert weights on the CPU: ~210-310 tokens/s reading, 15-27 tokens/s writing. `start any` keeps
   whatever runs (excerpt questions, the worker). --whole numbers every line and sends the whole file: <= 56k tokens
@@ -469,7 +469,7 @@ stopped after turn 1 because of swap thrash:
   PC as pc/prepare.py (detached; holds prepare.pid so the profile is kept; keeps the idle watchdog off), which saves
   the processed context to the SSD (llama-server slot save, ~17.6 KB/token, refused if < 10 GB would stay free);
   meanwhile --whole answers from the excerpt and says so. Later questions restore it (DESIGN.md, 67.6k tokens: read
-  in 252 s, saved 1.19 GB; then restore < 1 s, 528 new tokens, 30 s per answer). Slots: `qwen4-ondemand.sh slots`,
+  in 252 s, saved 1.19 GB; then restore < 1 s, 528 new tokens, 30 s per answer). Slots: `llm-ondemand.sh slots`,
   `rmslot NAME`; files in ~/Documents/AI_Projects/qwen-worker/slots on the PC's system SSD (28 GB free 2026-12-16).
   **Whole PROGRESS.md** (2026-12-16): 592,852 Qwen tokens read in 34.4 min (292 tokens/s, steady from 330 to 296 as
   the context grew), saved 8.36 GB (14.1 KB/token; / then 21 GB free). Questions after it: restore 16-23 s, answer
@@ -484,3 +484,32 @@ stopped after turn 1 because of swap thrash:
   (2) While a big file sits in the unified pool, every other request crawls (pc_worker steps 25-38 s instead of ~2
   s, an excerpt question 62 s instead of ~7): excerpt questions and pc_worker ask for the fast profile, which
   restarts the server (~10-45 s) unless a whole-file read is running.
+- **The PC model is Inkling 2 Mini since 2026-12-16** (Jordan: "Switch the model from qwen4 to inkling 2 mini", "This
+  model is a looped transformer model", "look stuff up"): Thinking Machines' looped MoE, 24 layers with 6-17 run 3
+  times (48 per token, each pass with its own cache), 26.4B / 5.4B active, 1M window, 20 of 24 layers sliding-window
+  (1024). ggml-org NVFP4 GGUF (17.6 GB, sha256-checked) in npu-llm/models/gguf/Inkling-2-Mini on the PC, launcher
+  run-inkling2.sh beside run-qwen4.sh. pc/qwen4-ondemand.sh -> pc/llm-ondemand.sh with MODEL=inkling2|qwen4 (a server
+  running the other model is restarted); ask_pc.py has a MODELS table and ASK_PC_MODEL (default inkling2), pc_worker
+  uses it; the saved-context key includes the model. Qwen4's 2 saved contexts (9.1 GB) were deleted: a context only
+  loads into the model that made it. Qwen4's GGUF (30.5 GB) is still on the PC.
+  - llama.cpp b13298 unrolls the loop: n_layer_all = 48 virtual layers, and the GPU split goes by those, so the
+    default put all 24 real layers (15.9 GB) on GPU 0 and the load failed. --tensor-split 13,36 with the 3080 Ti first
+    (CUDA_VISIBLE_DEVICES=1,0) = real layers 0-12 on the 3080 Ti, 13-23 + output on the 3060. -sm tensor does not load
+    this model; -fa on changed nothing.
+  - Speed: fast (64k) 38 tokens/s out, ~480 in (Qwen4 ~84 out); long (1M; --fit puts most experts in system RAM) 10
+    out, 98 in (Qwen4 ~20 / ~300). Others report 47-48 out on one RTX 3090. NVFP4 gives no speed before Blackwell;
+    IQ4_NL (same size, KL 0.0095 vs 0.0029) not tried.
+  - It reasons 80-290 tokens even at reasoning_effort "none" (the model card: the lowest effort is not off; nor is
+    llama-server's top-level reasoning_effort; reasoning_budget_tokens 0 made it loop on empty thinking blocks), so
+    ask_pc and pc_worker add 1000 tokens of room. Sampling temperature 1.0, top_p 1.0, top_k 0, min_p 0 (every guide).
+  - The 40 worker tasks Qwen4 did (alta-chat-data/eval/summary-20261214/worker-eval, --tag=-inkling2): find 19/20
+    (F59 named the functions that fill the PWL table, not split_pwl_lut; F25's expected line moved with the 2026-12-16
+    kb.py edits, the answer was right), script 20/20 with a rounding rule (the +-0.011 scorer failed 2.7311 vs 2.7 and
+    91.97 vs 92; Qwen4 is 19/20 under the same rule). But slower: find mean 65 s (Qwen4 29), script 53 s (15).
+  - ask_pc: an excerpt answer with correct cites in 48 s cold; --whole AGENT-PLAN.md (17k tokens, fast) 50 s, then a
+    second question reused the cache (515 new tokens, 14 s). Long profile, RESULTS.md (91k tokens): the background
+    read took 19 min (81 tokens/s) and saved 1.79 GB (20.5 KB/token; prepare.py's disk check now assumes 21); then
+    "context already loaded" 179 s per answer, and after a server restart "restored from the SSD in 5 s", 220 s in
+    all (Qwen4: ~1 min per answer). Both answers right.
+  - llama.cpp issue 32710 (output "GGGG" when the loop's experts are in system RAM, b12600-b12613) was not seen in the
+    long profile at 27k tokens (b13298).

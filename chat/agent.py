@@ -428,6 +428,13 @@ class Agent:
     def ntok(self, text):
         return len(self.enc(text))
 
+    def is_nl(self, t):
+        """does token t hold a line break (autotune.LineLoop)"""
+        nl = self.__dict__.setdefault("_nl", {})
+        if t not in nl:
+            nl[t] = "\n" in self.dec([t])
+        return nl[t]
+
     def _msg(self, role, text):
         return [IM_START] + self.enc(role + "\n" + text) + [IM_END] + self.enc("\n")
 
@@ -561,7 +568,11 @@ class Agent:
     # web pages kept from earlier web searches (web://) too, since 2026-12-02: after the planner LoRA's live session
     # stored gcc.gnu.org's GOMP_SPINCOUNT pages, they held the name like the user's own note and took "What does
     # GOMP_SPINCOUNT do in Alta Chat?" (rank 1 -> out of the top 4); search_files is for the user's own files
-    SEARCH_DEMOTE = ("*/runs/*", "web://*")
+    # the planner LoRA's generated data, eval results and sessions too, since 2026-12-16 (npu-llm/lora: made from these
+    # questions, they were all 4 sources for "ETNA_ML_KEEP_IMAGE_CACHE" and 7 of the 10 reranked chunks for
+    # "JB_HEAD8"); demoted, not excluded: excluding them reshuffled the candidates and cost "CPU cores Alta Chat
+    # engine" its answer (test_search_eval.py), demoting kept it and cleared them from both top 4s
+    SEARCH_DEMOTE = ("*/runs/*", "web://*", "*/npu-llm/lora/*")
 
     def search_files(self, query, question):
         s = self._searcher()
@@ -1631,6 +1642,8 @@ class Agent:
                 except Exception:  # noqa: BLE001
                     pass
 
+        lines = autotune.LineLoop(self.is_nl)         # near-copy line loops (2026-12-10)
+
         def on(kind, *a):
             if kind == "SCORES":
                 probe_event(*a)
@@ -1646,6 +1659,8 @@ class Agent:
                             pass
                 if auto and cut[0] is None:
                     k = autotune.find_loop(reply)
+                    if k is None:
+                        k = lines.feed(reply)
                     if k is not None:                 # a runaway loop: stop the engine, keep one copy
                         cut[0], cutwhy[0] = k, "loop"
                         try:

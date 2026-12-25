@@ -73,6 +73,51 @@ class Loops(unittest.TestCase):
         self.assertEqual(T.find_loop(list(range(200, 208)) * 3), 8)
 
 
+class LineLoops(unittest.TestCase):
+    """autotune.LineLoop (2026-12-10): runs of near-copy lines that keep growing, or that go on and on"""
+    NL = 10
+
+    def feed_all(self, toks):
+        ll = T.LineLoop(lambda t: t == self.NL)
+        for n in range(1, len(toks) + 1):
+            k = ll.feed(toks[:n])
+            if k is not None:
+                return n, k
+        return None
+
+    def test_growing_copies_are_a_loop(self):
+        head = [1, 2, 3, 4, 5, 6, 7, self.NL]                       # a normal line
+        lines = [[20, 21, 22, 23, 24, 25 + (i % 2)] + [30, 31] * (i // 2) + [40, self.NL] for i in range(12)]
+        toks = head + [t for line in lines for t in line]
+        n, k = self.feed_all(toks)
+        self.assertEqual(k, len(head) + len(lines[0]))             # keeps the line the run copies, cuts the rest
+        ends = [len(head) + sum(map(len, lines[:i + 1])) for i in range(12)]
+        self.assertIn(n, ends)
+        self.assertLess(ends.index(n), 11)                          # caught before the end
+
+    def test_bounded_growth_is_not(self):
+        # unrolled code: a0 / b0 / a1 / b1 / a2 / b2 / a3 / b3 grow a little and stop growing
+        lines = [[50 + i, 60, 61, 62, 63, 64] + [70] * min(i // 2, 2) + [71, 72, self.NL] for i in range(8)]
+        self.assertIsNone(self.feed_all([t for line in lines for t in line]))
+
+    def test_table_rows_are_not(self):
+        rows = [[80, 81, 100 + i, 82, 200 + i, 201 + i, 83, 84, self.NL] for i in range(20)]   # one cell differs
+        self.assertIsNone(self.feed_all([t for r in rows for t in r]))
+
+    def test_very_long_run_of_copies_is(self):
+        rows = [[80, 81, 82, 83, 84, 85, 86, 87, 88, 300 + i, self.NL] for i in range(30)]
+        n, k = self.feed_all([t for r in rows for t in r])
+        self.assertEqual(k, len(rows[0]))
+        self.assertEqual(n, 25 * len(rows[0]))                      # the 24th copy of the first row
+
+    def test_short_lines_and_trimming(self):
+        short = [[90 + i, 91, self.NL] for i in range(40)]           # under 6 tokens: never counted
+        self.assertIsNone(self.feed_all([t for r in short for t in r]))
+        ll = T.LineLoop(lambda t: t == self.NL)
+        ll.feed([1, 2, 3, 4, 5, 6, 7, self.NL] * 3)
+        self.assertIsNone(ll.feed([1, 2]))                          # the caller cut the reply: starts over
+
+
 class Learning(unittest.TestCase):
     def test_loop_raises_penalty_then_decays(self):
         changed = []
@@ -217,6 +262,37 @@ class AgentAuto(unittest.TestCase):
         self.assertEqual(ag.tuner.state["chat"]["rep"], T.REP_STEP)
         streamed = [e[1] for e in ev if e[0] == "token"][-1]
         self.assertEqual(streamed.count("largest city"), 1)            # the window never shows the repeats
+
+    def test_growing_line_loop_is_cut(self):
+        # 2026-12-10: the 1.7B's "small neural net in C++" reply (2048 mode, NPU) ran 400+ tokens of growing
+        # #include lines until Jordan pressed Stop; find_loop saw no exact repeat
+        ag, be = make(False)
+        ag.tuner = T.Tuner("1p7b", {})
+        head = "Here's a small neural network in C++.\n\n```cpp\n#include <iostream>\n#include <vector>\n"
+        loop = "".join("#include <tensorflow/core/platform/logging_tensorflow_%s_shared%s.inc>\n"
+                       % ("cpu" if i % 2 == 0 else "gpu", "_exclusive" * (i // 2)) for i in range(16))
+        be.reply = ag.enc(head + loop) + [A.IM_END]
+        ev = []
+        out = ag.turn("Write a small neural net C/C++ program", lambda *a: ev.append(a))
+        self.assertEqual(ag.turns[-1]["auto"], "code")
+        self.assertEqual(be.stops, 1)
+        self.assertIn("logging_tensorflow_cpu_shared.inc>", out)    # the line the run copies is kept
+        self.assertNotIn("_exclusive_exclusive", out)
+        self.assertTrue([e for e in ev if e[0] == "end"][0][1].get("loop_cut"))
+        self.assertEqual(ag.tuner.state["code"]["rep"], T.REP_STEP)
+
+    def test_unrolled_code_and_tables_are_not_cut(self):
+        ag, be = make(False)
+        ag.tuner = T.Tuner("1p7b", {})
+        code = "".join("    %s%d = vfmaq_f32(%s%d, q%s, kv_ld4(kb, k0 + %si%s, f16));\n"
+                       % ("ab"[i % 2], i // 2, "ab"[i % 2], i // 2, "ab"[i % 2], ("%d * hd + " % (i // 2)) if i > 1 else "",
+                          " + 4" if i % 2 else "") for i in range(8))
+        table = "| Step | Input | Output |\n|---|---|---|\n" + "".join(
+            "| %d | x = %d, y = %d | %d |\n" % (i, i, i * 3, i * 4) for i in range(12))
+        be.reply = ag.enc("```c\n" + code + "```\n\n" + table) + [A.IM_END]
+        ag.turn("Write the C code for the inner loop", lambda *a: None)
+        self.assertEqual(be.stops, 0)
+        self.assertNotIn("code", ag.tuner.state)
 
 
 if __name__ == "__main__":

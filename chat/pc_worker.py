@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""pc_worker.py: hand Qwen4 on the x86 PC a find job or a throwaway-script job; get back a short result.
+"""pc_worker.py: hand the LLM on the x86 PC a find job or a throwaway-script job; get back a short result.
+
+The model: Inkling 2 Mini since 2026-12-16 (Jordan: "Switch the model from qwen4 to inkling 2 mini"); Qwen4 before
+(ASK_PC_MODEL=qwen4 still selects it while its GGUF is on the PC). The test results below were measured with Qwen4.
 
 Built 2026-12-15 (Jordan: "make it generate code and look for files ... yes build it and test it"). The aim is fewer
 Claude tokens: instead of grep / find / read output (find) or a script + its output (script) landing in Claude's
-context, Qwen4 does the steps and only its final answer comes back.
-  find    "where is X / which file says Y": Qwen4 searches with read-only tools that run HERE on the board:
+context, the model does the steps and only its final answer comes back.
+  find    "where is X / which file says Y": the model searches with read-only tools that run HERE on the board:
           search_notes (kb.py: the notes + memory index), grep, find_files, list_dir, read_file. Paths that hold keys
           or credentials are refused. Answer: path:line lines, a few words each.
-  script  "compute X from these files": Qwen4 may look at the inputs with the same read tools, then writes Python
+  script  "compute X from these files": the model may look at the inputs with the same read tools, then writes Python
           that runs ON THE PC inside chat/pc/sandbox.py (Landlock + seccomp: reads only system dirs + its job folder,
           writes only its job folder, no network, numpy available), with the input files copied there. It fixes and
           reruns on errors. Answer: the result in <= 15 lines + how it was computed; the script stays on the PC.
@@ -39,7 +42,7 @@ LOG_DIR = os.path.expanduser("~/Documents/AI_Projects/alta-chat-data/pc-worker")
 SANDBOX = os.path.join(HERE, "pc", "sandbox.py")
 PC_JOBS = "~/Documents/AI_Projects/qwen-worker/jobs"
 HOME = os.path.expanduser("~")
-RESULT_CAP = 8000          # chars of one tool result shown to Qwen4
+RESULT_CAP = 8000          # chars of one tool result shown to the model
 INPUT_CAP = 200 << 20      # bytes of input files per script run
 SECRET = re.compile(r"/\.(ssh|gnupg|password-store|pki|aws|mozilla|docker)(/|$)|/\.local/share/keyrings|"
                     r"/\.config/(google-chrome|chromium|BraveSoftware|gh|rclone)(/|$)|/\.kube(/|$)|\.(pypirc|npmrc)$|\.netrc$|\.git-credentials$|credentials\.json$|"
@@ -271,7 +274,7 @@ def call_tool(name, args, jobs):
 
 
 def parse_calls(msg):
-    """llama-server's tool_calls; or Qwen's own <function=...> tags left in the text"""
+    """llama-server's tool_calls; or Qwen4's own <function=...> tags left in the text"""
     calls = []
     for c in msg.get("tool_calls") or []:
         fn = c.get("function", {})
@@ -308,20 +311,20 @@ def run(mode, task, inputs=(), think=False, steps=14, timeout=120, log=lambda s:
                  + "\n".join("- %s -> inputs/%s" % (x, n) for x, n in zip(inputs, input_names(list(inputs)))))
     messages = [dict(role="system", content=(FIND if mode == "find" else SCRIPT) + "\n\n" + CARD),
                 dict(role="user", content=user)]
-    samp = (dict(temperature=0.6, top_p=0.95, top_k=20, min_p=0.0) if think else
-            dict(temperature=0.7, top_p=0.8, top_k=20, min_p=0.0, presence_penalty=1.5))
+    samp = AP.M["think_sampling"] if think else AP.M["sampling"]
     used, jobs, final, why, timing = [], [], None, None, []
     for step in range(steps + 1):
         last = step == steps
         if last:
             messages.append(dict(role="user", content="Stop using tools now and give your final answer."))
-        body = dict(messages=messages, max_tokens=4096 if think else 1500, seed=1, cache_prompt=True, id_slot=0,
-                    chat_template_kwargs=dict(enable_thinking=think), **samp)
+        body = dict(messages=messages, max_tokens=(4096 if think else 1500) + AP.M["reason_room"], seed=1,
+                    cache_prompt=True, id_slot=0,
+                    chat_template_kwargs=dict(AP.M["on"] if think else AP.M["off"]), **samp)
         if not last:
             body["tools"] = tools
         tq = time.monotonic()
         r = AP.post("/v1/chat/completions", body, timeout=900)
-        timing.append(["qwen", round(time.monotonic() - tq, 1), r.get("timings", {}).get("prompt_n"),
+        timing.append(["llm", round(time.monotonic() - tq, 1), r.get("timings", {}).get("prompt_n"),
                        r.get("timings", {}).get("predicted_n")])
         msg = r["choices"][0]["message"]
         why = r["choices"][0].get("finish_reason")
@@ -345,7 +348,7 @@ def run(mode, task, inputs=(), think=False, steps=14, timeout=120, log=lambda s:
         shrink(messages)
     secs = time.monotonic() - t0
     os.makedirs(LOG_DIR, exist_ok=True)
-    rec = dict(mode=mode, task=task, inputs=list(inputs), think=think, final=final, finish=why, tools=used,
+    rec = dict(mode=mode, task=task, model=AP.MODEL, inputs=list(inputs), think=think, final=final, finish=why, tools=used,
                jobs=jobs, seconds=secs, timing=timing, start_s=start_s, profile=profile, messages=messages)
     json.dump(rec, open(os.path.join(LOG_DIR, "%s-%s.json" % (time.strftime("%Y%m%d-%H%M%S"), mode)), "w"), indent=1)
     return rec
@@ -356,7 +359,7 @@ def main(argv):
     ap.add_argument("mode", choices=["find", "script"])
     ap.add_argument("task")
     ap.add_argument("-i", "--input", action="append", default=[], help="input file for a script job (repeat)")
-    ap.add_argument("--think", action="store_true", help="let Qwen4 think before each step (slower)")
+    ap.add_argument("--think", action="store_true", help="let the model think before each step (slower)")
     ap.add_argument("--steps", type=int, default=None, help="tool rounds (default find 14, script 12)")
     ap.add_argument("--timeout", type=int, default=120, help="seconds per script run (default 120)")
     a = ap.parse_args(argv)
@@ -377,8 +380,8 @@ def main(argv):
     counts = {}
     for t in rec["tools"]:
         counts[t] = counts.get(t, 0) + 1
-    print("[pc_worker: Qwen4 %s, %d tool calls (%s), %.0f s%s%s. A model's answer: check %s.]" % (
-        rec["profile"], len(rec["tools"]), ", ".join("%s x%d" % kv for kv in counts.items()) or "none",
+    print("[pc_worker: %s %s, %d tool calls (%s), %.0f s%s%s. A model's answer: check %s.]" % (
+        AP.NAME, rec["profile"], len(rec["tools"]), ", ".join("%s x%d" % kv for kv in counts.items()) or "none",
         rec["seconds"], ", incl. %.0f s starting it" % rec["start_s"] if rec["start_s"] else "",
         "; scripts on the PC: %s/%s" % (PC_JOBS, rec["jobs"][-1]) if rec["jobs"] else "",
         "path:line before relying on it" if a.mode == "find" else "a number that matters"))
