@@ -1,0 +1,24 @@
+# /etc/systemd/system/alta-fpga-recorder.service  (installed by root-steps/312)
+# The Alta side of the Tang Nano 20K hang recorder: a heartbeat + telemetry record to the FPGA every second, so the
+# FPGA's ring (TF card) shows when and how the board froze. Runs as jordan, not root. See ~/alta-npu/fpga/README.md.
+[Unit]
+Description=Alta hang recorder (heartbeat + telemetry to the Tang Nano 20K FPGA over USB serial)
+Documentation=file:/home/jordan/alta-npu/fpga/README.md
+# Saved ring tails go to ~/Documents (the SD card). Wants, not Requires: without the card it still records.
+Wants=home-jordan-Documents.mount
+After=home-jordan-Documents.mount
+# No BindsTo on the tty: the daemon waits for /dev/tangnano20k and reopens it after unplugs and FPGA reloads.
+
+[Service]
+Type=simple
+User=jordan
+RuntimeDirectory=alta-fpga-recorder
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 /home/jordan/alta-npu/fpga/fpgarec.py --sock /run/alta-fpga-recorder/recorder.sock daemon
+# SIGTERM -> the daemon writes "M stop" to the ring, so a clean shutdown is not taken for a freeze.
+TimeoutStopSec=15
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
