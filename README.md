@@ -139,6 +139,7 @@ A board with 4 GB of RAM and a habit of locking up calls for care, so all of thi
 | [build/](build) | The record of the installed build, and its combined diff |
 | [indicator/](indicator) | `npu_status.py`: a GNOME top-bar indicator and terminal view of what the NPU is doing; `npu_control.py`: the NPU job-queue window (limit, priority by name, what to do after a hang); `gpu_status.py`: the same kind of indicator for the Mali GPU |
 | [demo/](demo) | `classify.py`: the first standalone NPU demo |
+| [fpga/](fpga) | The Tang Nano 20K FPGA beside the board, over USB: `fpgarec.py`, the hang recorder's daemon (heartbeat and telemetry into a ring on the FPGA's TF card, which survives a board freeze); the stage-1 hang predictor that runs on the FPGA ([fpga/nn](fpga/nn)); a branch-predictor study for its RISC-V core ([fpga/bpred](fpga/bpred)); `fpgafs.py`, the FPGA as a folder in Files plus a 64 GB file store on its TF card. Set up by root steps [311](root-steps/311-tang-nano-20k-udev.sh), [312](root-steps/312-fpga-recorder-at-boot.sh) and [315](root-steps/315-fuse-user-allow-other.sh) |
 | [CLAUDE.md](CLAUDE.md), [.claude/](.claude) | Claude Code's project instructions, permissions and guard hook |
 | [PROGRESS.md](PROGRESS.md), [RESULTS.md](RESULTS.md), [CHANGELOG.md](CHANGELOG.md), [templates/](templates) | The records |
 
