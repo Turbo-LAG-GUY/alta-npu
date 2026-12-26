@@ -1,0 +1,25 @@
+[128518.365878] pid=1455610 start: delegate=/home/jordan/Documents/AI_Projects/mesa-axi-sram/build/src/gallium/targets/teflon/libteflon.so model=/home/jordan/alta-npu/research/tp-transpose/models/t448x448x16_plain.tflite ETNA_ML_SHADER=None
+[128518.375305] pid=1455610 load_delegate: begin
+[128518.435780] pid=1455610 load_delegate: done
+[128518.467924] pid=1455610 allocate_tensors: done (26.3 ms)
+[128518.479894] pid=1455610 invoke 1/10: begin
+[128518.551228] pid=1455610 invoke 1/10: done (56.81 ms)
+[128518.697705] pid=1455610 invoke 2/10: begin
+[128518.778216] pid=1455610 invoke 2/10: done (55.36 ms)
+[128518.861832] pid=1455610 invoke 3/10: begin
+[128518.925449] pid=1455610 invoke 3/10: done (54.72 ms)
+[128519.032729] pid=1455610 invoke 4/10: begin
+[128519.098445] pid=1455610 invoke 4/10: done (52.85 ms)
+[128519.190019] pid=1455610 invoke 5/10: begin
+[128519.269068] pid=1455610 invoke 5/10: done (53.74 ms)
+[128519.325046] pid=1455610 invoke 6/10: begin
+[128519.470031] pid=1455610 invoke 6/10: done (51.17 ms)
+[128519.574004] pid=1455610 invoke 7/10: begin
+[128519.637055] pid=1455610 invoke 7/10: done (51.19 ms)
+[128519.760699] pid=1455610 invoke 8/10: begin
+[128519.820574] pid=1455610 invoke 8/10: done (51.20 ms)
+[128519.911687] pid=1455610 invoke 9/10: begin
+[128519.970834] pid=1455610 invoke 9/10: done (50.70 ms)
+[128520.053026] pid=1455610 invoke 10/10: begin
+[128520.102189] pid=1455610 invoke 10/10: done (41.81 ms)
+[128520.185349] pid=1455610 finished

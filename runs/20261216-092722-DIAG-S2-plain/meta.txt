@@ -1,0 +1,18 @@
+label: DIAG-S2-plain
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python -I /home/jordan/alta-npu/research/tp-transpose/diag.py -m /home/jordan/alta-npu/research/tp-transpose/models/id112x112x256_plain.tflite -e /home/jordan/Documents/AI_Projects/mesa-tpsplit/build/src/gallium/targets/teflon/libteflon.so -o /home/jordan/alta-npu/runs/tpx-diag-20261216-092613/DIAG-S2-plain.npz
+cwd: /home/jordan/alta-npu
+start: 2026-12-16T09:27:22-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 2144
+deadline_s: 120
+journal_cursor: s=33d31ba184c3411b89a636e41013c3dd;i=289da2;b=3dbc9db8aed7469ca3a4e6bea9b3191c;m=2292e6aa9c;t=662c111e41873;x=bc942a6ac193084a
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=304 pool_allocs=19 npu_claims=0 npu_reserved_kib=0
+ETNA_ML_TP_SPLIT=2
+ETNA_ML_DISK_CACHE_DIR=/home/jordan/alta-npu/runs/tpx-diag-20261216-092613/cache
+end: 2026-12-16T09:27:25-05:00  rc: 0  wall_s: 3
+job_queue_after: limit=1 auto=Y turns=N guard_ms=100 trips=1 trip_from=4 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=464 pool_allocs=29 npu_claims=0 npu_reserved_kib=0
+npu-run: hw_job_trips went from 0 to 1: the driver recovered a hang
+devcoredump present: /sys/class/devcoredump/devcd1 (expires ~5 min after the hang; root: cp /sys/class/devcoredump/devcd1/data <incident dir>/devcoredump.bin)

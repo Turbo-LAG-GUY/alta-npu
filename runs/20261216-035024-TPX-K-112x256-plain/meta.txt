@@ -1,0 +1,15 @@
+label: TPX-K-112x256-plain
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python -I /home/jordan/Documents/AI_Projects/npu-shader/teflon_check.py -m /home/jordan/alta-npu/research/tp-transpose/models/t112x112x256_plain.tflite -r /home/jordan/alta-npu/research/tp-transpose/models/t112x112x256_plain_reference.npz -e /home/jordan/Documents/AI_Projects/mesa-axi-sram/build/src/gallium/targets/teflon/libteflon.so -n 10 --save /home/jordan/alta-npu/research/tp-transpose/outputs/kit-t112x112x256_plain.npy
+cwd: /home/jordan/alta-npu
+start: 2026-12-16T03:50:24-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 1998
+deadline_s: 120
+journal_cursor: s=33d31ba184c3411b89a636e41013c3dd;i=28991b;b=3dbc9db8aed7469ca3a4e6bea9b3191c;m=1dd6228ee2;t=662bc551ffcb9;x=815ce217dc57ffc1
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=416 pool_allocs=26 npu_claims=0 npu_reserved_kib=0
+ETNA_ML_DISK_CACHE_DIR=/home/jordan/alta-npu/runs/tpx-kit-20261216-035009/cache
+end: 2026-12-16T03:50:30-05:00  rc: 0  wall_s: 6
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=464 pool_allocs=29 npu_claims=0 npu_reserved_kib=0

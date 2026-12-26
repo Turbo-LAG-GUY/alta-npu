@@ -1,0 +1,7 @@
+[128490.966958] pid=1454806 start: delegate=/home/jordan/Documents/AI_Projects/mesa-axi-sram/build/src/gallium/targets/teflon/libteflon.so model=/home/jordan/alta-npu/research/tp-transpose/models/t448x448x16_plain.tflite ETNA_ML_SHADER=None
+[128490.982215] pid=1454806 load_delegate: begin
+[128491.092937] pid=1454806 load_delegate: done
+[128491.128075] pid=1454806 allocate_tensors: done (32.4 ms)
+[128491.136852] pid=1454806 invoke 1/1: begin
+[128491.188178] pid=1454806 invoke 1/1: done (41.38 ms)
+[128491.405661] pid=1454806 finished

@@ -1,0 +1,27 @@
+/home/jordan/alta-npu/runs/tpx-diag-20261216-092613/DIAG-K-out.npz: 100.00% of bytes in place; ms {'ms_c': 63.0, 'ms_h': 48.3, 'ms_w': 48.9}
+  correct by channel  (first, every 32nd): [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  correct by row h    (every 16th):        [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+/home/jordan/alta-npu/runs/tpx-diag-20261216-092613/DIAG-S2-out.npz: 0.36% of bytes in place; ms {'ms_c': 24.3, 'ms_h': 13.1, 'ms_w': 13.2}
+  correct by channel  (first, every 32nd): [0.01, 0.01, 0.01, 0.0, 0.0, 0.0, 0.0, 0.0]
+  correct by row h    (every 16th):        [0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  at (0, 0, 1) got source c,h,w = 0 0 0
+  at (0, 0, 2) got source c,h,w = 0 0 0
+  at (0, 0, 3) got source c,h,w = 0 0 0
+  at (0, 0, 4) got source c,h,w = 0 0 0
+  at (0, 0, 5) got source c,h,w = 0 0 0
+  at (0, 0, 6) got source c,h,w = 0 0 0
+  source-minus-position c: most common [(0, 0.004), (-157, 0.004), (-156, 0.004), (-155, 0.004)]
+  source-minus-position h: most common [(0, 0.01), (51, 0.004), (52, 0.004), (53, 0.004)]
+  source-minus-position w: most common [(0, 0.009), (1, 0.009), (-1, 0.009), (-2, 0.009)]
+/home/jordan/alta-npu/runs/tpx-diag-20261216-092613/DIAG-S2-plain.npz: 0.00% of bytes in place; ms {'ms_c': 18.5, 'ms_h': 40.8, 'ms_w': 1102.2}
+  correct by channel  (first, every 32nd): [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  correct by row h    (every 16th):        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  at (0, 0, 1) got source c,h,w = 0 0 0
+  at (0, 0, 2) got source c,h,w = 0 0 0
+  at (0, 0, 3) got source c,h,w = 0 0 0
+  at (0, 0, 4) got source c,h,w = 0 0 0
+  at (0, 0, 5) got source c,h,w = 0 0 0
+  at (0, 0, 6) got source c,h,w = 0 0 0
+  source-minus-position c: most common [(0, 0.004), (-96, 0.004), (-95, 0.004), (-94, 0.004)]
+  source-minus-position h: most common [(-55, 0.009), (-35, 0.009), (-36, 0.009), (-37, 0.009)]
+  source-minus-position w: most common [(-1, 0.008), (0, 0.008), (-2, 0.008), (-3, 0.008)]

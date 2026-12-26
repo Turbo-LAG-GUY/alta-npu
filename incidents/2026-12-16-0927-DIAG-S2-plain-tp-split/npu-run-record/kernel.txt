@@ -1,0 +1,3 @@
+[148509.352353] jordan-aml-a311d-cc kernel: etnaviv-gpu ff100000.npu: alta: hw_job_limit 4 -> 1 after a recovered hang (hw_job_auto, trip 1)
+[148509.387232] jordan-aml-a311d-cc kernel: etnaviv-gpu ff100000.npu: recover hung GPU!
+[148509.388895] jordan-aml-a311d-cc kernel: etnaviv-gpu ff100000.npu: offending task: python (/home/jordan/Documents/AI_Projects/.venv/bin/python -I /home/jordan/alta-npu/research/tp-transpose/diag.py -m /home/jordan/alta-npu/research/tp-transpose/models/id112x112x256_plain.tflite -e /home/jordan/Documents/AI_Projects/mesa-tpsplit/build/src/gallium/targets/teflon/libteflon.so -o /home/jordan/alta-npu/runs/tpx-diag-20261216-092613/DIAG-S2-plain.npz)

@@ -1,0 +1,40 @@
+03:49:29 waiting for Steam to close
+Steam closed at 03:49:39; starting
+== TPX-K-112x256-plain rc=0
+ "invoke_ms_median_after_first": 111.19, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-112x256-outplanar rc=0
+ "invoke_ms_median_after_first": 63.72, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-112x256-planar rc=0
+ "invoke_ms_median_after_first": 23.69, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-224x224x64-first rc=0
+ "invoke_ms_median_after_first": null, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-224x224x64-plain rc=0
+ "invoke_ms_median_after_first": 119.54, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-224x224x64-outplanar rc=0
+ "invoke_ms_median_after_first": 66.67, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-224x224x64-planar rc=0
+ "invoke_ms_median_after_first": 22.67, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-448x448x16-first rc=0
+ "invoke_ms_median_after_first": null, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-448x448x16-plain rc=0
+ "invoke_ms_median_after_first": 51.2, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-448x448x16-outplanar rc=0
+ "invoke_ms_median_after_first": 36.67, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-448x448x16-planar rc=0
+ "invoke_ms_median_after_first": 22.04, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-112x112x64-first rc=0
+ "invoke_ms_median_after_first": null, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-112x112x64-plain rc=0
+ "invoke_ms_median_after_first": 31.05, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-112x112x64-outplanar rc=0
+ "invoke_ms_median_after_first": 15.6, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-112x112x64-planar rc=0
+ "invoke_ms_median_after_first": 5.69, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+== TPX-K-112x256-inplanar-layout rc=0
+ "invoke_ms_median_after_first": 23.96, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": null, "match": true
+ALL PASSED: /home/jordan/alta-npu/runs/tpx-kit-20261216-035009
+== TPS-unset-112x256-plain rc=0
+ "invoke_ms_median_after_first": 116.31, "all_invokes_identical": true, "diff_vs_cpu_max": 1, "bytes_beyond_tolerance": [ "match": true
+== TPS-2-112x256-plain-1 rc=3
+ "invoke_ms_median_after_first": null, "all_invokes_identical": true, "diff_vs_cpu_max": 255, "bytes_beyond_tolerance": [ "match": false
+STOPPED at TPS-2-112x256-plain-1 (see /home/jordan/alta-npu/runs/tpx-split-20261216-035740/TPS-2-112x256-plain-1.stdout and PROGRESS.md)
