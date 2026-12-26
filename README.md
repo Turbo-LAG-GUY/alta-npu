@@ -99,6 +99,48 @@ shared. A test also requires no kernel messages, and a clean 5-minute watch afte
   at 800 MHz. Both decisions, and how to bring power-down mode back, are in
   [research/2026-11-08-npu-power-and-clock-options.md](research/2026-11-08-npu-power-and-clock-options.md).
 
+## AXI SRAM: each NPU program limited to its own share (December 2026)
+
+The A311D's NPU has 1 MiB of on-chip SRAM (the AXI SRAM) that Teflon never used. Since November it holds NPU tensors
+(etnaviv [patches/etnaviv-axi-sram](patches/etnaviv-axi-sram) plus Teflon changes). A small allocator built into the
+kernel, `alta_sram` ([research/axi-sram-cpu](research/axi-sram-cpu)), shares the SRAM out. The NPU gets a guaranteed
+512 KiB, and the CPU and the Mali GPU can use the rest through `/dev/alta-sram`. A kernel read cache keeps copies of
+Jordan's files there, and Alta Chat keeps its read-out buffers there.
+
+**The hole.** etnaviv's SRAM buffer always covered the whole 1 MiB. Teflon reserved its share first and kept its
+tensors inside it, but nothing enforced that: the language model's Teflon build didn't reserve at all. Any program
+that could open the NPU device could have the NPU read or overwrite the CPU and GPU share. Today that share holds
+cached file data and Alta Chat's buffers. With page tables or code in the SRAM (an idea being explored), it would be
+a way to take over the board.
+
+**The fix** (2026-12-24 and 25, [research/npu-sram-isolation](research/npu-sram-isolation)):
+
+- **The allocator (`alta_sram` v5):** a program that holds an NPU reservation can export exactly that range as a
+  dma-buf. The range stays the NPU's while the dma-buf exists. Freed SRAM is zeroed before anyone else can get it,
+  NPU space included, so one program's data never reaches the next. v5.1 also clears the whole SRAM at boot, because
+  the SRAM keeps its contents across a reboot: the first v5 boot found 515,653 leftover bytes. Root steps
+  [314](root-steps/314-alta-sram-v5-npu-isolation.sh) and [317](root-steps/317-alta-sram-v5-1-clear-at-start.sh)
+  install the kernels.
+- **Teflon:** it reserves, places its tensors, trims the reservation, exports it, and hands that buffer to etnaviv
+  through the normal dma-buf import. The NPU's MMU then maps only the program's own share. etnaviv itself needed no
+  change. The Mesa patches for the three Teflon trees are in the folder above.
+
+**Tested:**
+
+- **QEMU:** the allocator tests caught a real bug in the first v5 (freed ranges weren't zeroed) before it reached
+  the board.
+- **NPU ladder:** each program mapped only its own reservation and matched the CPU's results. A pattern held in the
+  rest of the pool stayed intact. No kernel warnings.
+- **No cost:** an interleaved timing run gave MobileNet V1 8.05 ms before and 8.10 ms after, inside the run-to-run
+  spread.
+- **Same results:** the game upscaler's output stayed byte-identical, and so did Alta Chat's prompt logits for all
+  three model setups (135M, 1.7B, and 1.7B with the compressed cache).
+
+The kit and upscaler libraries and Alta Chat's engines all use the isolated builds now. **Not closed yet:** etnaviv
+still offers its old whole-SRAM buffer (`axi_sram=Y`) to old pinned builds that ask for it. Turning that off at boot
+(`axi_sram=N`) is a root step still to come. Those old builds will then keep their tensors in RAM, and it has to happen
+before page tables or code go into the SRAM.
+
 ## Pictures in Alta Chat (December 2026)
 
 Alta Chat ([chat/](chat)) is a chat window on the board for a small language model (SmolLM2) whose prompts run on the
@@ -183,6 +225,7 @@ A board with 4 GB of RAM and a habit of locking up calls for care, so all of thi
 | [build/](build) | The record of the installed build, and its combined diff |
 | [indicator/](indicator) | `npu_status.py`: a GNOME top-bar indicator and terminal view of what the NPU is doing; `npu_control.py`: the NPU job-queue window (limit, priority by name, what to do after a hang); `gpu_status.py`: the same kind of indicator for the Mali GPU |
 | [demo/](demo) | `classify.py`: the first standalone NPU demo |
+| [research/axi-sram-cpu](research/axi-sram-cpu), [research/npu-sram-isolation](research/npu-sram-isolation) | The AXI SRAM allocator (`alta_sram`, `/dev/alta-sram`) and the fix that limits each NPU program to its own share: design, Mesa patches, ladders and timing runs |
 | [vision/](vision), [chat/vision.py](chat/vision.py) | Pictures in Alta Chat: the classifier worker, the PC conversion of MobileNetV4 ([vision/pc](vision/pc)), the NPU test ladder, the layer-by-layer probe and the interleave fix ([vision/VISION.md](vision/VISION.md)) |
 | [fpga/](fpga) | The Tang Nano 20K FPGA beside the board, over USB: `fpgarec.py`, the hang recorder's daemon (heartbeat and telemetry into a ring on the FPGA's TF card, which survives a board freeze); the stage-1 hang predictor that runs on the FPGA ([fpga/nn](fpga/nn)); a branch-predictor study for its RISC-V core ([fpga/bpred](fpga/bpred)); `fpgafs.py`, the FPGA as a folder in Files plus a 64 GB file store on its TF card. Set up by root steps [311](root-steps/311-tang-nano-20k-udev.sh), [312](root-steps/312-fpga-recorder-at-boot.sh) and [315](root-steps/315-fuse-user-allow-other.sh) |
 | [CLAUDE.md](CLAUDE.md), [.claude/](.claude) | Claude Code's project instructions, permissions and guard hook |
@@ -239,6 +282,8 @@ before running it. The root steps change the system.
 ## What's not in this repo
 
 - **`models/`:** third-party files. The sources and checksums are in the table above.
+- **The AXI SRAM kernel builds:** the `alta_sram` v5 patch (`npu-export.patch`, on top of the read cache's
+  allocator) and the kernel images live in a separate kernel workspace. Root steps 314 and 317 record their checksums.
 - **The picture models and test pictures:** the converted MobileNetV4 (`vision/pc/mnv4.py` rebuilds it from timm's
   `mobilenetv4_conv_medium.e500_r256_in1k` weights) and the ImageNetV2 pictures (1.2 GB).
 - **`audit/`:** full machine inventories from `scripts/alta-audit.sh`.
