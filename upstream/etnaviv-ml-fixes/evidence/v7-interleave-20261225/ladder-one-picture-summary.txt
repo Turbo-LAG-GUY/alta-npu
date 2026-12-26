@@ -1,0 +1,2 @@
+mobilenetv4-medium pictures=1 top1-agree=1.000 acc cpu=0.000 npu=0.000 raw max diff 34 npu invoke 19.66 ms (bench None ms) load 8.03 s -> FAIL
+STOPPED: V2 differs from the CPU (/home/jordan/Documents/AI_Projects/npu-vision/runs/ladder-20261225-203135)

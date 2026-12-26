@@ -1,7 +1,7 @@
 From 470cdf1729d79627d198f27e4743be7b270700e7 Mon Sep 17 00:00:00 2001
 From: Jordan Williams Johnson <jordandwj@gmail.com>
 Date: Fri, 20 Nov 2026 03:25:23 -0500
-Subject: [PATCH 11/12] etnaviv/ml: Keep graph outputs in cached memory
+Subject: [PATCH 11/13] etnaviv/ml: Keep graph outputs in cached memory
 
 The CPU reads every graph output back, and reading the write-combined
 tensor buffers is slow even with one bulk copy. Mark graph outputs, and

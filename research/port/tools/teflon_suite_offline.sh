@@ -10,7 +10,7 @@ OUT=$(realpath -m "$1"); MODE=${2:-}
 AI=/home/jordan/Documents/AI_Projects
 B=$AI/mesa-upstream-fixes/build-tests/src/gallium/targets/teflon
 SHIM=$AI/npu-shader/shim/libnpu_etna_shim.so
-LIB=$AI/mesa-upstream-fixes/build/src/gallium/targets/teflon/libteflon.so
+LIB=${TEFLON_SUITE_LIB:-$AI/mesa-upstream-fixes/build/src/gallium/targets/teflon/libteflon.so}   # override added 2026-12-25
 PRE=$SHIM
 if [ "$MODE" = asan ]; then
    LIB=$AI/mesa-upstream-asan/build/src/gallium/targets/teflon/libteflon.so

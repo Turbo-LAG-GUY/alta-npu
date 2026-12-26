@@ -1,9 +1,9 @@
 # Sending the etnaviv ML (Teflon) fixes to Mesa
 
-Twelve patches against Mesa `main` (commit 8a9009e0482, 2026-11-14) for the etnaviv NPU driver, found while
-porting compute to the NPU's shader core and building an LLM engine on the Alta (Amlogic A311D, VIPNano-QI.7120).
-Patches 1-9 fix bugs, patches 10-12 make moving the int8 data in and out faster; all twelve problems are
-in upstream `main` today. **Nothing has been sent.** You review, decide and send.
+Thirteen patches against Mesa `main` (commit 8a9009e0482, 2026-11-14) for the etnaviv NPU driver, found while
+porting compute to the NPU's shader core, building an LLM engine and adding vision to Alta Chat on the Alta (Amlogic
+A311D, VIPNano-QI.7120). Patches 1-9 and 13 fix bugs, patches 10-12 make moving the int8 data in and out faster; all
+thirteen problems are in upstream `main` today. **Nothing has been sent.** You review, decide and send.
 
 | Patch | What it fixes | Seen on the board as |
 |---|---|---|
@@ -19,8 +19,26 @@ in upstream `main` today. **Nothing has been sent.** You review, decide and send
 | 0010 | Signed (int8) outputs were converted byte by byte straight from the write-combined tensor buffer: one uncached load per byte | reading back a 786 KB int8 output took 22.5 ms (2.5 ms with the patch); a one-token LLM step through Teflon 0.85 -> 0.63 ms, a 256-token one 29.5 -> 7.2 ms |
 | 0011 | Graph outputs live in write-combined memory, so even one bulk copy reads them slowly | reading back a 786 KB int8 output 2.6 ms (1.5 ms with the patch); a 256-token LLM step through Teflon 7.19 -> 6.29 ms; small outputs unchanged |
 | 0012 | Signed tensors were converted (+-128) one byte at a time, in a loop GCC does not vectorize | reading back the 786 KB output 1.5 -> 0.54 ms, writing a 147 KB input 0.26 -> 0.10 ms; a 256-token LLM step through Teflon 6.28 -> 4.04 ms |
+| 0013 | V7 `calc_interleave_mode()` planned a 4-way interleave for input tiles wider than (64 + 8) / 4 on 9-16-wide tiles (V8 uses 2), doubling the kernels per core past the accumulation buffer | MobileNetV4-Conv-Medium: three 5x5 depthwise layers on 16-wide tiles wrong, the output uncorrelated with the CPU's (0.1% top-1); with the patch 67.2% top-1 vs the CPU's 66.3% |
 
 ## What was tested, and what was not
+- **Patch 13 (added 2026-12-25):** branch tip 037933ddcf45 (`evidence/v7-interleave-20261225/README.md` has the files).
+  Found layer by layer on the NPU: with patches 1-12 (library 31950f1a, the `mesa-llm` tree) MobileNetV4-Conv-Medium had
+  3 of 98 layers wrong, all 5x5 depthwise on 16-wide tiles, each checked from the NPU's own input; the other 95 within 1.
+  Tested on the NPU as a one-line change (library cbba0ffb): those 3 layers get 8/7/8 kernels per core instead of
+  16/10/15, ImageNetV2 top-1 on 1000 images 67.2% (CPU 66.3% XNNPACK, 66.4% builtin kernels), no kernel message. The
+  commit drops the now-redundant branch instead (same return value for every input). A clean build of the branch tip
+  (library cff882b0, kept as `mesa-upstream-fixes/build/.../libteflon.so.cff882b0-13patches`; the 2 isaspec warnings
+  only) compiles MobileNetV4 exactly like cbba0ffb (configs, weights, command streams), changes only those 3 layers
+  against the 12-patch library, and leaves MobileNetV1 identical. All 1568 `test_teflon` cases against the fake NPU:
+  every submitted job byte-identical with 12 and 13 patches. **`test_teflon` on the NPU with 13 patches**
+  (2026-12-25, runs/teflon-suite-20261225-210619): 1499 passed / 38 failed, no hang, no kernel message: the same 34
+  failures as with 9-12 patches plus movenet_lightning/thunder .0093 and .0098 (single int32 RESHAPEs). Those four are
+  not from patch 13: identical jobs with and without it, the same failure offline with 12 patches, and their expected
+  CPU value itself changes from run to run (test_teflon leaves the upper bytes of the int32 input uninitialized while
+  the delegate copies one byte per element), so they pass or fail on leftover memory (passed in all four November
+  runs). Control the same day: the 12-patch library (623a3f1e) fails the same four on the NPU (movenet families
+  149 / 6 each, identical lists; runs/teflon-suite-20261225-211845). Details in the evidence README.
 - **Patch 12 (added 2026-11-20):** branch tip 940b610ac79, library 623a3f1e (kept as
   `libteflon.so.623a3f1e-12patches`). flip_sign_bits() flips the top bit of each byte eight bytes at a time; cached
   outputs convert straight from the buffer, write-combined ones after the bulk copy, signed inputs on the way in;
@@ -134,7 +152,7 @@ in upstream `main` today. **Nothing has been sent.** You review, decide and send
     input channels on 33x33 (deeplabv3 `0052` `0056` `0060`: wrong from row 12 on).
 
 ## Before you send
-1. **Read all twelve patches.** Each message says what was wrong, why, and what was tested. You will be the one
+1. **Read all thirteen patches.** Each message says what was wrong, why, and what was tested. You will be the one
    answering review questions.
 2. **Mesa's rules on AI** (`docs/submittingpatches.rst` and `AGENTS.md` at 8a9009e0482, read 2026-11-15):
    - Commits must carry `Generated-by: LLM`; no `Co-authored-by` for tools, no model name. The commits now
@@ -148,6 +166,13 @@ in upstream `main` today. **Nothing has been sent.** You review, decide and send
 3. **Author line.** The commits use your git identity (your real name and Gmail address), the same one this
    public repo's commits already carry. Change it if you'd rather send under another name.
 4. Rebase onto current `main` just before pushing (the base is from 2026-11-14) and rebuild once.
+5. **The worktree has uncommitted changes that are not part of the series** (seen 2026-12-25, files dated 2026-12-05:
+   `etnaviv_ml.c`, `etnaviv_ml.h`, `etnaviv_ml_tp.c`, `etnaviv_ml_tp.h`, `tfl_device.c`, `p_state.h`; max-pool, tanh
+   and 16-bit transpose work, probably Codex's). Patch 13 was committed without them (`git commit -- <file>`), and the
+   patch files come from the commits only. `git rebase -i` refuses to start while they are there: commit them on
+   another branch first (`git switch -c <name>`, commit, `git switch alta-etnaviv-ml-fixes`). The `build/` folder
+   was rebuilt with them on 2026-12-05, so its `libteflon.so` is not the series; the per-version copies
+   (`libteflon.so.*-NNpatches`) are.
 
 ## How to send (Mesa uses GitLab merge requests, not email)
 1. Get an account on https://gitlab.freedesktop.org and fork `mesa/mesa`. New accounts may need to ask for fork
@@ -158,16 +183,16 @@ in upstream `main` today. **Nothing has been sent.** You review, decide and send
    git remote add mine git@gitlab.freedesktop.org:<your-user>/mesa.git
    git push mine alta-etnaviv-ml-fixes
    ```
-3. Open a merge request against `mesa/mesa` `main`, title `etnaviv/ml: V7 int8, addition and layout fixes, faster output read-back`,
+3. Open a merge request against `mesa/mesa` `main`, title `etnaviv/ml: V7 int8, addition, layout and tiling fixes, faster output read-back`,
    with the text of `MR-DESCRIPTION.md`. The etnaviv ML code's author is Tomeu Vizoso; GitLab will suggest
    reviewers.
 
 ## Files
-- `0001` to `0012`: the patches (`git am` applies them to main 8a9009e0482). Regenerated 2026-11-20 as a
-  twelve-patch series (patches 1-11 unchanged apart from the "n/12" numbering); the earlier exports are kept in
-  `previous/` (9, 10 and 11 patches).
+- `0001` to `0013`: the patches (`git am` applies them to main 8a9009e0482). Regenerated 2026-12-25 as a
+  thirteen-patch series (patches 1-12 unchanged apart from the "n/13" numbering); the earlier exports are kept in
+  `previous/` (9, 10, 11 and 12 patches).
 - `MR-DESCRIPTION.md`: text for the merge request.
-- `make_series.py`: how the first seven commits were made (patches 8 and 9 were committed by hand on top; do not rerun it) (edits plus messages), for regenerating on a newer `main`.
+- `make_series.py`: how the first seven commits were made (patches 8 to 13 were committed by hand on top; do not rerun it) (edits plus messages), for regenerating on a newer `main`.
 - `models/` (18 small models with CPU references, `manifest.json` has the hashes), `reproduce.py` (checks a model
   against its reference on the CPU, or on hardware with `--delegate`; on this board only through
   `scripts/npu-attempt` with an OK) and `validate_offline.py`: merged 2026-11-15 from the second package that
@@ -178,5 +203,5 @@ in upstream `main` today. **Nothing has been sent.** You review, decide and send
   the branch now.
 - The second package itself (`~/Documents/AI_Projects/upstream/etnaviv-ml-fixes`) is superseded by this folder.
   Only its raw offline dumps (`validation/suite/`, 226 MB) were not copied.
-- The branch `alta-etnaviv-ml-fixes` (tip 940b610ac79) lives in the worktree `~/Documents/AI_Projects/mesa-upstream-fixes`
+- The branch `alta-etnaviv-ml-fixes` (tip 037933ddcf45) lives in the worktree `~/Documents/AI_Projects/mesa-upstream-fixes`
   (a worktree of `~/Documents/AI_Projects/mesa`, kept outside this repo).

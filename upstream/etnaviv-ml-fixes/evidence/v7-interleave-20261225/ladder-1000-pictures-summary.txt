@@ -1,0 +1,2 @@
+mobilenetv4-medium pictures=1000 top1-agree=0.898 acc cpu=0.663 npu=0.672 npu invoke 18.72 ms (bench 18.84 ms) load 8.00 s -> FAIL
+STOPPED: V3 differs from the CPU (/home/jordan/Documents/AI_Projects/npu-vision/runs/ladder-20261225-203312)

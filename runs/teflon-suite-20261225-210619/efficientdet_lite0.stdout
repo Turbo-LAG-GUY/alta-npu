@@ -1,0 +1,553 @@
+Note: Google Test filter = teflon/efficientdet_lite0.*-teflon/ds_cnn.0014:teflon/ds_cnn.whole:teflon/movenet_lightning.0112:teflon/movenet_lightning.0141:teflon/movenet_lightning.0152:teflon/movenet_thunder.0112:teflon/movenet_thunder.0141:teflon/movenet_thunder.0152:teflon/ssdlite_mobiledet.whole:teflon/ssdlite_mobiledet.0008:teflon/ssdlite_mobiledet.0011:teflon/ssdlite_mobiledet.0014:teflon/ssdlite_mobiledet.0019:teflon/ssdlite_mobiledet.0022:teflon/ssdlite_mobiledet.0025:teflon/ssdlite_mobiledet.0032:teflon/ssdlite_mobiledet.0035:teflon/ssdlite_mobiledet.0038:teflon/ssdlite_mobiledet.0045:teflon/ssdlite_mobiledet.0049:teflon/ssdlite_mobiledet.0053:teflon/ssdlite_mobiledet.0060:teflon/ssdlite_mobiledet.0064:teflon/ssdlite_mobiledet.0068:teflon/yolox_nano.0011:teflon/yolox_nano.0020:teflon/yolox_nano.0023:teflon/yolox_nano.0026:teflon/yolox_nano.0035:teflon/yolox_nano.0038:teflon/yolox_nano.0041
+[==========] Running 267 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 267 tests from teflon/efficientdet_lite0
+[ RUN      ] teflon/efficientdet_lite0.0000
+[       OK ] teflon/efficientdet_lite0.0000 (54 ms)
+[ RUN      ] teflon/efficientdet_lite0.0001
+[       OK ] teflon/efficientdet_lite0.0001 (295 ms)
+[ RUN      ] teflon/efficientdet_lite0.0002
+[       OK ] teflon/efficientdet_lite0.0002 (189 ms)
+[ RUN      ] teflon/efficientdet_lite0.0003
+[       OK ] teflon/efficientdet_lite0.0003 (119 ms)
+[ RUN      ] teflon/efficientdet_lite0.0004
+[       OK ] teflon/efficientdet_lite0.0004 (291 ms)
+[ RUN      ] teflon/efficientdet_lite0.0005
+[       OK ] teflon/efficientdet_lite0.0005 (235 ms)
+[ RUN      ] teflon/efficientdet_lite0.0006
+[       OK ] teflon/efficientdet_lite0.0006 (82 ms)
+[ RUN      ] teflon/efficientdet_lite0.0007
+[       OK ] teflon/efficientdet_lite0.0007 (165 ms)
+[ RUN      ] teflon/efficientdet_lite0.0008
+[       OK ] teflon/efficientdet_lite0.0008 (206 ms)
+[ RUN      ] teflon/efficientdet_lite0.0009
+[       OK ] teflon/efficientdet_lite0.0009 (94 ms)
+[ RUN      ] teflon/efficientdet_lite0.0010
+[       OK ] teflon/efficientdet_lite0.0010 (48 ms)
+[ RUN      ] teflon/efficientdet_lite0.0011
+[       OK ] teflon/efficientdet_lite0.0011 (167 ms)
+[ RUN      ] teflon/efficientdet_lite0.0012
+[       OK ] teflon/efficientdet_lite0.0012 (134 ms)
+[ RUN      ] teflon/efficientdet_lite0.0013
+[       OK ] teflon/efficientdet_lite0.0013 (58 ms)
+[ RUN      ] teflon/efficientdet_lite0.0014
+[       OK ] teflon/efficientdet_lite0.0014 (95 ms)
+[ RUN      ] teflon/efficientdet_lite0.0015
+[       OK ] teflon/efficientdet_lite0.0015 (167 ms)
+[ RUN      ] teflon/efficientdet_lite0.0016
+[       OK ] teflon/efficientdet_lite0.0016 (69 ms)
+[ RUN      ] teflon/efficientdet_lite0.0017
+[       OK ] teflon/efficientdet_lite0.0017 (46 ms)
+[ RUN      ] teflon/efficientdet_lite0.0018
+[       OK ] teflon/efficientdet_lite0.0018 (96 ms)
+[ RUN      ] teflon/efficientdet_lite0.0019
+[       OK ] teflon/efficientdet_lite0.0019 (67 ms)
+[ RUN      ] teflon/efficientdet_lite0.0020
+[       OK ] teflon/efficientdet_lite0.0020 (50 ms)
+[ RUN      ] teflon/efficientdet_lite0.0021
+[       OK ] teflon/efficientdet_lite0.0021 (73 ms)
+[ RUN      ] teflon/efficientdet_lite0.0022
+[       OK ] teflon/efficientdet_lite0.0022 (72 ms)
+[ RUN      ] teflon/efficientdet_lite0.0023
+[       OK ] teflon/efficientdet_lite0.0023 (69 ms)
+[ RUN      ] teflon/efficientdet_lite0.0024
+[       OK ] teflon/efficientdet_lite0.0024 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0025
+[       OK ] teflon/efficientdet_lite0.0025 (76 ms)
+[ RUN      ] teflon/efficientdet_lite0.0026
+[       OK ] teflon/efficientdet_lite0.0026 (68 ms)
+[ RUN      ] teflon/efficientdet_lite0.0027
+[       OK ] teflon/efficientdet_lite0.0027 (68 ms)
+[ RUN      ] teflon/efficientdet_lite0.0028
+[       OK ] teflon/efficientdet_lite0.0028 (45 ms)
+[ RUN      ] teflon/efficientdet_lite0.0029
+[       OK ] teflon/efficientdet_lite0.0029 (77 ms)
+[ RUN      ] teflon/efficientdet_lite0.0030
+[       OK ] teflon/efficientdet_lite0.0030 (111 ms)
+[ RUN      ] teflon/efficientdet_lite0.0031
+[       OK ] teflon/efficientdet_lite0.0031 (72 ms)
+[ RUN      ] teflon/efficientdet_lite0.0032
+[       OK ] teflon/efficientdet_lite0.0032 (95 ms)
+[ RUN      ] teflon/efficientdet_lite0.0033
+[       OK ] teflon/efficientdet_lite0.0033 (132 ms)
+[ RUN      ] teflon/efficientdet_lite0.0034
+[       OK ] teflon/efficientdet_lite0.0034 (87 ms)
+[ RUN      ] teflon/efficientdet_lite0.0035
+[       OK ] teflon/efficientdet_lite0.0035 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0036
+[       OK ] teflon/efficientdet_lite0.0036 (93 ms)
+[ RUN      ] teflon/efficientdet_lite0.0037
+[       OK ] teflon/efficientdet_lite0.0037 (126 ms)
+[ RUN      ] teflon/efficientdet_lite0.0038
+[       OK ] teflon/efficientdet_lite0.0038 (85 ms)
+[ RUN      ] teflon/efficientdet_lite0.0039
+[       OK ] teflon/efficientdet_lite0.0039 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0040
+[       OK ] teflon/efficientdet_lite0.0040 (93 ms)
+[ RUN      ] teflon/efficientdet_lite0.0041
+[       OK ] teflon/efficientdet_lite0.0041 (66 ms)
+[ RUN      ] teflon/efficientdet_lite0.0042
+[       OK ] teflon/efficientdet_lite0.0042 (59 ms)
+[ RUN      ] teflon/efficientdet_lite0.0043
+[       OK ] teflon/efficientdet_lite0.0043 (76 ms)
+[ RUN      ] teflon/efficientdet_lite0.0044
+[       OK ] teflon/efficientdet_lite0.0044 (72 ms)
+[ RUN      ] teflon/efficientdet_lite0.0045
+[       OK ] teflon/efficientdet_lite0.0045 (75 ms)
+[ RUN      ] teflon/efficientdet_lite0.0046
+[       OK ] teflon/efficientdet_lite0.0046 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0047
+[       OK ] teflon/efficientdet_lite0.0047 (83 ms)
+[ RUN      ] teflon/efficientdet_lite0.0048
+[       OK ] teflon/efficientdet_lite0.0048 (73 ms)
+[ RUN      ] teflon/efficientdet_lite0.0049
+[       OK ] teflon/efficientdet_lite0.0049 (71 ms)
+[ RUN      ] teflon/efficientdet_lite0.0050
+[       OK ] teflon/efficientdet_lite0.0050 (45 ms)
+[ RUN      ] teflon/efficientdet_lite0.0051
+[       OK ] teflon/efficientdet_lite0.0051 (76 ms)
+[ RUN      ] teflon/efficientdet_lite0.0052
+[       OK ] teflon/efficientdet_lite0.0052 (74 ms)
+[ RUN      ] teflon/efficientdet_lite0.0053
+[       OK ] teflon/efficientdet_lite0.0053 (72 ms)
+[ RUN      ] teflon/efficientdet_lite0.0054
+[       OK ] teflon/efficientdet_lite0.0054 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0055
+[       OK ] teflon/efficientdet_lite0.0055 (88 ms)
+[ RUN      ] teflon/efficientdet_lite0.0056
+[       OK ] teflon/efficientdet_lite0.0056 (56 ms)
+[ RUN      ] teflon/efficientdet_lite0.0057
+[       OK ] teflon/efficientdet_lite0.0057 (103 ms)
+[ RUN      ] teflon/efficientdet_lite0.0058
+[       OK ] teflon/efficientdet_lite0.0058 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0059
+[       OK ] teflon/efficientdet_lite0.0059 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0060
+[       OK ] teflon/efficientdet_lite0.0060 (44 ms)
+[ RUN      ] teflon/efficientdet_lite0.0061
+[       OK ] teflon/efficientdet_lite0.0061 (44 ms)
+[ RUN      ] teflon/efficientdet_lite0.0062
+[       OK ] teflon/efficientdet_lite0.0062 (53 ms)
+[ RUN      ] teflon/efficientdet_lite0.0063
+[       OK ] teflon/efficientdet_lite0.0063 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0064
+[       OK ] teflon/efficientdet_lite0.0064 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0065
+[       OK ] teflon/efficientdet_lite0.0065 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0066
+[       OK ] teflon/efficientdet_lite0.0066 (32 ms)
+[ RUN      ] teflon/efficientdet_lite0.0067
+[       OK ] teflon/efficientdet_lite0.0067 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0068
+[       OK ] teflon/efficientdet_lite0.0068 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0069
+[       OK ] teflon/efficientdet_lite0.0069 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0070
+[       OK ] teflon/efficientdet_lite0.0070 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0071
+[       OK ] teflon/efficientdet_lite0.0071 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0072
+[       OK ] teflon/efficientdet_lite0.0072 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0073
+[       OK ] teflon/efficientdet_lite0.0073 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0074
+[       OK ] teflon/efficientdet_lite0.0074 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0075
+[       OK ] teflon/efficientdet_lite0.0075 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0076
+[       OK ] teflon/efficientdet_lite0.0076 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0077
+[       OK ] teflon/efficientdet_lite0.0077 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0078
+[       OK ] teflon/efficientdet_lite0.0078 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0079
+[       OK ] teflon/efficientdet_lite0.0079 (55 ms)
+[ RUN      ] teflon/efficientdet_lite0.0080
+[       OK ] teflon/efficientdet_lite0.0080 (56 ms)
+[ RUN      ] teflon/efficientdet_lite0.0081
+[       OK ] teflon/efficientdet_lite0.0081 (56 ms)
+[ RUN      ] teflon/efficientdet_lite0.0082
+[       OK ] teflon/efficientdet_lite0.0082 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0083
+[       OK ] teflon/efficientdet_lite0.0083 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0084
+[       OK ] teflon/efficientdet_lite0.0084 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0085
+[       OK ] teflon/efficientdet_lite0.0085 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0086
+[       OK ] teflon/efficientdet_lite0.0086 (45 ms)
+[ RUN      ] teflon/efficientdet_lite0.0087
+[       OK ] teflon/efficientdet_lite0.0087 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0088
+[       OK ] teflon/efficientdet_lite0.0088 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0089
+[       OK ] teflon/efficientdet_lite0.0089 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0090
+[       OK ] teflon/efficientdet_lite0.0090 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0091
+[       OK ] teflon/efficientdet_lite0.0091 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0092
+[       OK ] teflon/efficientdet_lite0.0092 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0093
+[       OK ] teflon/efficientdet_lite0.0093 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0094
+[       OK ] teflon/efficientdet_lite0.0094 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0095
+[       OK ] teflon/efficientdet_lite0.0095 (34 ms)
+[ RUN      ] teflon/efficientdet_lite0.0096
+[       OK ] teflon/efficientdet_lite0.0096 (34 ms)
+[ RUN      ] teflon/efficientdet_lite0.0097
+[       OK ] teflon/efficientdet_lite0.0097 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0098
+[       OK ] teflon/efficientdet_lite0.0098 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0099
+[       OK ] teflon/efficientdet_lite0.0099 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0100
+[       OK ] teflon/efficientdet_lite0.0100 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0101
+[       OK ] teflon/efficientdet_lite0.0101 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0102
+[       OK ] teflon/efficientdet_lite0.0102 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0103
+[       OK ] teflon/efficientdet_lite0.0103 (34 ms)
+[ RUN      ] teflon/efficientdet_lite0.0104
+[       OK ] teflon/efficientdet_lite0.0104 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0105
+[       OK ] teflon/efficientdet_lite0.0105 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0106
+[       OK ] teflon/efficientdet_lite0.0106 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0107
+[       OK ] teflon/efficientdet_lite0.0107 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0108
+[       OK ] teflon/efficientdet_lite0.0108 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0109
+[       OK ] teflon/efficientdet_lite0.0109 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0110
+[       OK ] teflon/efficientdet_lite0.0110 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0111
+[       OK ] teflon/efficientdet_lite0.0111 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0112
+[       OK ] teflon/efficientdet_lite0.0112 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0113
+[       OK ] teflon/efficientdet_lite0.0113 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0114
+[       OK ] teflon/efficientdet_lite0.0114 (49 ms)
+[ RUN      ] teflon/efficientdet_lite0.0115
+[       OK ] teflon/efficientdet_lite0.0115 (57 ms)
+[ RUN      ] teflon/efficientdet_lite0.0116
+[       OK ] teflon/efficientdet_lite0.0116 (59 ms)
+[ RUN      ] teflon/efficientdet_lite0.0117
+[       OK ] teflon/efficientdet_lite0.0117 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0118
+[       OK ] teflon/efficientdet_lite0.0118 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0119
+[       OK ] teflon/efficientdet_lite0.0119 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0120
+[       OK ] teflon/efficientdet_lite0.0120 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0121
+[       OK ] teflon/efficientdet_lite0.0121 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0122
+[       OK ] teflon/efficientdet_lite0.0122 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0123
+[       OK ] teflon/efficientdet_lite0.0123 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0124
+[       OK ] teflon/efficientdet_lite0.0124 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0125
+[       OK ] teflon/efficientdet_lite0.0125 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0126
+[       OK ] teflon/efficientdet_lite0.0126 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0127
+[       OK ] teflon/efficientdet_lite0.0127 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0128
+[       OK ] teflon/efficientdet_lite0.0128 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0129
+[       OK ] teflon/efficientdet_lite0.0129 (33 ms)
+[ RUN      ] teflon/efficientdet_lite0.0130
+[       OK ] teflon/efficientdet_lite0.0130 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0131
+[       OK ] teflon/efficientdet_lite0.0131 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0132
+[       OK ] teflon/efficientdet_lite0.0132 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0133
+[       OK ] teflon/efficientdet_lite0.0133 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0134
+[       OK ] teflon/efficientdet_lite0.0134 (34 ms)
+[ RUN      ] teflon/efficientdet_lite0.0135
+[       OK ] teflon/efficientdet_lite0.0135 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0136
+[       OK ] teflon/efficientdet_lite0.0136 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0137
+[       OK ] teflon/efficientdet_lite0.0137 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0138
+[       OK ] teflon/efficientdet_lite0.0138 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0139
+[       OK ] teflon/efficientdet_lite0.0139 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0140
+[       OK ] teflon/efficientdet_lite0.0140 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0141
+[       OK ] teflon/efficientdet_lite0.0141 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0142
+[       OK ] teflon/efficientdet_lite0.0142 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0143
+[       OK ] teflon/efficientdet_lite0.0143 (34 ms)
+[ RUN      ] teflon/efficientdet_lite0.0144
+[       OK ] teflon/efficientdet_lite0.0144 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0145
+[       OK ] teflon/efficientdet_lite0.0145 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0146
+[       OK ] teflon/efficientdet_lite0.0146 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0147
+[       OK ] teflon/efficientdet_lite0.0147 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0148
+[       OK ] teflon/efficientdet_lite0.0148 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0149
+[       OK ] teflon/efficientdet_lite0.0149 (44 ms)
+[ RUN      ] teflon/efficientdet_lite0.0150
+[       OK ] teflon/efficientdet_lite0.0150 (53 ms)
+[ RUN      ] teflon/efficientdet_lite0.0151
+[       OK ] teflon/efficientdet_lite0.0151 (56 ms)
+[ RUN      ] teflon/efficientdet_lite0.0152
+[       OK ] teflon/efficientdet_lite0.0152 (57 ms)
+[ RUN      ] teflon/efficientdet_lite0.0153
+[       OK ] teflon/efficientdet_lite0.0153 (50 ms)
+[ RUN      ] teflon/efficientdet_lite0.0154
+[       OK ] teflon/efficientdet_lite0.0154 (56 ms)
+[ RUN      ] teflon/efficientdet_lite0.0155
+[       OK ] teflon/efficientdet_lite0.0155 (54 ms)
+[ RUN      ] teflon/efficientdet_lite0.0156
+[       OK ] teflon/efficientdet_lite0.0156 (56 ms)
+[ RUN      ] teflon/efficientdet_lite0.0157
+[       OK ] teflon/efficientdet_lite0.0157 (55 ms)
+[ RUN      ] teflon/efficientdet_lite0.0158
+[       OK ] teflon/efficientdet_lite0.0158 (56 ms)
+[ RUN      ] teflon/efficientdet_lite0.0159
+[       OK ] teflon/efficientdet_lite0.0159 (50 ms)
+[ RUN      ] teflon/efficientdet_lite0.0160
+[       OK ] teflon/efficientdet_lite0.0160 (60 ms)
+[ RUN      ] teflon/efficientdet_lite0.0161
+[       OK ] teflon/efficientdet_lite0.0161 (54 ms)
+[ RUN      ] teflon/efficientdet_lite0.0162
+[       OK ] teflon/efficientdet_lite0.0162 (55 ms)
+[ RUN      ] teflon/efficientdet_lite0.0163
+[       OK ] teflon/efficientdet_lite0.0163 (53 ms)
+[ RUN      ] teflon/efficientdet_lite0.0164
+[       OK ] teflon/efficientdet_lite0.0164 (54 ms)
+[ RUN      ] teflon/efficientdet_lite0.0165
+[       OK ] teflon/efficientdet_lite0.0165 (55 ms)
+[ RUN      ] teflon/efficientdet_lite0.0166
+[       OK ] teflon/efficientdet_lite0.0166 (53 ms)
+[ RUN      ] teflon/efficientdet_lite0.0167
+[       OK ] teflon/efficientdet_lite0.0167 (245 ms)
+[ RUN      ] teflon/efficientdet_lite0.0168
+[       OK ] teflon/efficientdet_lite0.0168 (45 ms)
+[ RUN      ] teflon/efficientdet_lite0.0169
+[       OK ] teflon/efficientdet_lite0.0169 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0170
+[       OK ] teflon/efficientdet_lite0.0170 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0171
+[       OK ] teflon/efficientdet_lite0.0171 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0172
+[       OK ] teflon/efficientdet_lite0.0172 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0173
+[       OK ] teflon/efficientdet_lite0.0173 (44 ms)
+[ RUN      ] teflon/efficientdet_lite0.0174
+[       OK ] teflon/efficientdet_lite0.0174 (46 ms)
+[ RUN      ] teflon/efficientdet_lite0.0175
+[       OK ] teflon/efficientdet_lite0.0175 (47 ms)
+[ RUN      ] teflon/efficientdet_lite0.0176
+[       OK ] teflon/efficientdet_lite0.0176 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0177
+[       OK ] teflon/efficientdet_lite0.0177 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0178
+[       OK ] teflon/efficientdet_lite0.0178 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0179
+[       OK ] teflon/efficientdet_lite0.0179 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0180
+[       OK ] teflon/efficientdet_lite0.0180 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0181
+[       OK ] teflon/efficientdet_lite0.0181 (45 ms)
+[ RUN      ] teflon/efficientdet_lite0.0182
+[       OK ] teflon/efficientdet_lite0.0182 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0183
+[       OK ] teflon/efficientdet_lite0.0183 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0184
+[       OK ] teflon/efficientdet_lite0.0184 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0185
+[       OK ] teflon/efficientdet_lite0.0185 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0186
+[       OK ] teflon/efficientdet_lite0.0186 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0187
+[       OK ] teflon/efficientdet_lite0.0187 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0188
+[       OK ] teflon/efficientdet_lite0.0188 (85 ms)
+[ RUN      ] teflon/efficientdet_lite0.0189
+[       OK ] teflon/efficientdet_lite0.0189 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0190
+[       OK ] teflon/efficientdet_lite0.0190 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0191
+[       OK ] teflon/efficientdet_lite0.0191 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0192
+[       OK ] teflon/efficientdet_lite0.0192 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0193
+[       OK ] teflon/efficientdet_lite0.0193 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0194
+[       OK ] teflon/efficientdet_lite0.0194 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0195
+[       OK ] teflon/efficientdet_lite0.0195 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0196
+[       OK ] teflon/efficientdet_lite0.0196 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0197
+[       OK ] teflon/efficientdet_lite0.0197 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0198
+[       OK ] teflon/efficientdet_lite0.0198 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0199
+[       OK ] teflon/efficientdet_lite0.0199 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0200
+[       OK ] teflon/efficientdet_lite0.0200 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0201
+[       OK ] teflon/efficientdet_lite0.0201 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0202
+[       OK ] teflon/efficientdet_lite0.0202 (94 ms)
+[ RUN      ] teflon/efficientdet_lite0.0203
+[       OK ] teflon/efficientdet_lite0.0203 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0204
+[       OK ] teflon/efficientdet_lite0.0204 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0205
+[       OK ] teflon/efficientdet_lite0.0205 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0206
+[       OK ] teflon/efficientdet_lite0.0206 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0207
+[       OK ] teflon/efficientdet_lite0.0207 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0208
+[       OK ] teflon/efficientdet_lite0.0208 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0209
+[       OK ] teflon/efficientdet_lite0.0209 (49 ms)
+[ RUN      ] teflon/efficientdet_lite0.0210
+[       OK ] teflon/efficientdet_lite0.0210 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0211
+[       OK ] teflon/efficientdet_lite0.0211 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0212
+[       OK ] teflon/efficientdet_lite0.0212 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0213
+[       OK ] teflon/efficientdet_lite0.0213 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0214
+[       OK ] teflon/efficientdet_lite0.0214 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0215
+[       OK ] teflon/efficientdet_lite0.0215 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0216
+[       OK ] teflon/efficientdet_lite0.0216 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0217
+[       OK ] teflon/efficientdet_lite0.0217 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0218
+[       OK ] teflon/efficientdet_lite0.0218 (57 ms)
+[ RUN      ] teflon/efficientdet_lite0.0219
+[       OK ] teflon/efficientdet_lite0.0219 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0220
+[       OK ] teflon/efficientdet_lite0.0220 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0221
+[       OK ] teflon/efficientdet_lite0.0221 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0222
+[       OK ] teflon/efficientdet_lite0.0222 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0223
+[       OK ] teflon/efficientdet_lite0.0223 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0224
+[       OK ] teflon/efficientdet_lite0.0224 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0225
+[       OK ] teflon/efficientdet_lite0.0225 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0226
+[       OK ] teflon/efficientdet_lite0.0226 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0227
+[       OK ] teflon/efficientdet_lite0.0227 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0228
+[       OK ] teflon/efficientdet_lite0.0228 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0229
+[       OK ] teflon/efficientdet_lite0.0229 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0230
+[       OK ] teflon/efficientdet_lite0.0230 (42 ms)
+[ RUN      ] teflon/efficientdet_lite0.0231
+[       OK ] teflon/efficientdet_lite0.0231 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0232
+[       OK ] teflon/efficientdet_lite0.0232 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0233
+[       OK ] teflon/efficientdet_lite0.0233 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0234
+[       OK ] teflon/efficientdet_lite0.0234 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0235
+[       OK ] teflon/efficientdet_lite0.0235 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0236
+[       OK ] teflon/efficientdet_lite0.0236 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0237
+[       OK ] teflon/efficientdet_lite0.0237 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0238
+[       OK ] teflon/efficientdet_lite0.0238 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0239
+[       OK ] teflon/efficientdet_lite0.0239 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0240
+[       OK ] teflon/efficientdet_lite0.0240 (41 ms)
+[ RUN      ] teflon/efficientdet_lite0.0241
+[       OK ] teflon/efficientdet_lite0.0241 (33 ms)
+[ RUN      ] teflon/efficientdet_lite0.0242
+[       OK ] teflon/efficientdet_lite0.0242 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0243
+[       OK ] teflon/efficientdet_lite0.0243 (39 ms)
+[ RUN      ] teflon/efficientdet_lite0.0244
+[       OK ] teflon/efficientdet_lite0.0244 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0245
+[       OK ] teflon/efficientdet_lite0.0245 (38 ms)
+[ RUN      ] teflon/efficientdet_lite0.0246
+[       OK ] teflon/efficientdet_lite0.0246 (44 ms)
+[ RUN      ] teflon/efficientdet_lite0.0247
+[       OK ] teflon/efficientdet_lite0.0247 (36 ms)
+[ RUN      ] teflon/efficientdet_lite0.0248
+[       OK ] teflon/efficientdet_lite0.0248 (44 ms)
+[ RUN      ] teflon/efficientdet_lite0.0249
+[       OK ] teflon/efficientdet_lite0.0249 (43 ms)
+[ RUN      ] teflon/efficientdet_lite0.0250
+[       OK ] teflon/efficientdet_lite0.0250 (45 ms)
+[ RUN      ] teflon/efficientdet_lite0.0251
+[       OK ] teflon/efficientdet_lite0.0251 (87 ms)
+[ RUN      ] teflon/efficientdet_lite0.0252
+[       OK ] teflon/efficientdet_lite0.0252 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0253
+[       OK ] teflon/efficientdet_lite0.0253 (57 ms)
+[ RUN      ] teflon/efficientdet_lite0.0254
+[       OK ] teflon/efficientdet_lite0.0254 (35 ms)
+[ RUN      ] teflon/efficientdet_lite0.0255
+[       OK ] teflon/efficientdet_lite0.0255 (49 ms)
+[ RUN      ] teflon/efficientdet_lite0.0256
+[       OK ] teflon/efficientdet_lite0.0256 (45 ms)
+[ RUN      ] teflon/efficientdet_lite0.0257
+[       OK ] teflon/efficientdet_lite0.0257 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0258
+[       OK ] teflon/efficientdet_lite0.0258 (40 ms)
+[ RUN      ] teflon/efficientdet_lite0.0259
+[       OK ] teflon/efficientdet_lite0.0259 (46 ms)
+[ RUN      ] teflon/efficientdet_lite0.0260
+[       OK ] teflon/efficientdet_lite0.0260 (112 ms)
+[ RUN      ] teflon/efficientdet_lite0.0261
+[       OK ] teflon/efficientdet_lite0.0261 (122 ms)
+[ RUN      ] teflon/efficientdet_lite0.0262
+[       OK ] teflon/efficientdet_lite0.0262 (141 ms)
+[ RUN      ] teflon/efficientdet_lite0.0263
+[       OK ] teflon/efficientdet_lite0.0263 (37 ms)
+[ RUN      ] teflon/efficientdet_lite0.0264
+[       OK ] teflon/efficientdet_lite0.0264 (49 ms)
+[ RUN      ] teflon/efficientdet_lite0.0265
+[       OK ] teflon/efficientdet_lite0.0265 (48 ms)
+[ RUN      ] teflon/efficientdet_lite0.whole
+CPU: 0.00411004 0.892037 0.0228279 0.929473 0.0326881 0.00426467 0.119443 0.0207353 0.00498537 0.187724 0.0309771 0.214683 0.00490643 0.192043 0.0239694 0.225591 0.00426467 0.857705 0.0207353 0.906053 0.00223391 0.910608 0.024704 0.953151 
+NPU: 0.0532017 0.378026 0.0760599 0.398912 0.0179411 0.00839785 0.982059 0.95506 0.0271979 0.00329571 0.117181 0.0197664 0.0684073 0.373025 0.095351 0.398099 0.0112234 0.000699133 0.0486591 0.022363 0.00427948 0.194875 0.0226584 0.226635 
+../src/gallium/targets/teflon/test_teflon.cpp:81: Failure
+Failed
+Output at 1 from the NPU (0.37802571058273315) doesn't match that from the CPU (0.89203715324401855).
+[  FAILED  ] teflon/efficientdet_lite0.whole (3757 ms)
+[----------] 267 tests from teflon/efficientdet_lite0 (18520 ms total)
+
+[----------] Global test environment tear-down
+[==========] 267 tests from 1 test suite ran. (18521 ms total)
+[  PASSED  ] 266 tests.
+[  FAILED  ] 1 test, listed below:
+[  FAILED  ] teflon/efficientdet_lite0.whole
+
+ 1 FAILED TEST
+npu-run: rc=1 record=/home/jordan/alta-npu/runs/20261225-211139-TFS-efficientdet_lite0

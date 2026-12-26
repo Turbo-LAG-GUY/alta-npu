@@ -1,0 +1,55 @@
+From 037933ddcf4548ecd276945e59937120863a5c74 Mon Sep 17 00:00:00 2001
+From: Jordan Williams Johnson <jordandwj@gmail.com>
+Date: Fri, 25 Dec 2026 20:46:02 -0500
+Subject: [PATCH 13/13] etnaviv/ml: Don't plan a 4-way interleave for wide
+ input tiles on V7
+
+calc_interleave_mode() for V7 returns 4 when the input tile (kernel
+height - 1 + tile width) is wider than (MAX_TILE_WIDTH + 8) / 4 and the
+tile is 9 to 16 wide, where the V8 version returns 2. The mode is not
+programmed into the hardware: it sets the tile height and the kernels
+per core (accumulation buffer depth * interleave / tile height). With
+4, those layers got twice the kernels per core that the accumulation
+buffer holds, and their output was wrong. Only kernels wider than 3
+reach that case, on tiles 15 or 16 wide (13 to 16 for 7x7), so 3x3
+networks never did.
+
+Use at most 2 there as well, like the V8 version.
+
+On a VIPNano-QI.7120 (A311D), MobileNetV4-Conv-Medium (int8, 256x256
+input) had three wrong layers, all 5x5 depthwise convolutions on
+16-wide tiles (16x16x640, 16x16x160, and 20x20x960 with stride 2).
+Checked one by one against the CPU from the NPU's own inputs, the other
+95 layers were within 1. With the patch the three get 8, 7 and 8
+kernels per core instead of 16, 10 and 15, and ImageNetV2 top-1 on
+1000 images is 67.2% on the NPU against 66.3% on the CPU; before, the
+NPU's output did not correlate with the CPU's. MobileNetV1 compiles to
+the same command stream, configurations and weights.
+
+Generated-by: LLM
+---
+ src/gallium/drivers/etnaviv/etnaviv_ml_nn_v7.c | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml_nn_v7.c b/src/gallium/drivers/etnaviv/etnaviv_ml_nn_v7.c
+index 8feb43b4d431..cd4511ee6a5d 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml_nn_v7.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml_nn_v7.c
+@@ -53,9 +53,11 @@ calc_interleave_mode(unsigned tile_width, unsigned weight_height)
+    else if (tile_width > MAX_TILE_WIDTH / 8)
+       mode = 4;
+ 
+-   if (weight_height - 1 + tile_width > (MAX_TILE_WIDTH + 8) / 4)
+-      return MIN2(mode, 4);
+-
++   /* As in the V8 version, an input tile wider than (MAX_TILE_WIDTH + 8) / 4
++    * is interleaved by at most 2. Planning for 4 there doubled the kernels per
++    * core past what the accumulation buffer holds, and the output was wrong
++    * (5x5 kernels on tiles 15 or 16 wide).
++    */
+    return MIN2(mode, 2);
+ }
+ 
+-- 
+2.43.0
+

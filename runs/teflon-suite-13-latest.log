@@ -1,0 +1,18 @@
+== TFS-mobilenet_v1 rc=0 passed=32 failed=0
+== TFS-mobilenet_v2 rc=0 passed=66 failed=0
+== TFS-posenet_mobilenet_v1 rc=1 passed=29 failed=4
+== TFS-inception_v1 rc=1 passed=83 failed=1
+== TFS-ds_cnn rc=0 passed=15 failed=0
+== TFS-micronet_ad_large rc=0 passed=15 failed=0
+== TFS-micronet_vww rc=0 passed=75 failed=0
+== TFS-wav2letter rc=0 passed=24 failed=0
+== TFS-deeplabv3 rc=1 passed=65 failed=8
+== TFS-ssd_mobilenet_v2 rc=1 passed=108 failed=3
+== TFS-ssdlite_mobiledet rc=0 passed=109 failed=0
+== TFS-ssd_mobilenet_v3 rc=1 passed=174 failed=1
+== TFS-efficientdet_lite0 rc=1 passed=266 failed=1
+== TFS-yolox_nano rc=1 passed=140 failed=8
+== TFS-movenet_lightning rc=1 passed=149 failed=6
+== TFS-movenet_thunder rc=1 passed=149 failed=6
+ALL RAN: /home/jordan/alta-npu/runs/teflon-suite-20261225-210619
+EXIT=0

@@ -1,7 +1,7 @@
 From 940b610ac79f7704265fe317a6b27f67553eff61 Mon Sep 17 00:00:00 2001
 From: Jordan Williams Johnson <jordandwj@gmail.com>
 Date: Fri, 20 Nov 2026 04:03:27 -0500
-Subject: [PATCH 12/12] etnaviv/ml: Convert signed tensors eight bytes at a
+Subject: [PATCH 12/13] etnaviv/ml: Convert signed tensors eight bytes at a
  time
 
 The NPU works on unsigned bytes, so 128 is added to signed inputs on

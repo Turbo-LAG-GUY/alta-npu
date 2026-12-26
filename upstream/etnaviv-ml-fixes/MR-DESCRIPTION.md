@@ -1,6 +1,6 @@
-etnaviv/ml: V7 int8, addition and layout fixes, faster output read-back
+etnaviv/ml: V7 int8, addition, layout and tiling fixes, faster output read-back
 
-Twelve changes for the etnaviv NPU driver, found on a VIPNano-QI.7120 (Amlogic A311D, Libre Computer Alta) while
+Thirteen changes for the etnaviv NPU driver, found on a VIPNano-QI.7120 (Amlogic A311D, Libre Computer Alta) while
 running small synthetic models through Teflon and comparing every output with the CPU interpreter.
 
 1. **Detranspose outputs with a single row or column.** `is_3d()` skipped `[1,1,W,C]` and `[1,H,1,C]` graph
@@ -29,6 +29,10 @@ running small synthetic models through Teflon and comparing every output with th
 12. **Convert signed tensors eight bytes at a time.** The +-128 conversion of signed inputs and outputs ran one
    byte at a time; flipping the top bit with 64-bit XORs reads the 786 KB output back in 0.54 ms (was 1.5) and
    writes a 147 KB input in 0.10 ms (was 0.26).
+13. **Don't plan a 4-way interleave for wide input tiles on V7.** For an input tile (kernel height - 1 + tile width)
+   wider than (64 + 8) / 4 on a 9-16-wide tile, V7's `calc_interleave_mode()` returned 4 where the V8 version returns
+   2. The mode only sets the tile height and the kernels per core, which then overflowed the accumulation buffer:
+   5x5 kernels on 16-wide tiles gave wrong results. 3x3 networks never reach that case.
 
 ### Testing
 
@@ -59,6 +63,20 @@ alternating inputs over 2800 checked invokes gave no stale output, and `test_tef
 the same 1503 passed / 34 failed with the same failed tests. Patch 12, tested the same way: a 256-token Teflon
 invoke 6.28 -> 4.04 ms (29.5 ms before patches 10-12), outputs unchanged over 3600 checked invokes;
 `test_teflon` with all twelve commits: the same 1503 passed / 34 failed, the same failed tests.
+
+Patch 13 was found with MobileNetV4-Conv-Medium (int8, 256x256): dumping every layer's output on the NPU and running
+each layer on the CPU from the NPU's own input, 95 of 98 layers were within 1 level and three 5x5 depthwise layers on
+16-wide tiles were wrong, so the network's output did not correlate with the CPU's. Tested on hardware as a one-line
+change in a tree with the first twelve patches: ImageNetV2 top-1 on 1000 images 67.2% on the NPU against 66.3% on the
+CPU. The commit removes the redundant branch instead, which returns the same mode for every input; this branch
+compiles MobileNetV4 to exactly the configurations, weights and command streams of the tested library, and MobileNetV1
+to the same ones as without the patch. With a DRM shim, all 1568 `test_teflon` cases submit byte-identical jobs with
+and without patch 13. On hardware with all thirteen commits: 1499 passed, 38 failed, no hang. The four new failures
+are movenet_lightning/thunder .0093 and .0098, single int32 RESHAPEs that do not depend on this series: the delegate
+returns only the low byte of each element (also with the DRM shim, so on the CPU side, with twelve commits too), and
+the CPU reference's upper bytes change from run to run because the test leaves part of the int32 input
+uninitialized; they passed in earlier runs by chance, and with twelve commits they fail on hardware the same day
+too.
 
 Not addressed: per-axis quantized convolutions are still rejected.
 

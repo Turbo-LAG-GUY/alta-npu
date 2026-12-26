@@ -1,7 +1,7 @@
 From 328286da6e0ead2a9df9240c04fa77f54da27b73 Mon Sep 17 00:00:00 2001
 From: Jordan Williams Johnson <jordandwj@gmail.com>
 Date: Fri, 20 Nov 2026 02:29:23 -0500
-Subject: [PATCH 10/12] etnaviv/ml: Read outputs with one bulk copy
+Subject: [PATCH 10/13] etnaviv/ml: Read outputs with one bulk copy
 
 The tensor buffers are write-combined, so converting signed outputs
 byte by byte straight from the mapping costs one uncached load per

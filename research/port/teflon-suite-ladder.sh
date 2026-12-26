@@ -15,7 +15,9 @@ set -u
 K=/home/jordan/alta-npu
 AI=/home/jordan/Documents/AI_Projects
 B=$AI/mesa-upstream-fixes/build-tests/src/gallium/targets/teflon
-LIB=$AI/mesa-upstream-fixes/build/src/gallium/targets/teflon/libteflon.so
+# TFS_LIB (added 2026-12-25): the delegate to test. build/libteflon.so was rebuilt on 2026-12-05 with uncommitted
+# edits that are not the series; the per-version copies are (libteflon.so.cff882b0-13patches = the 13-patch tip).
+LIB=${TFS_LIB:-$AI/mesa-upstream-fixes/build/src/gallium/targets/teflon/libteflon.so}
 RD=$K/runs/teflon-suite-$(date +%Y%m%d-%H%M%S)
 FAMS=${*:-mobilenet_v1 mobilenet_v2 posenet_mobilenet_v1 inception_v1 ds_cnn micronet_ad_large micronet_vww wav2letter deeplabv3 ssd_mobilenet_v2 ssdlite_mobiledet ssd_mobilenet_v3 efficientdet_lite0 yolox_nano movenet_lightning movenet_thunder}
 # Left out by default (TFS_EXCLUDE, gtest patterns joined with ":"):

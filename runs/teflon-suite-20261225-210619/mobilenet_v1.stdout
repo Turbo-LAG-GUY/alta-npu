@@ -1,0 +1,74 @@
+Note: Google Test filter = teflon/mobilenet_v1.*-teflon/ds_cnn.0014:teflon/ds_cnn.whole:teflon/movenet_lightning.0112:teflon/movenet_lightning.0141:teflon/movenet_lightning.0152:teflon/movenet_thunder.0112:teflon/movenet_thunder.0141:teflon/movenet_thunder.0152:teflon/ssdlite_mobiledet.whole:teflon/ssdlite_mobiledet.0008:teflon/ssdlite_mobiledet.0011:teflon/ssdlite_mobiledet.0014:teflon/ssdlite_mobiledet.0019:teflon/ssdlite_mobiledet.0022:teflon/ssdlite_mobiledet.0025:teflon/ssdlite_mobiledet.0032:teflon/ssdlite_mobiledet.0035:teflon/ssdlite_mobiledet.0038:teflon/ssdlite_mobiledet.0045:teflon/ssdlite_mobiledet.0049:teflon/ssdlite_mobiledet.0053:teflon/ssdlite_mobiledet.0060:teflon/ssdlite_mobiledet.0064:teflon/ssdlite_mobiledet.0068:teflon/yolox_nano.0011:teflon/yolox_nano.0020:teflon/yolox_nano.0023:teflon/yolox_nano.0026:teflon/yolox_nano.0035:teflon/yolox_nano.0038:teflon/yolox_nano.0041
+[==========] Running 32 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 32 tests from teflon/mobilenet_v1
+[ RUN      ] teflon/mobilenet_v1.0000
+[       OK ] teflon/mobilenet_v1.0000 (270 ms)
+[ RUN      ] teflon/mobilenet_v1.0001
+[       OK ] teflon/mobilenet_v1.0001 (96 ms)
+[ RUN      ] teflon/mobilenet_v1.0002
+[       OK ] teflon/mobilenet_v1.0002 (125 ms)
+[ RUN      ] teflon/mobilenet_v1.0003
+[       OK ] teflon/mobilenet_v1.0003 (104 ms)
+[ RUN      ] teflon/mobilenet_v1.0004
+[       OK ] teflon/mobilenet_v1.0004 (87 ms)
+[ RUN      ] teflon/mobilenet_v1.0005
+[       OK ] teflon/mobilenet_v1.0005 (103 ms)
+[ RUN      ] teflon/mobilenet_v1.0006
+[       OK ] teflon/mobilenet_v1.0006 (115 ms)
+[ RUN      ] teflon/mobilenet_v1.0007
+[       OK ] teflon/mobilenet_v1.0007 (95 ms)
+[ RUN      ] teflon/mobilenet_v1.0008
+[       OK ] teflon/mobilenet_v1.0008 (72 ms)
+[ RUN      ] teflon/mobilenet_v1.0009
+[       OK ] teflon/mobilenet_v1.0009 (93 ms)
+[ RUN      ] teflon/mobilenet_v1.0010
+[       OK ] teflon/mobilenet_v1.0010 (92 ms)
+[ RUN      ] teflon/mobilenet_v1.0011
+[       OK ] teflon/mobilenet_v1.0011 (78 ms)
+[ RUN      ] teflon/mobilenet_v1.0012
+[       OK ] teflon/mobilenet_v1.0012 (74 ms)
+[ RUN      ] teflon/mobilenet_v1.0013
+[       OK ] teflon/mobilenet_v1.0013 (157 ms)
+[ RUN      ] teflon/mobilenet_v1.0014
+[       OK ] teflon/mobilenet_v1.0014 (96 ms)
+[ RUN      ] teflon/mobilenet_v1.0015
+[       OK ] teflon/mobilenet_v1.0015 (156 ms)
+[ RUN      ] teflon/mobilenet_v1.0016
+[       OK ] teflon/mobilenet_v1.0016 (102 ms)
+[ RUN      ] teflon/mobilenet_v1.0017
+[       OK ] teflon/mobilenet_v1.0017 (154 ms)
+[ RUN      ] teflon/mobilenet_v1.0018
+[       OK ] teflon/mobilenet_v1.0018 (103 ms)
+[ RUN      ] teflon/mobilenet_v1.0019
+[       OK ] teflon/mobilenet_v1.0019 (156 ms)
+[ RUN      ] teflon/mobilenet_v1.0020
+[       OK ] teflon/mobilenet_v1.0020 (99 ms)
+[ RUN      ] teflon/mobilenet_v1.0021
+[       OK ] teflon/mobilenet_v1.0021 (157 ms)
+[ RUN      ] teflon/mobilenet_v1.0022
+[       OK ] teflon/mobilenet_v1.0022 (104 ms)
+[ RUN      ] teflon/mobilenet_v1.0023
+[       OK ] teflon/mobilenet_v1.0023 (199 ms)
+[ RUN      ] teflon/mobilenet_v1.0024
+[       OK ] teflon/mobilenet_v1.0024 (109 ms)
+[ RUN      ] teflon/mobilenet_v1.0025
+[       OK ] teflon/mobilenet_v1.0025 (477 ms)
+[ RUN      ] teflon/mobilenet_v1.0026
+[       OK ] teflon/mobilenet_v1.0026 (144 ms)
+[ RUN      ] teflon/mobilenet_v1.0027
+[       OK ] teflon/mobilenet_v1.0027 (36 ms)
+[ RUN      ] teflon/mobilenet_v1.0028
+[       OK ] teflon/mobilenet_v1.0028 (104 ms)
+[ RUN      ] teflon/mobilenet_v1.0029
+[       OK ] teflon/mobilenet_v1.0029 (36 ms)
+[ RUN      ] teflon/mobilenet_v1.0030
+[       OK ] teflon/mobilenet_v1.0030 (37 ms)
+[ RUN      ] teflon/mobilenet_v1.whole
+[       OK ] teflon/mobilenet_v1.whole (2218 ms)
+[----------] 32 tests from teflon/mobilenet_v1 (6064 ms total)
+
+[----------] Global test environment tear-down
+[==========] 32 tests from 1 test suite ran. (6064 ms total)
+[  PASSED  ] 32 tests.
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261225-210627-TFS-mobilenet_v1
