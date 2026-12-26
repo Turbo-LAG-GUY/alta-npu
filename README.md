@@ -241,7 +241,7 @@ up. A start that hangs falls back to the old kernel on the next power-on. The bu
 | clock settle wait 100 → 20 µs | A clock change takes 1.54 → 1.07 ms (A73) and 0.82 → 0.40 ms (A53). In a 10-minute and a one-hour soak, all six cores computed checked results while the clock changed under them: about 560,000 clock changes and 12.7 million checked results, 0 wrong, 0 kernel errors, and the FPGA hang recorder saw nothing | default since root step [324](root-steps/324-up1-settle-20-at-boot.sh) |
 | clock settle wait 5 µs | 1.00 / 0.32 ms: little more than 20 µs | not used |
 | energy-aware scheduling on | Estimated desktop power 141 → 110 mW, but light work moves to the A53s and wake-ups get up to 3× slower (wake test 7.6 → 23.3 ms) | stays off |
-| uclamp.min 1024 on a program | Wake test 7.9 → 4.6 ms on its own, 3.9 ms with the manager. The manager's new `--uclamp-min` option removes the wake test's 8-9 ms slow tail (wake-ups that land on an A53), but makes less than 1% difference to the tray scripts | available, not used by the service |
+| uclamp.min 1024 on a program | Wake test 7.9 → 4.6 ms on its own, 3.9 ms with the manager. The manager's new `--uclamp-min` option removes the wake test's 8-9 ms slow tail (wake-ups that land on an A53), but makes less than 1% difference to the tray scripts | on in the clock manager service since 2026-12-26 |
 
 The power figures are estimates from the energy model. An inline USB-C power meter would give real watts.
 

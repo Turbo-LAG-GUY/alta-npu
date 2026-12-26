@@ -126,6 +126,7 @@ Tray apps (the service's real job, 180 s each, predict vs predict + clamp, wall 
 
 On the tray apps the difference is within 1% (noise): the predictive raise already catches them, and only rarely does
 one land on an A53 (the A53 raises drop from 69-99 to 3, but those raises were already on time). The clamps were put
-back after each run (`uclampset -p`: min 0 on all four). **Service left unchanged** (no `--uclamp-min`): no measurable
-gain for what it watches, and the energy cost is unmeasured (no meter). The mode is there for targets that are new
-or land on the A53s (the wake-test tail).
+back after each run (`uclampset -p`: min 0 on all four). No measurable gain for what the service watches, and the
+energy cost is unmeasured (no meter), so the service first stayed without it. **Jordan turned it on later the same
+day:** `alta-clockmgr.service` runs with `--uclamp-min 1024` since 2026-12-26 18:55 (all four targets "uclamp.min
+set", `uclampset -p` shows min 1024). It guards the A53 tail for the tray scripts too.

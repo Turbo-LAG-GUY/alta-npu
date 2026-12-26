@@ -221,7 +221,7 @@ kernel 6.12.73-g6b2d05eda916 with alta_sram v5.1. Details, scripts and raw resul
   `research/clock-manager/ab-up1/README.md`):
   - uclamp.min 1024 on the task: wake test 7.9 -> 4.6 ms median, p90 10.3 -> 5.2 ms with no manager; with the clock manager too
     3.9 / 4.6 ms (manager alone 4.0 / 8.2 ms). The manager now has `--uclamp-min N`: it cuts the wake test's tail (p90 under
-    5 ms in 4 of 4 runs vs 1 of 4 without it), but the four tray apps are within 1% either way, so the service runs without it.
+    5 ms in 4 of 4 runs vs 1 of 4 without it), but the four tray apps are within 1% either way. Jordan had the service run with it anyway (`--uclamp-min 1024`, 18:55).
   - Energy-aware scheduling ON: energy-model estimate 141 -> 110 mW on the desktop, but light work moves to the A53s and short
     wake-ups get up to 3x slower (wake test 7.6 -> 23.3 ms, npu_status 4.3 -> 12.5 ms). Keep it OFF.
   - Clock settle wait: 100 -> 20 us cuts a change from 1.54 to 1.07 ms (A73) and 0.82 to 0.40 ms (A53); 5 us adds little

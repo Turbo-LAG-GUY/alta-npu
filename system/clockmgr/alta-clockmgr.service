@@ -1,6 +1,7 @@
 # ~/.config/systemd/user/alta-clockmgr.service (2026-12-26, research/clock-manager, findings section 7 item 3)
 # Raises a CPU cluster's minimum clock just before the tray scripts' predicted wake-ups and drops it when they sleep.
 # Needs the minimum-clock files writable by jordan (root step 320 at every boot, or 318 until reboot): skipped if not.
+# --uclamp-min 1024 (Jordan 2026-12-26): also clamps the targets' uclamp.min (alta-up1 kernel; ignored with a message elsewhere).
 # Status: cat $XDG_RUNTIME_DIR/clockmgr.status    Stop: systemctl --user disable --now alta-clockmgr
 [Unit]
 Description=alta clock manager (raise the CPU clock around short periodic wake-ups)
@@ -8,7 +9,7 @@ After=graphical-session.target
 
 [Service]
 ExecCondition=/usr/bin/test -w /sys/devices/system/cpu/cpufreq/policy2/scaling_min_freq
-ExecStart=%h/alta-npu/research/clock-manager/clockmgr --mode predict -n npu-status/sram_status.py -n npu-status/gpu_status.py -n npu-status/npu_status.py -n FPGAs/tools/fpga_status.py --rescan-s 30 --status %t/clockmgr.status --status-s 10
+ExecStart=%h/alta-npu/research/clock-manager/clockmgr --mode predict -n npu-status/sram_status.py -n npu-status/gpu_status.py -n npu-status/npu_status.py -n FPGAs/tools/fpga_status.py --rescan-s 30 --status %t/clockmgr.status --status-s 10 --uclamp-min 1024
 # a killed manager could leave a cluster raised: put both minimums back to the hardware minimum
 ExecStopPost=/bin/sh -c 'for p in 0 2; do d=/sys/devices/system/cpu/cpufreq/policy$$p; [ -w $$d/scaling_min_freq ] && cat $$d/cpuinfo_min_freq > $$d/scaling_min_freq; done; true'
 Restart=on-failure

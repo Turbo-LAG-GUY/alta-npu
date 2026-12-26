@@ -69,5 +69,5 @@ marks it inefficient (same 731 mV as 1000 MHz), and schedutil skips inefficient 
    settle 20 us, and it is 20 now; check-up1.sh expects the command line's value.
 2. DONE 2026-12-26: `clockmgr --uclamp-min N` (see ../README.md, "uclamp mode"). A/B `ucl-20261226-170628/`: it removes
    the wake test's 8-9 ms tail (p90 under 5 ms in 4 of 4 runs vs 1 of 4), but on the four tray apps it is within 1%.
-   Service left without it (Jordan can add `--uclamp-min 1024` to ExecStart).
+   The service first ran without it; Jordan had `--uclamp-min 1024` added to it at 18:55 the same day.
 3. EAS stays off.
