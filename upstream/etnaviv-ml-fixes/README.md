@@ -166,12 +166,12 @@ thirteen problems are in upstream `main` today. **Nothing has been sent.** You r
 3. **Author line.** The commits use your git identity (your real name and Gmail address), the same one this
    public repo's commits already carry. Change it if you'd rather send under another name.
 4. Rebase onto current `main` just before pushing (the base is from 2026-11-14) and rebuild once.
-5. **The worktree has uncommitted changes that are not part of the series** (seen 2026-12-25, files dated 2026-12-05:
-   `etnaviv_ml.c`, `etnaviv_ml.h`, `etnaviv_ml_tp.c`, `etnaviv_ml_tp.h`, `tfl_device.c`, `p_state.h`; max-pool, tanh
-   and 16-bit transpose work, probably Codex's). Patch 13 was committed without them (`git commit -- <file>`), and the
-   patch files come from the commits only. `git rebase -i` refuses to start while they are there: commit them on
-   another branch first (`git switch -c <name>`, commit, `git switch alta-etnaviv-ml-fixes`). The `build/` folder
-   was rebuilt with them on 2026-12-05, so its `libteflon.so` is not the series; the per-version copies
+5. **Codex's 2026-12-05 work is on its own branch now.** The worktree had uncommitted changes that are not part of
+   the series (`etnaviv_ml.c`, `etnaviv_ml.h`, `etnaviv_ml_tp.c`, `etnaviv_ml_tp.h`, `tfl_device.c`, `p_state.h`: TP max
+   pool, TP tanh and native int16 tensors, probably Codex's). On 2026-12-25 they were committed exactly as found on
+   branch `codex-tp-maxpool-tanh-int16-20261205` (0fbc441504ba, on top of the series tip), so the series branch is
+   clean and `git rebase -i` can start. That branch is unreviewed and untested on the NPU. The `build/` folder was
+   rebuilt with those changes on 2026-12-05, so its `libteflon.so` is not the series; the per-version copies
    (`libteflon.so.*-NNpatches`) are.
 
 ## How to send (Mesa uses GitLab merge requests, not email)
