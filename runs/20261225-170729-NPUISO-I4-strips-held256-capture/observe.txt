@@ -1,0 +1,18 @@
+# npu-observe start 2026-12-25T17:07:29-05:00 duration=300s interval=1s
+17:07:29 up=503.33 npu=active active_ms=490949 npu_irqs=103 cma_free_kb=4780 memavail_mb=2200 temps_c=cpu:47,ddr:47
+17:07:30 up=504.50 npu=active active_ms=492114 npu_irqs=103 cma_free_kb=4788 memavail_mb=2200 temps_c=cpu:45,ddr:46
+17:07:31 up=505.63 npu=active active_ms=493245 npu_irqs=103 cma_free_kb=4788 memavail_mb=2200 temps_c=cpu:42,ddr:46
+17:07:33 up=506.72 npu=active active_ms=494335 npu_irqs=103 cma_free_kb=4792 memavail_mb=2200 temps_c=cpu:43,ddr:45
+17:07:34 up=507.79 npu=active active_ms=495414 npu_irqs=103 cma_free_kb=4792 memavail_mb=2190 temps_c=cpu:43,ddr:46
+17:07:36 up=509.99 npu=active active_ms=497608 npu_irqs=103 cma_free_kb=4848 memavail_mb=2127 temps_c=cpu:47,ddr:50
+17:07:37 up=511.14 npu=active active_ms=498756 npu_irqs=121 cma_free_kb=5380 memavail_mb=2093 temps_c=cpu:48,ddr:50
+17:07:38 up=512.26 npu=active active_ms=499880 npu_irqs=124 cma_free_kb=5660 memavail_mb=2198 temps_c=cpu:44,ddr:47
+17:07:39 up=513.34 npu=active active_ms=500962 npu_irqs=124 cma_free_kb=5672 memavail_mb=2199 temps_c=cpu:45,ddr:47
+17:07:40 up=514.43 npu=active active_ms=502051 npu_irqs=124 cma_free_kb=5676 memavail_mb=2200 temps_c=cpu:45,ddr:46
+17:07:41 up=515.54 npu=active active_ms=503158 npu_irqs=124 cma_free_kb=5676 memavail_mb=2201 temps_c=cpu:43,ddr:45
+17:07:42 up=516.62 npu=active active_ms=504239 npu_irqs=124 cma_free_kb=5676 memavail_mb=2202 temps_c=cpu:45,ddr:47
+17:07:44 up=517.76 npu=active active_ms=505383 npu_irqs=124 cma_free_kb=5676 memavail_mb=2198 temps_c=cpu:44,ddr:46
+17:07:45 up=518.84 npu=active active_ms=506458 npu_irqs=124 cma_free_kb=5872 memavail_mb=2206 temps_c=cpu:42,ddr:46
+17:07:46 up=519.91 npu=active active_ms=507528 npu_irqs=124 cma_free_kb=5884 memavail_mb=2203 temps_c=cpu:42,ddr:45
+17:07:47 up=521.01 npu=active active_ms=508633 npu_irqs=124 cma_free_kb=5884 memavail_mb=2204 temps_c=cpu:42,ddr:45
+17:07:48 up=522.10 npu=active active_ms=509718 npu_irqs=124 cma_free_kb=5884 memavail_mb=2205 temps_c=cpu:42,ddr:46

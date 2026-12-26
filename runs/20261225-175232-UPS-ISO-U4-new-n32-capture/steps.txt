@@ -1,0 +1,49 @@
+[ 1496.046514] pid=27179 start: delegate=/home/jordan/Documents/AI_Projects/mesa-strips/build/src/gallium/targets/teflon/libteflon.so.0ca1ad78-npuiso model=/home/jordan/Documents/AI_Projects/npu-upscale/models/hist2_n32_planar_960x540.tflite | npu=active irqs=1872
+[ 1496.057579] pid=27179 load_delegate: begin | npu=active irqs=1872
+[ 1496.117139] pid=27179 load_delegate: done | npu=active irqs=1872
+[ 1496.119793] pid=27179 Interpreter(): begin | npu=active irqs=1872
+[ 1496.358167] pid=27179 Interpreter(): done | npu=active irqs=1872
+[ 1496.366547] pid=27179 allocate_tensors: begin | npu=active irqs=1872
+[ 1496.372039] pid=27179 allocate_tensors: done (252.2 ms) | npu=active irqs=1872
+[ 1496.378077] pid=27179 input set | npu=active irqs=1872
+[ 1496.398865] pid=27179 invoke 1/20: begin | npu=active irqs=1872
+[ 1496.436435] pid=27179 invoke 1/20: done (23.46 ms) | npu=active irqs=1874
+[ 1496.444845] pid=27179 invoke 2/20: begin | npu=active irqs=1874
+[ 1496.473332] pid=27179 invoke 2/20: done (20.36 ms) | npu=active irqs=1875
+[ 1496.491355] pid=27179 invoke 3/20: begin | npu=active irqs=1875
+[ 1496.522505] pid=27179 invoke 3/20: done (20.28 ms) | npu=active irqs=1876
+[ 1496.534255] pid=27179 invoke 4/20: begin | npu=active irqs=1876
+[ 1496.572376] pid=27179 invoke 4/20: done (20.81 ms) | npu=active irqs=1877
+[ 1496.591561] pid=27179 invoke 5/20: begin | npu=active irqs=1877
+[ 1496.621243] pid=27179 invoke 5/20: done (22.42 ms) | npu=active irqs=1878
+[ 1496.628035] pid=27179 invoke 6/20: begin | npu=active irqs=1878
+[ 1496.659226] pid=27179 invoke 6/20: done (26.89 ms) | npu=active irqs=1879
+[ 1496.668290] pid=27179 invoke 7/20: begin | npu=active irqs=1879
+[ 1496.696054] pid=27179 invoke 7/20: done (23.11 ms) | npu=active irqs=1880
+[ 1496.707375] pid=27179 invoke 8/20: begin | npu=active irqs=1880
+[ 1496.735730] pid=27179 invoke 8/20: done (21.88 ms) | npu=active irqs=1881
+[ 1496.762694] pid=27179 invoke 9/20: begin | npu=active irqs=1881
+[ 1496.796047] pid=27179 invoke 9/20: done (23.02 ms) | npu=active irqs=1882
+[ 1496.813357] pid=27179 invoke 10/20: begin | npu=active irqs=1882
+[ 1496.840726] pid=27179 invoke 10/20: done (21.60 ms) | npu=active irqs=1883
+[ 1496.853807] pid=27179 invoke 11/20: begin | npu=active irqs=1883
+[ 1496.883729] pid=27179 invoke 11/20: done (21.79 ms) | npu=active irqs=1884
+[ 1496.900517] pid=27179 invoke 12/20: begin | npu=active irqs=1884
+[ 1496.927519] pid=27179 invoke 12/20: done (20.98 ms) | npu=active irqs=1885
+[ 1496.941430] pid=27179 invoke 13/20: begin | npu=active irqs=1885
+[ 1496.983287] pid=27179 invoke 13/20: done (22.32 ms) | npu=active irqs=1886
+[ 1497.000809] pid=27179 invoke 14/20: begin | npu=active irqs=1886
+[ 1497.041433] pid=27179 invoke 14/20: done (23.28 ms) | npu=active irqs=1887
+[ 1497.062042] pid=27179 invoke 15/20: begin | npu=active irqs=1887
+[ 1497.095268] pid=27179 invoke 15/20: done (22.11 ms) | npu=active irqs=1888
+[ 1497.112280] pid=27179 invoke 16/20: begin | npu=active irqs=1888
+[ 1497.141670] pid=27179 invoke 16/20: done (20.47 ms) | npu=active irqs=1889
+[ 1497.159332] pid=27179 invoke 17/20: begin | npu=active irqs=1889
+[ 1497.194991] pid=27179 invoke 17/20: done (23.69 ms) | npu=active irqs=1890
+[ 1497.212695] pid=27179 invoke 18/20: begin | npu=active irqs=1890
+[ 1497.238512] pid=27179 invoke 18/20: done (20.03 ms) | npu=active irqs=1891
+[ 1497.255747] pid=27179 invoke 19/20: begin | npu=active irqs=1891
+[ 1497.286212] pid=27179 invoke 19/20: done (20.74 ms) | npu=active irqs=1892
+[ 1497.308266] pid=27179 invoke 20/20: begin | npu=active irqs=1892
+[ 1497.336578] pid=27179 invoke 20/20: done (21.06 ms) | npu=active irqs=1893
+[ 1497.441736] pid=27179 finished | npu=active irqs=1893

@@ -1,0 +1,44 @@
+      2 etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved all it asked for, up to 1024 KiB (free below the CPU/GPU allocations: 1024 KiB)
+      1 etnaviv/ml: AXI SRAM: NPU reservation trimmed to 4 KiB, the rest is free for the CPU/GPU
+      1 etnaviv/ml: AXI SRAM: NPU reservation trimmed to 980 KiB, the rest is free for the CPU/GPU
+      1 etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 4 of 1024 KiB (1 partition outputs kept in RAM)
+      1 etnaviv/ml: AXI SRAM: placed 28 of 29 intermediate tensors, using 980 of 1024 KiB (1 partition outputs kept in RAM)
+      1 etnaviv/ml: AXI SRAM: the NPU maps its own reservation (dma-buf), 4 KiB
+      1 etnaviv/ml: AXI SRAM: the NPU maps its own reservation (dma-buf), 980 KiB
+"invoke_ms_median_after_first": 8.63 "all_invokes_identical": true "diff_vs_cpu_max": 4 "diff_vs_cpu_mean_worst": 0.012 
+== NPUISO-I1-kit rc=0 match=true kernel_warnings=0 reservations=0 exports=0
+guard I2: 64 KiB at the top
+      2 etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved up to the CPU/GPU allocations, up to 960 KiB (free below the CPU/GPU allocations: 960 KiB)
+      1 etnaviv/ml: AXI SRAM: NPU reservation trimmed to 4 KiB, the rest is free for the CPU/GPU
+      1 etnaviv/ml: AXI SRAM: NPU reservation trimmed to 784 KiB, the rest is free for the CPU/GPU
+      1 etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 4 of 960 KiB (1 partition outputs kept in RAM)
+      1 etnaviv/ml: AXI SRAM: placed 27 of 29 intermediate tensors, using 784 of 960 KiB (1 partition outputs kept in RAM)
+      1 etnaviv/ml: AXI SRAM: the NPU maps its own reservation (dma-buf), 4 KiB
+      1 etnaviv/ml: AXI SRAM: the NPU maps its own reservation (dma-buf), 784 KiB
+"invoke_ms_median_after_first": 8.21 "all_invokes_identical": true "diff_vs_cpu_max": 4 "diff_vs_cpu_mean_worst": 0.012 
+== NPUISO-I2-kit-held64 rc=0 match=true kernel_warnings=0 reservations=0 exports=0
+RESULT guard ok 64 KiB at +0xf0000 unchanged (signal 15)
+      1 etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved all it asked for, up to 1024 KiB (free below the CPU/GPU allocations: 1024 KiB)
+      1 etnaviv/ml: AXI SRAM: NPU reservation trimmed to 1016 KiB, the rest is free for the CPU/GPU
+      1 etnaviv/ml: AXI SRAM: placed 34 of 34 intermediate tensors, using 1016 of 1024 KiB (1 partition outputs kept in RAM)
+      1 etnaviv/ml: AXI SRAM: the NPU maps its own reservation (dma-buf), 1016 KiB
+      1 etnaviv/ml: strips: 3 operations at 960x540 (WxH) in 17 strips of 57 columns, 992 KiB of in-between tensors per strip, input channels-first, output channels-first
+"invoke_ms_median_after_first": 11.35 "all_invokes_identical": true "diff_vs_cpu_max": 1 "diff_vs_cpu_mean_worst": 0.0 
+== NPUISO-I3-strips rc=0 match=true kernel_warnings=0 reservations=0 exports=0
+guard I4: 256 KiB at the top
+      1 etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved up to the CPU/GPU allocations, up to 768 KiB (free below the CPU/GPU allocations: 768 KiB)
+      1 etnaviv/ml: AXI SRAM: NPU reservation trimmed to 764 KiB, the rest is free for the CPU/GPU
+      1 etnaviv/ml: AXI SRAM: placed 46 of 46 intermediate tensors, using 764 of 768 KiB (1 partition outputs kept in RAM)
+      1 etnaviv/ml: AXI SRAM: the NPU maps its own reservation (dma-buf), 764 KiB
+      1 etnaviv/ml: strips: 3 operations at 960x540 (WxH) in 23 strips of 42 columns, 736 KiB of in-between tensors per strip, input channels-first, output channels-first
+"invoke_ms_median_after_first": 11.86 "all_invokes_identical": true "diff_vs_cpu_max": 1 "diff_vs_cpu_mean_worst": 0.0 
+== NPUISO-I4-strips-held256 rc=0 match=true kernel_warnings=0 reservations=0 exports=0
+RESULT guard ok 256 KiB at +0xc0000 unchanged (signal 15)
+      2 etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved all it asked for, up to 1024 KiB (free below the CPU/GPU allocations: 1024 KiB)
+      1 etnaviv/ml: AXI SRAM: NPU reservation trimmed to 980 KiB, the rest is free for the CPU/GPU
+      1 etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 4 of 1024 KiB (1 partition outputs kept in RAM)
+      1 etnaviv/ml: AXI SRAM: placed 28 of 29 intermediate tensors, using 980 of 1024 KiB (1 partition outputs kept in RAM)
+"invoke_ms_median_after_first": 7.49 "all_invokes_identical": true "diff_vs_cpu_max": 4 "diff_vs_cpu_mean_worst": 0.012 
+== NPUISO-I5-kit-old rc=0 match=true kernel_warnings=0 reservations=0 exports=0
+zero check: PASS, all 1024 KiB are zero
+EXIT=0

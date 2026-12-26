@@ -1,0 +1,15 @@
+PMU: /sys/bus/event_source/devices/armv8_pmuv3
+Dec 24 17:48:27 jordan-aml-a311d-cc kernel: armv8-pmu alta-cpu-pmu: hw perfevents: no irqs for PMU, sampling events not supported
+Dec 24 17:48:27 jordan-aml-a311d-cc kernel: hw perfevents: enabled with armv8_pmuv3 PMU driver, 7 (0,8000003f) counters available
+Dec 24 17:48:27 jordan-aml-a311d-cc kernel: alta_cpu_pmu: added /alta-cpu-pmu (overlay changeset 1); look for 'hw perfevents' lines next
+events: 25
+perf stat (jordan, ls /): rc=2
+WARNING: perf not found for kernel 6.12.73
+
+  You may need to install the following packages for this specific kernel:
+    linux-tools-6.12.73-g6b2d05eda916
+    linux-cloud-tools-6.12.73-g6b2d05eda916
+
+  You may also want to install one of the following packages to keep up to date:
+    linux-tools-g6b2d05eda916
+    linux-cloud-tools-g6b2d05eda916

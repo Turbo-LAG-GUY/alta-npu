@@ -1,0 +1,13 @@
+/* Runtime overlay: a counting-only CPU PMU node (no interrupts). Applied by alta_cpu_pmu.ko. */
+/dts-v1/;
+/plugin/;
+/ {
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			alta-cpu-pmu {
+				compatible = "arm,armv8-pmuv3";
+			};
+		};
+	};
+};

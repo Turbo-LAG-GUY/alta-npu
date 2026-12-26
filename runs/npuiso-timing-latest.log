@@ -1,0 +1,12 @@
+NPUISO-T0-warmup-B     8.17 ms  match=true rc=0 warnings=0  trimmed to 980 KiB the NPU maps its own reservation (dma-buf) trimmed to 4 KiB the NPU maps its own reservation (dma-buf) 
+NPUISO-T1-A-e10bd44a   8.03 ms  match=true rc=0 warnings=0  trimmed to 980 KiB 
+NPUISO-T2-B-45cefc27   8.14 ms  match=true rc=0 warnings=0  trimmed to 980 KiB the NPU maps its own reservation (dma-buf) trimmed to 4 KiB the NPU maps its own reservation (dma-buf) 
+NPUISO-T3-B-45cefc27   8.1 ms  match=true rc=0 warnings=0  trimmed to 980 KiB the NPU maps its own reservation (dma-buf) trimmed to 4 KiB the NPU maps its own reservation (dma-buf) 
+NPUISO-T4-A-e10bd44a   7.89 ms  match=true rc=0 warnings=0  trimmed to 980 KiB 
+NPUISO-T5-A-e10bd44a   8.04 ms  match=true rc=0 warnings=0  trimmed to 980 KiB 
+NPUISO-T6-B-45cefc27   8.1 ms  match=true rc=0 warnings=0  trimmed to 980 KiB the NPU maps its own reservation (dma-buf) trimmed to 4 KiB the NPU maps its own reservation (dma-buf) 
+NPUISO-T7-B-45cefc27   8.04 ms  match=true rc=0 warnings=0  trimmed to 980 KiB the NPU maps its own reservation (dma-buf) trimmed to 4 KiB the NPU maps its own reservation (dma-buf) 
+NPUISO-T8-A-e10bd44a   8.25 ms  match=true rc=0 warnings=0  trimmed to 980 KiB 
+-A-: mean 8.05 ms over 4 jobs (8.03 7.89 8.04 8.25)
+-B-: mean 8.10 ms over 4 jobs (8.14 8.1 8.1 8.04)
+EXIT=0

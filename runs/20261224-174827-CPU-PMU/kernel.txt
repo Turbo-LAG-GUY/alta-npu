@@ -1,0 +1,3 @@
+Dec 24 17:48:27 jordan-aml-a311d-cc kernel: armv8-pmu alta-cpu-pmu: hw perfevents: no irqs for PMU, sampling events not supported
+Dec 24 17:48:27 jordan-aml-a311d-cc kernel: hw perfevents: enabled with armv8_pmuv3 PMU driver, 7 (0,8000003f) counters available
+Dec 24 17:48:27 jordan-aml-a311d-cc kernel: alta_cpu_pmu: added /alta-cpu-pmu (overlay changeset 1); look for 'hw perfevents' lines next

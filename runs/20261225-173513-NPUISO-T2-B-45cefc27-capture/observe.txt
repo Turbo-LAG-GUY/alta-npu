@@ -1,0 +1,21 @@
+# npu-observe start 2026-12-25T17:35:13-05:00 duration=300s interval=1s
+17:35:13 up=450.90 npu=active active_ms=439622 npu_irqs=402 cma_free_kb=640 memavail_mb=2214 temps_c=cpu:42,ddr:46
+17:35:14 up=452.02 npu=active active_ms=440740 npu_irqs=402 cma_free_kb=712 memavail_mb=2208 temps_c=cpu:40,ddr:43
+17:35:16 up=453.09 npu=active active_ms=441816 npu_irqs=402 cma_free_kb=712 memavail_mb=2205 temps_c=cpu:40,ddr:43
+17:35:17 up=454.20 npu=active active_ms=442925 npu_irqs=402 cma_free_kb=712 memavail_mb=2198 temps_c=cpu:42,ddr:44
+17:35:18 up=455.28 npu=active active_ms=444002 npu_irqs=402 cma_free_kb=748 memavail_mb=2216 temps_c=cpu:44,ddr:46
+17:35:19 up=456.37 npu=active active_ms=445092 npu_irqs=402 cma_free_kb=748 memavail_mb=2213 temps_c=cpu:45,ddr:48
+17:35:20 up=457.46 npu=active active_ms=446185 npu_irqs=402 cma_free_kb=1064 memavail_mb=2207 temps_c=cpu:44,ddr:48
+17:35:21 up=458.56 npu=active active_ms=447289 npu_irqs=402 cma_free_kb=464 memavail_mb=2150 temps_c=cpu:45,ddr:48
+17:35:22 up=459.65 npu=active active_ms=448375 npu_irqs=481 cma_free_kb=524 memavail_mb=2145 temps_c=cpu:43,ddr:45
+17:35:23 up=460.76 npu=active active_ms=449482 npu_irqs=577 cma_free_kb=524 memavail_mb=2141 temps_c=cpu:43,ddr:46
+17:35:24 up=461.87 npu=active active_ms=450592 npu_irqs=603 cma_free_kb=1120 memavail_mb=2212 temps_c=cpu:43,ddr:46
+17:35:25 up=462.96 npu=active active_ms=451684 npu_irqs=603 cma_free_kb=1120 memavail_mb=2193 temps_c=cpu:44,ddr:47
+17:35:27 up=464.10 npu=active active_ms=452831 npu_irqs=603 cma_free_kb=1120 memavail_mb=2199 temps_c=cpu:43,ddr:46
+17:35:28 up=465.31 npu=active active_ms=454030 npu_irqs=603 cma_free_kb=1120 memavail_mb=2199 temps_c=cpu:40,ddr:44
+17:35:29 up=466.39 npu=active active_ms=455120 npu_irqs=603 cma_free_kb=1120 memavail_mb=2192 temps_c=cpu:41,ddr:44
+17:35:30 up=467.52 npu=active active_ms=456247 npu_irqs=603 cma_free_kb=1120 memavail_mb=2188 temps_c=cpu:40,ddr:44
+17:35:31 up=468.65 npu=active active_ms=457373 npu_irqs=603 cma_free_kb=1120 memavail_mb=2212 temps_c=cpu:41,ddr:44
+17:35:32 up=469.76 npu=active active_ms=458484 npu_irqs=603 cma_free_kb=1120 memavail_mb=2211 temps_c=cpu:40,ddr:43
+17:35:33 up=470.84 npu=active active_ms=459569 npu_irqs=603 cma_free_kb=1160 memavail_mb=2212 temps_c=cpu:40,ddr:43
+17:35:34 up=471.91 npu=active active_ms=460638 npu_irqs=603 cma_free_kb=844 memavail_mb=2207 temps_c=cpu:40,ddr:44

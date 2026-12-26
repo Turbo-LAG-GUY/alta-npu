@@ -1,0 +1,4 @@
+npu: /home/jordan/Documents/AI_Projects/npu-upscale/models/hist2_n16_planar_960x540.tflite through /home/jordan/Documents/AI_Projects/mesa-strips/build/src/gallium/targets/teflon/libteflon.so.0ca1ad78-npuiso; ETNA_ML_AXI_SRAM=all ETNA_ML_STRIPS=auto ETNA_ML_STRIPS_COLUMNS=(unset) ETNA_ML_AXI_SRAM_KIB=(unset); pipeline 1
+worker ready
+worker frames=11520 median_ms=15.89 p95_ms=24.63 max_ms=46.70
+worker parts (median ms): set 1.51 invoke 12.86 out 0.95 idle 8.68; pipeline 1: 24.7 frames/s from first request to last reply (40.51 ms per frame); own major page faults 3

@@ -1,0 +1,49 @@
+{
+ "delegate": "/home/jordan/Documents/AI_Projects/mesa-axi-sram/build/src/gallium/targets/teflon/libteflon.so.45cefc27-npuiso",
+ "model": "/home/jordan/Documents/AI_Projects/mesa-axi-sram/mobilenet_v1_1.0_224_quant.tflite",
+ "etna_ml_shader": null,
+ "setup_ms": 1235.4,
+ "invoke_ms": [
+  8.68,
+  10.82,
+  12.4,
+  9.38,
+  8.35,
+  7.44,
+  7.38,
+  8.84,
+  8.21,
+  7.35,
+  7.22,
+  9.0,
+  8.71,
+  7.67,
+  7.68,
+  7.62,
+  8.32,
+  8.76,
+  7.77,
+  7.84
+ ],
+ "invoke_ms_median": 8.27,
+ "invoke_ms_median_after_first": 8.21,
+ "all_invokes_identical": true,
+ "max_diff_vs_first": 0,
+ "diff_vs_cpu_max": 4,
+ "diff_vs_cpu_mean_worst": 0.012,
+ "bytes_differing_from_saved": null,
+ "tolerance": 0,
+ "cpu_mean_limit": 2.0,
+ "bytes_beyond_tolerance": null,
+ "match": true
+}
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved up to the CPU/GPU allocations, up to 960 KiB (free below the CPU/GPU allocations: 960 KiB)
+etnaviv/ml: AXI SRAM: NPU reservation trimmed to 784 KiB, the rest is free for the CPU/GPU
+etnaviv/ml: AXI SRAM: the NPU maps its own reservation (dma-buf), 784 KiB
+etnaviv/ml: AXI SRAM: placed 27 of 29 intermediate tensors, using 784 of 960 KiB (1 partition outputs kept in RAM)
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved up to the CPU/GPU allocations, up to 960 KiB (free below the CPU/GPU allocations: 960 KiB)
+etnaviv/ml: AXI SRAM: NPU reservation trimmed to 4 KiB, the rest is free for the CPU/GPU
+etnaviv/ml: AXI SRAM: the NPU maps its own reservation (dma-buf), 4 KiB
+etnaviv/ml: AXI SRAM: placed 1 of 1 intermediate tensors, using 4 of 960 KiB (1 partition outputs kept in RAM)
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+npu-run: rc=0 record=/home/jordan/alta-npu/runs/20261225-170654-NPUISO-I2-kit-held64

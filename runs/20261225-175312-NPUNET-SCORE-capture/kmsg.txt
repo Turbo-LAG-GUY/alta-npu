@@ -1,0 +1,17 @@
+# kmsg-catch start 2026-12-25T17:53:13-0500 uptime=1530.18
+[ 1614.867165] <6> Purging 8830976 bytes
+[ 1614.869994] <6> Purging 9117696 bytes
+[ 1614.870778] <6> Purging 2678784 bytes
+[ 1614.871443] <6> Purging 2678784 bytes
+[ 1636.792420] <6> Purging 3059712 bytes
+[ 1636.792737] <6> Purging 692224 bytes
+[ 1636.795014] <6> Purging 8753152 bytes
+[ 1636.795370] <6> Purging 1040384 bytes
+[ 1666.543659] <6> Purging 2351104 bytes
+[ 1695.552806] <6> Purging 540672 bytes
+[ 1696.499096] <6> Purging 8626176 bytes
+[ 1721.120704] <6> Purging 2351104 bytes
+[ 1721.820496] <6> Purging 548864 bytes
+[ 1722.515384] <6> Purging 8835072 bytes
+[ 1999.693243] <6> Adding 524284k swap on /var/lib/mirrored-swap/emmc-01.swap.  Priority:129 extents:1 across:524284k SS
+# kmsg-catch end uptime=2026.23

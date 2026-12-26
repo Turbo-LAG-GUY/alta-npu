@@ -79,7 +79,10 @@ NEW_ENGINE_NPU_PROVEN = True    # d56b97d3: zero-readout-ladder 9/9 on the NPU 2
 # long chat take longer (the CPU attention over the history: ~2 s per 256 tokens at 700 cached, ~12 s at 3,000),
 # whatever the cache format.
 KVQ_ENGINE = AI + "/npu-llm/bin/jb_prefill-1b4c3b81"              # CPU backend
-KVQ_SRAM_ENGINE = AI + "/npu-llm/bin/jb_prefill-sram-1b4c3b81"    # NPU backend (build-prefill-sram.sh JB_SRC / JB_OUT)
+KVQ_SRAM_ENGINE = AI + "/npu-llm/bin/jb_prefill-sram-1b4c3b81-npuiso"    # NPU backend (build-prefill-sram.sh JB_SRC / JB_OUT)
+# -npuiso (2026-12-25, Jordan): the same engines built from the NPU-isolation mesa-llm tree (the NPU maps only the
+# engine's own AXI SRAM reservation); prompt logits byte-identical to the old builds on the NPU
+# (research/npu-sram-isolation/llm-logit-check.sh). Old builds: drop "-npuiso" here and below (engine.py.pre-npuiso)
 KVQ_ENV = ["JB_KVQ=1"]
 # NPU backend: the compressed modes were CPU-only until an NPU check passed (as NEW_ENGINE_NPU_PROVEN for the engines).
 # kvq-ladder.sh 5/5 PASS 2026-12-10; turned on by Jordan the same day.
@@ -196,7 +199,7 @@ def start(model, backend, ctx=None):
     plog = probe and PROBE_LOG and model == "SmolLM2 1.7B" and os.access(PROBE_LOG_ENGINE, os.X_OK)
     executable = (PROBE_LOG_ENGINE if plog else PROBE_ENGINE if probe else ENGINE) if new else ENGINE_PROVEN
     if backend == "npu" and new:
-        sram_engine = AI + "/npu-llm/bin/jb_prefill-sram"
+        sram_engine = AI + "/npu-llm/bin/jb_prefill-sram-npuiso"
         if os.access(sram_engine, os.X_OK):
             executable = sram_engine
     if kvq:                                                          # 1b4c3b81 = 52818d8e + JB_KVQ: every flag below

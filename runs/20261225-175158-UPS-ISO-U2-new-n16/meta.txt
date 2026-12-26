@@ -1,0 +1,16 @@
+label: UPS-ISO-U2-new-n16
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python -I /home/jordan/Documents/AI_Projects/npu-upscale/npu_detail_test.py -m /home/jordan/Documents/AI_Projects/npu-upscale/models/hist2_n16_planar_960x540.tflite -r /home/jordan/Documents/AI_Projects/npu-upscale/models/hist2_n16_planar_reference_960x540.npz -e /home/jordan/Documents/AI_Projects/mesa-strips/build/src/gallium/targets/teflon/libteflon.so.0ca1ad78-npuiso -n 20 --save /home/jordan/Documents/AI_Projects/npu-upscale/compare/ladder-npuiso-20261225-175130/UPS-ISO-U2-new-n16.npy
+cwd: /home/jordan/alta-npu
+start: 2026-12-25T17:51:58-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 2203
+deadline_s: 300
+journal_cursor: s=c2f97dc895314120839eb938d8afda7d;i=317abf;b=99903f1a34da4ddcb840b49bf914274d;m=2cfff761;t=6637d021ec815;x=1643ea4cea460156
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=416 pool_allocs=26 npu_claims=0 npu_reserved_kib=0
+ETNA_ML_AXI_SRAM=all
+ETNA_ML_STRIPS=auto
+end: 2026-12-25T17:52:01-05:00  rc: 0  wall_s: 3
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=176 pool_allocs=11 npu_claims=0 npu_reserved_kib=0

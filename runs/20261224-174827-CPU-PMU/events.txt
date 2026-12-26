@@ -1,0 +1,26 @@
+pmu: /sys/bus/event_source/devices/armv8_pmuv3 (type 10, cpus 0-5)
+br_immed_retired
+br_mis_pred
+br_pred
+br_return_retired
+bus_access
+bus_cycles
+cid_write_retired
+cpu_cycles
+exc_return
+exc_taken
+inst_retired
+inst_spec
+l1d_cache
+l1d_cache_refill
+l1d_cache_wb
+l1d_tlb_refill
+l1i_cache
+l1i_cache_refill
+l1i_tlb_refill
+l2d_cache
+l2d_cache_refill
+l2d_cache_wb
+mem_access
+pc_write_retired
+ttbr_write_retired

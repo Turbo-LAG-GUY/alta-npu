@@ -1,0 +1,56 @@
+## 12857
+5891.85,msec,task-clock:u,5891851618,100.00,0.295,CPUs utilized
+6400201909,,cycles:u,5891851618,100.00,1.086,GHz
+5669937001,,instructions:u,5891851618,100.00,0.89,insn per cycle
+4943478,,armv8_pmuv3/l1d_tlb_refill/u,5891851618,100.00,839.036,K/sec
+2941263,,armv8_pmuv3/l1i_tlb_refill/u,5891851618,100.00,499.209,K/sec
+63393335,,armv8_pmuv3/l2d_cache_refill/u,5891851618,100.00,10.759,M/sec
+174124390,,armv8_pmuv3/l2d_cache/u,5891851618,100.00,29.553,M/sec
+## 13166
+1057.57,msec,task-clock:u,1057567492,100.00,0.053,CPUs utilized
+843865952,,cycles:u,1057567492,100.00,0.798,GHz
+526140486,,instructions:u,1057567492,100.00,0.62,insn per cycle
+5972818,,armv8_pmuv3/l1d_tlb_refill/u,1057567492,100.00,5.648,M/sec
+8699607,,armv8_pmuv3/l1i_tlb_refill/u,1057567492,100.00,8.226,M/sec
+2115161,,armv8_pmuv3/l2d_cache_refill/u,1057567492,100.00,2.000,M/sec
+36740041,,armv8_pmuv3/l2d_cache/u,1057567492,100.00,34.740,M/sec
+## 13128
+321.48,msec,task-clock:u,321483202,100.00,0.016,CPUs utilized
+216107326,,cycles:u,321483202,100.00,0.672,GHz
+128072928,,instructions:u,321483202,100.00,0.59,insn per cycle
+1599306,,armv8_pmuv3/l1d_tlb_refill/u,321483202,100.00,4.975,M/sec
+1913234,,armv8_pmuv3/l1i_tlb_refill/u,321483202,100.00,5.951,M/sec
+1181015,,armv8_pmuv3/l2d_cache_refill/u,321483202,100.00,3.674,M/sec
+10307481,,armv8_pmuv3/l2d_cache/u,321483202,100.00,32.062,M/sec
+## 13223
+225.08,msec,task-clock:u,225075621,100.00,0.011,CPUs utilized
+128161067,,cycles:u,225075621,100.00,0.569,GHz
+67862970,,instructions:u,225075621,100.00,0.53,insn per cycle
+1014949,,armv8_pmuv3/l1d_tlb_refill/u,225075621,100.00,4.509,M/sec
+1244835,,armv8_pmuv3/l1i_tlb_refill/u,225075621,100.00,5.531,M/sec
+584375,,armv8_pmuv3/l2d_cache_refill/u,225075621,100.00,2.596,M/sec
+6221456,,armv8_pmuv3/l2d_cache/u,225075621,100.00,27.642,M/sec
+## 13195
+242.13,msec,task-clock:u,242126460,100.00,0.012,CPUs utilized
+178244986,,cycles:u,242126460,100.00,0.736,GHz
+70703085,,instructions:u,242126460,100.00,0.40,insn per cycle
+334719,,armv8_pmuv3/l1d_tlb_refill/u,242126460,100.00,1.382,M/sec
+446870,,armv8_pmuv3/l1i_tlb_refill/u,242126460,100.00,1.846,M/sec
+651290,,armv8_pmuv3/l2d_cache_refill/u,242126460,100.00,2.690,M/sec
+5306091,,armv8_pmuv3/l2d_cache/u,242126460,100.00,21.915,M/sec
+## 55912
+155.66,msec,task-clock:u,155656417,100.00,0.008,CPUs utilized
+80873589,,cycles:u,155656417,100.00,0.520,GHz
+51392748,,instructions:u,155656417,100.00,0.64,insn per cycle
+177792,,armv8_pmuv3/l1d_tlb_refill/u,155656417,100.00,1.142,M/sec
+196463,,armv8_pmuv3/l1i_tlb_refill/u,155656417,100.00,1.262,M/sec
+567284,,armv8_pmuv3/l2d_cache_refill/u,155656417,100.00,3.644,M/sec
+2392895,,armv8_pmuv3/l2d_cache/u,155656417,100.00,15.373,M/sec
+## 13753
+183.09,msec,task-clock:u,183088748,100.00,0.009,CPUs utilized
+144997968,,cycles:u,183088748,100.00,0.792,GHz
+87024686,,instructions:u,183088748,100.00,0.60,insn per cycle
+627280,,armv8_pmuv3/l1d_tlb_refill/u,183088748,100.00,3.426,M/sec
+681737,,armv8_pmuv3/l1i_tlb_refill/u,183088748,100.00,3.724,M/sec
+1039754,,armv8_pmuv3/l2d_cache_refill/u,183088748,100.00,5.679,M/sec
+5985855,,armv8_pmuv3/l2d_cache/u,183088748,100.00,32.694,M/sec

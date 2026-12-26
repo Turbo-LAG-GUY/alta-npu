@@ -1,0 +1,155 @@
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+@@ -1082,6 +1082,13 @@
+ };
+ #define ALTA_SRAM_IOC_NPU_RESERVE _IOWR(0xA5, 0x05, struct alta_sram_npu_reserve)
+ 
++/* alta_sram v5 (NPU isolation): EXPORT on a reservation or claim file gives a dma-buf of [0, granted). */
++struct alta_sram_export {
++   uint32_t flags;
++   int32_t fd;
++};
++#define ALTA_SRAM_IOC_EXPORT _IOWR(0xA5, 0x02, struct alta_sram_export)
++
+ /* Default to the board's protected floor. Explicit legacy settings keep their existing behavior. */
+ static bool
+ axi_sram_floor_only(void)
+@@ -1182,16 +1189,44 @@
+               (unsigned)(r.granted / 1024));
+ }
+ 
++/*
++ * alta: alta_sram v5 (NPU isolation, ~/alta-npu/research/npu-sram-isolation): the NPU maps only the reservation this
++ * subgraph holds. Its file exports [0, granted) as a dma-buf, and the BO is that dma-buf, starting at SRAM offset 0,
++ * so the planned tensor offsets stay as they are. The dma-buf keeps the range reserved for as long as the BO lives.
++ * A v4 kernel can't export a reservation (ENOENT): then the old whole-SRAM BO (etnaviv axi_sram=1) is the fallback.
++ */
++static struct etna_bo *
++axi_sram_import_reservation(struct etna_screen *screen, int fd, unsigned top)
++{
++   struct alta_sram_export e = { .flags = O_RDWR | O_CLOEXEC };
++
++   if (fd < 0 || ioctl(fd, ALTA_SRAM_IOC_EXPORT, &e))
++      return NULL;
++   struct etna_bo *bo = etna_bo_from_dmabuf(screen->dev, e.fd);
++   close(e.fd); /* the BO holds the dma-buf now */
++   if (bo && etna_bo_size(bo) < top) {
++      etna_bo_del(bo);
++      bo = NULL;
++   }
++   return bo;
++}
++
+ static struct pipe_resource *
+-create_axi_sram_resource(struct etna_ml_subgraph *subgraph)
++create_axi_sram_resource(struct etna_ml_subgraph *subgraph, int fd, unsigned top)
+ {
+    struct etna_screen *screen = subgraph->screen;
+-   struct etna_bo *bo = etna_bo_new(screen->dev, AXI_SRAM_SIZE,
+-                                    DRM_ETNA_GEM_CACHE_WC | DRM_ETNA_GEM_ALTA_AXI_SRAM);
++   const char *how = "its own reservation (dma-buf)";
++   struct etna_bo *bo = axi_sram_import_reservation(screen, fd, top);
++
++   if (!bo) {
++      bo = etna_bo_new(screen->dev, AXI_SRAM_SIZE, DRM_ETNA_GEM_CACHE_WC | DRM_ETNA_GEM_ALTA_AXI_SRAM);
++      how = "the whole SRAM (legacy etnaviv buffer)";
++   }
+    if (!bo)
+       return NULL;
+ 
+-   struct pipe_resource *res = pipe_buffer_create(&screen->base, 0, PIPE_USAGE_DEFAULT, AXI_SRAM_SIZE);
++   unsigned size = etna_bo_size(bo);
++   struct pipe_resource *res = pipe_buffer_create(&screen->base, 0, PIPE_USAGE_DEFAULT, size);
+    if (!res) {
+       etna_bo_del(bo);
+       return NULL;
+@@ -1199,11 +1234,36 @@
+    struct etna_buffer_resource *buffer = etna_buffer_resource(res);
+    etna_bo_del(buffer->bo);
+    buffer->bo = bo;
++   fprintf(stderr, "etnaviv/ml: AXI SRAM: the NPU maps %s, %u KiB\n", how, size / 1024);
+ 
+    return res;
+ }
+ 
+ /*
++ * alta: before the buffer is made, hold a reservation of exactly [0, top): trim a bigger one, or take one (in the NPU
++ * share, [0, floor) is always grantable). A v3 claim already covers the whole SRAM.
++ */
++static void
++axi_sram_hold(struct etna_ml_subgraph *subgraph, unsigned top)
++{
++   if (subgraph->axi_sram_claim_fd1) {
++      if (subgraph->axi_sram_reserved)
++         axi_sram_trim_reservation(subgraph, top);
++      return;
++   }
++   struct alta_sram_npu_reserve r = { .want = top };
++   int fd = open("/dev/alta-sram", O_RDWR | O_CLOEXEC);
++   if (fd < 0)
++      return;
++   if (ioctl(fd, ALTA_SRAM_IOC_NPU_RESERVE, &r) == 0 && r.granted >= top) {
++      subgraph->axi_sram_claim_fd1 = fd + 1;
++      subgraph->axi_sram_reserved = true;
++   } else {
++      close(fd);
++   }
++}
++
++/*
+  * alta: automatic within the reserved floor. Moves intermediate
+  * tensors into the NPU's AXI SRAM, so they stop going through DDR. Graph inputs
+  * and outputs stay in RAM because the CPU touches them, and aliased tensors stay
+@@ -1313,41 +1373,31 @@
+    unsigned capacity = n ? axi_sram_capacity(subgraph) : 0;
+    bool kept = false;
+    unsigned placed = axi_sram_assign(items, n, capacity, max_placed);
+-   struct pipe_resource *sram = placed ? create_axi_sram_resource(subgraph) : NULL;
++   unsigned top = 0;
+ 
+-   if (sram) {
+-      unsigned top = 0;
++   for (unsigned k = 0; k < n; k++)
++      if (items[k].offset >= 0)
++         top = MAX2(top, items[k].offset + items[k].size);
++   if (placed)
++      axi_sram_hold(subgraph, top);
++   struct pipe_resource *sram =
++      placed ? create_axi_sram_resource(subgraph, subgraph->axi_sram_claim_fd1 - 1, top) : NULL;
+ 
++   if (sram) {
+       for (unsigned k = 0; k < n; k++) {
+          if (items[k].offset < 0)
+             continue;
+          struct etna_ml_tensor *tensor = tensors[item_tensor[k]];
+          pipe_resource_reference(&tensor->resource, sram);
+          tensor->offset = items[k].offset;
+-         top = MAX2(top, items[k].offset + items[k].size);
+       }
+       subgraph->axi_sram = sram;
+       subgraph->axi_sram_words = words;
+       pipe_resource_reference(&sram, NULL); /* the tensors hold references now */
+-      kept = top > subgraph->axi_sram_share;
+-      if (axi_sram_floor_only()) {
+-         /* Report the planned footprint while the graph lives. Its underlying floor
+-          * is protected even when the reporting node is inaccessible. */
+-         struct alta_sram_npu_reserve r = { .want = top };
+-         int fd = open("/dev/alta-sram", O_RDWR | O_CLOEXEC);
+-         if (fd >= 0) {
+-            if (ioctl(fd, ALTA_SRAM_IOC_NPU_RESERVE, &r) == 0) {
+-               subgraph->axi_sram_claim_fd1 = fd + 1;
+-               kept = true;
+-            } else {
+-               close(fd);
+-            }
+-         }
+-      }
++      /* floor-only: keep the reservation while the graph lives, as before (it reports the footprint) */
++      kept = top > subgraph->axi_sram_share || axi_sram_floor_only();
+       fprintf(stderr, "etnaviv/ml: AXI SRAM: placed %u of %u intermediate tensors, using %u of %u KiB"
+               " (%u partition outputs kept in RAM)\n", placed, n, top / 1024, capacity / 1024, external);
+-      if (kept && !axi_sram_floor_only())
+-         axi_sram_trim_reservation(subgraph, top);
+    } else if (placed) {
+       fprintf(stderr, "etnaviv/ml: AXI SRAM not available (is /sys/module/etnaviv/parameters/axi_sram 1?), using RAM\n");
+    }

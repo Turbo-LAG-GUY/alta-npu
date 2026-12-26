@@ -1,0 +1,9 @@
+20 s per process, user-space counts. Bounds are upper limits (every TLB refill a cold walk, every L2 refill serial).
+process           cpu%  wake/s   IPC TLBref/kI L2ref/wake L2miss%  idea1 idle/load  idea3 idle/load
+gnome-shell       29.5      90  0.89      1.39      35376    36.4    15.4%/  114%    97.9%/  538%
+sram_status        5.3       4  0.62     27.89      23502     5.8   159.5%/ 1179%    18.2%/  100%
+gpu_status         1.6       3  0.59     27.43      19049    11.5   125.7%/  929%    33.4%/  184%
+npu_status         1.1       2  0.53     33.30      15378     9.4   115.5%/  853%    23.6%/  130%
+fpga_status        1.2       1  0.40     11.05      59208    12.3    37.1%/  274%    24.5%/  134%
+fpgarec            0.8      17  0.64      7.28       1644    23.7    27.6%/  204%    33.2%/  182%
+ding-gjs           0.9       6  0.60     15.04       8252    17.4    82.2%/  608%    51.7%/  284%

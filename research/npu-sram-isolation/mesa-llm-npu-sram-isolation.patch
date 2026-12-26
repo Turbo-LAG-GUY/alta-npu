@@ -1,0 +1,118 @@
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+@@ -6,6 +6,8 @@
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <unistd.h>
++#include <fcntl.h>
++#include <sys/ioctl.h>
+ #include "pipe/p_state.h"
+ #include <sys/time.h>
+ 
+@@ -1101,16 +1103,57 @@
+ /* The batch's leading zeroes, close_batch() and some slack. */
+ #define AXI_SRAM_BATCH_WORDS 64
+ 
++/* research/axi-sram-cpu/module/alta_sram_uapi.h */
++struct alta_sram_npu_reserve {
++   uint64_t want, granted, floor, avail;
++};
++#define ALTA_SRAM_IOC_NPU_RESERVE _IOWR(0xA5, 0x05, struct alta_sram_npu_reserve)
++
++/* alta_sram v5 (NPU isolation): EXPORT on a reservation or claim file gives a dma-buf of [0, granted). */
++struct alta_sram_export {
++   uint32_t flags;
++   int32_t fd;
++};
++#define ALTA_SRAM_IOC_EXPORT _IOWR(0xA5, 0x02, struct alta_sram_export)
++
++/*
++ * alta: alta_sram v5 (NPU isolation, ~/alta-npu/research/npu-sram-isolation): the NPU maps only the reservation this
++ * subgraph holds. Its file exports [0, granted) as a dma-buf, and the BO is that dma-buf, starting at SRAM offset 0,
++ * so the planned tensor offsets stay as they are. The dma-buf keeps the range reserved for as long as the BO lives.
++ * A v4 kernel can't export a reservation (ENOENT): then the old whole-SRAM BO (etnaviv axi_sram=1) is the fallback.
++ */
++static struct etna_bo *
++axi_sram_import_reservation(struct etna_screen *screen, int fd, unsigned top)
++{
++   struct alta_sram_export e = { .flags = O_RDWR | O_CLOEXEC };
++
++   if (fd < 0 || ioctl(fd, ALTA_SRAM_IOC_EXPORT, &e))
++      return NULL;
++   struct etna_bo *bo = etna_bo_from_dmabuf(screen->dev, e.fd);
++   close(e.fd); /* the BO holds the dma-buf now */
++   if (bo && etna_bo_size(bo) < top) {
++      etna_bo_del(bo);
++      bo = NULL;
++   }
++   return bo;
++}
++
+ static struct pipe_resource *
+-create_axi_sram_resource(struct etna_ml_subgraph *subgraph)
++create_axi_sram_resource(struct etna_ml_subgraph *subgraph, int fd, unsigned top)
+ {
+    struct etna_screen *screen = subgraph->screen;
+-   struct etna_bo *bo = etna_bo_new(screen->dev, AXI_SRAM_SIZE,
+-                                    DRM_ETNA_GEM_CACHE_WC | DRM_ETNA_GEM_ALTA_AXI_SRAM);
++   const char *how = "its own reservation (dma-buf)";
++   struct etna_bo *bo = axi_sram_import_reservation(screen, fd, top);
++
++   if (!bo) {
++      bo = etna_bo_new(screen->dev, AXI_SRAM_SIZE, DRM_ETNA_GEM_CACHE_WC | DRM_ETNA_GEM_ALTA_AXI_SRAM);
++      how = "the whole SRAM (legacy etnaviv buffer)";
++   }
+    if (!bo)
+       return NULL;
+ 
+-   struct pipe_resource *res = pipe_buffer_create(&screen->base, 0, PIPE_USAGE_DEFAULT, AXI_SRAM_SIZE);
++   unsigned size = etna_bo_size(bo);
++   struct pipe_resource *res = pipe_buffer_create(&screen->base, 0, PIPE_USAGE_DEFAULT, size);
+    if (!res) {
+       etna_bo_del(bo);
+       return NULL;
+@@ -1118,6 +1161,7 @@
+    struct etna_buffer_resource *buffer = etna_buffer_resource(res);
+    etna_bo_del(buffer->bo);
+    buffer->bo = bo;
++   fprintf(stderr, "etnaviv/ml: AXI SRAM: the NPU maps %s, %u KiB\n", how, size / 1024);
+ 
+    return res;
+ }
+@@ -1219,18 +1263,32 @@
+    }
+ 
+    unsigned placed = axi_sram_assign(items, n, capacity, max_placed);
+-   struct pipe_resource *sram = placed ? create_axi_sram_resource(subgraph) : NULL;
++   unsigned top = 0;
+ 
+-   if (sram) {
+-      unsigned top = 0;
++   for (unsigned k = 0; k < n; k++)
++      if (items[k].offset >= 0)
++         top = MAX2(top, items[k].offset + items[k].size);
++   /* alta: reserve exactly [0, top) and let the NPU map only that (see create_axi_sram_resource). The BO's dma-buf
++    * keeps the range reserved; the file can go right away. */
++   int fd = placed ? open("/dev/alta-sram", O_RDWR | O_CLOEXEC) : -1;
++   if (fd >= 0) {
++      struct alta_sram_npu_reserve r = { .want = top };
++      if (ioctl(fd, ALTA_SRAM_IOC_NPU_RESERVE, &r) || r.granted < top) {
++         close(fd);
++         fd = -1;
++      }
++   }
++   struct pipe_resource *sram = placed ? create_axi_sram_resource(subgraph, fd, top) : NULL;
++   if (fd >= 0)
++      close(fd);
+ 
++   if (sram) {
+       for (unsigned k = 0; k < n; k++) {
+          if (items[k].offset < 0)
+             continue;
+          struct etna_ml_tensor *tensor = tensors[item_tensor[k]];
+          pipe_resource_reference(&tensor->resource, sram);
+          tensor->offset = items[k].offset;
+-         top = MAX2(top, items[k].offset + items[k].size);
+       }
+       subgraph->axi_sram = sram;
+       subgraph->axi_sram_words = words;

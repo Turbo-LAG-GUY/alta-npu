@@ -1,0 +1,4 @@
+etnaviv/ml: AXI SRAM: alta_sram loaded (NPU share 512 KiB, automatic split): reserved all it asked for, up to 1024 KiB (free below the CPU/GPU allocations: 1024 KiB)
+etnaviv/ml: strips: 3 operations at 960x540 (WxH) in 36 strips of 27 columns, 968 KiB of in-between tensors per strip, input channels-first, output channels-first
+etnaviv/ml: AXI SRAM: placed 72 of 72 intermediate tensors, using 1016 of 1024 KiB (1 partition outputs kept in RAM)
+etnaviv/ml: AXI SRAM: NPU reservation trimmed to 1016 KiB, the rest is free for the CPU/GPU

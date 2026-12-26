@@ -1,0 +1,5 @@
+schedutil rate_limit_us=75, 25 trials each, medians (p90)
+cpu0 A53  5 ms burst: after idle   5.13 ms (  9.21)  warm   5.00 ms  -> 1.03x, +0.13 ms; clock before burst 2016 MHz (median)
+cpu0 A53 30 ms burst: after idle  29.95 ms ( 31.89)  warm  29.81 ms  -> 1.00x, +0.13 ms; clock before burst 2016 MHz (median)
+cpu4 A73  5 ms burst: after idle   5.08 ms (  5.26)  warm   4.83 ms  -> 1.05x, +0.25 ms; clock before burst 1000 MHz (median)
+cpu4 A73 30 ms burst: after idle  29.38 ms ( 32.47)  warm  28.98 ms  -> 1.01x, +0.40 ms; clock before burst 1000 MHz (median)

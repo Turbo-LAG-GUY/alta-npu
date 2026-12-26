@@ -1,0 +1,7 @@
+# 2026-12-24T13:56:46-05:00 boot=1542dfae up=31987.16 load=3.11 2.40 2.01
+region 384 MiB, 98304 pages (last-level page tables 768 KiB), 1000000 steps, 5 rounds, medians in ns per access
+A53 cpu0 hogs 0  x  361.2  n  232.5  s  237.3 | cold PTE fetch C  257.4 ns (71.3% of x)  cached-PTE walk W <=  -9.5  [x 278-412 n 229-293 s 204-320]
+A53 cpu0 hogs 3  x 1291.3  n  932.8  s  864.5 | cold PTE fetch C  717.0 ns (55.5% of x)  cached-PTE walk W <= 136.5  [x 1153-1375 n 775-1130 s 836-1066]
+A73 cpu4 hogs 0  x  294.6  n  239.5  s  223.8 | cold PTE fetch C  110.1 ns (37.4% of x)  cached-PTE walk W <=  31.5  [x 276-341 n 214-271 s 206-373]
+A73 cpu4 hogs 3  x 1957.5  n 1090.7  s 1109.1 | cold PTE fetch C 1733.5 ns (88.6% of x)  cached-PTE walk W <= -36.8  [x 1467-2263 n 1031-1278 s 1040-1566]
+major faults during the measurements: 5 (must be 0, else swap disturbed the timings)
