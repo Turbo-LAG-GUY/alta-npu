@@ -1,0 +1,66 @@
+--- a/drivers/clk/meson/g12a.c	2026-12-26 01:56:50.600299947 -0500
++++ b/drivers/clk/meson/g12a.c	2026-12-26 01:56:50.673633163 -0500
+@@ -920,12 +920,26 @@
+ 	},
+ };
+ 
++/*
++ * alta: the CPU clock notifiers' settle waits (upstream: a fixed udelay(100) each). One CPU clock change runs through
++ * several of them (0.86 ms per change on the A53s, 1.5 ms on the A73s, measured 2026-12-26), at ~100 changes a second.
++ * Runtime-tunable for testing (g12a.cpu_clk_settle_us, root, 0-1000); the default keeps upstream's 100 us.
++ */
++static unsigned int alta_cpu_clk_settle_us = 100;
++module_param_named(cpu_clk_settle_us, alta_cpu_clk_settle_us, uint, 0644);
++MODULE_PARM_DESC(cpu_clk_settle_us, "alta: CPU clock notifier settle wait in us (default 100, capped at 1000)");
++
++static inline void alta_cpu_clk_settle(void)
++{
++	udelay(min(READ_ONCE(alta_cpu_clk_settle_us), 1000u));
++}
++
+ static int g12a_cpu_clk_mux_notifier_cb(struct notifier_block *nb,
+ 					unsigned long event, void *data)
+ {
+ 	if (event == POST_RATE_CHANGE || event == PRE_RATE_CHANGE) {
+ 		/* Wait for clock propagation before/after changing the mux */
+-		udelay(100);
++		alta_cpu_clk_settle();
+ 		return NOTIFY_OK;
+ 	}
+ 
+@@ -988,7 +1002,7 @@
+ 		 *                      \- xtal
+ 		 */
+ 
+-		udelay(100);
++		alta_cpu_clk_settle();
+ 
+ 		return NOTIFY_OK;
+ 
+@@ -1016,7 +1030,7 @@
+ 		 *			\- fclk_div3 or fclk_div2
+ 		 */
+ 
+-		udelay(100);
++		alta_cpu_clk_settle();
+ 
+ 		return NOTIFY_OK;
+ 
+@@ -1079,7 +1093,7 @@
+ 		 *                   \- xtal/fclk_div2/fclk_div3
+ 		 */
+ 
+-		udelay(100);
++		alta_cpu_clk_settle();
+ 
+ 		return NOTIFY_OK;
+ 
+@@ -1093,7 +1107,7 @@
+ 		clk_hw_set_parent(nb_data->cpu_clk,
+ 				  nb_data->sys_pll);
+ 
+-		udelay(100);
++		alta_cpu_clk_settle();
+ 
+ 		/* new path :
+ 		 * cpu_clk

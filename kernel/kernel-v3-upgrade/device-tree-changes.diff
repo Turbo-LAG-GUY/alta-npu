@@ -1,0 +1,25 @@
+346a347,350
+> 	alta-cpu-pmu {
+> 		compatible = "arm,armv8-pmuv3";
+> 	};
+> 
+384,390d387
+< 		bootargs = "BOOT_IMAGE=/boot/vmlinuz-6.12.73-g6b2d05eda916 root=UUID=a96d9cb4-f436-491a-ab83-929a1e3bca48 ro noquiet splash vt.handoff=7";
+< 		kaslr-seed = <0x00 0x00>;
+< 		linux,uefi-mmap-desc-size = <0x28>;
+< 		linux,uefi-mmap-desc-ver = <0x01>;
+< 		linux,uefi-mmap-size = <0x6b8>;
+< 		linux,uefi-mmap-start = <0x00 0xe2e75068>;
+< 		linux,uefi-system-table = <0x00 0xf2ebcb48>;
+461a459
+> 			dynamic-power-coefficient = <0x6e>;
+475a474
+> 			dynamic-power-coefficient = <0x6e>;
+489a489
+> 			dynamic-power-coefficient = <0x226>;
+503a504
+> 			dynamic-power-coefficient = <0x226>;
+517a519
+> 			dynamic-power-coefficient = <0x226>;
+531a534
+> 			dynamic-power-coefficient = <0x226>;

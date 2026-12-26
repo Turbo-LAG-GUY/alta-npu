@@ -1,0 +1,111 @@
+--- a/mm/filemap.c
++++ b/mm/filemap.c
+@@ -11,6 +11,7 @@
+  * the NFS filesystem used to do this differently, for example)
+  */
+ #include <linux/export.h>
++#include <linux/alta_filecache.h>
+ #include <linux/compiler.h>
+ #include <linux/dax.h>
+ #include <linux/fs.h>
+@@ -160,6 +161,7 @@
+ {
+ 	long nr;
+ 
++	alta_filecache_changed(folio);
+ 	VM_BUG_ON_FOLIO(folio_mapped(folio), folio);
+ 	if (!IS_ENABLED(CONFIG_DEBUG_VM) && unlikely(folio_mapped(folio))) {
+ 		pr_alert("BUG: Bad page cache in process %s  pfn:%05lx\n",
+@@ -823,6 +825,7 @@
+ 	VM_BUG_ON_FOLIO(new->mapping, new);
+ 
+ 	folio_get(new);
++	alta_filecache_changed(new);
+ 	new->mapping = mapping;
+ 	new->index = offset;
+ 
+@@ -869,6 +872,7 @@
+ 	nr = folio_nr_pages(folio);
+ 
+ 	gfp &= GFP_RECLAIM_MASK;
++	alta_filecache_changed(folio);	/* the pages may have had another life */
+ 	folio_ref_add(folio, nr);
+ 	folio->mapping = mapping;
+ 	folio->index = xas.xa_index;
+@@ -2706,7 +2710,12 @@
+ 			if (writably_mapped)
+ 				flush_dcache_folio(folio);
+ 
+-			copied = copy_folio_to_iter(folio, offset, bytes, iter);
++			if (static_branch_unlikely(&alta_filecache_active) &&
++			    !(iocb->ki_flags & (IOCB_NOWAIT | IOCB_NOIO | IOCB_DIRECT)) &&
++			    user_backed_iter(iter) && S_ISREG(inode->i_mode))
++				copied = alta_buffered_read(mapping, folio, offset, bytes, iter);
++			else
++				copied = copy_folio_to_iter(folio, offset, bytes, iter);
+ 
+ 			already_read += copied;
+ 			iocb->ki_pos += copied;
+@@ -4088,6 +4097,7 @@
+ 
+ 		copied = copy_folio_from_iter_atomic(folio, offset, bytes, i);
+ 		flush_dcache_folio(folio);
++		alta_filecache_changed(folio);	/* ext4 inline data is written without PG_dirty */
+ 
+ 		status = a_ops->write_end(file, mapping, pos, bytes, copied,
+ 						folio, fsdata);
+--- a/mm/page-writeback.c
++++ b/mm/page-writeback.c
+@@ -13,6 +13,7 @@
+  */
+ 
+ #include <linux/kernel.h>
++#include <linux/alta_filecache.h>
+ #include <linux/math64.h>
+ #include <linux/export.h>
+ #include <linux/spinlock.h>
+@@ -2791,6 +2792,7 @@
+ {
+ 	unsigned long flags;
+ 
++	alta_filecache_changed(folio);	/* clean -> dirty; PG_dirty is already set */
+ 	xa_lock_irqsave(&mapping->i_pages, flags);
+ 	if (folio->mapping) {	/* Race with truncate? */
+ 		WARN_ON_ONCE(warn && !folio_test_uptodate(folio));
+--- a/mm/truncate.c
++++ b/mm/truncate.c
+@@ -9,6 +9,7 @@
+  */
+ 
+ #include <linux/kernel.h>
++#include <linux/alta_filecache.h>
+ #include <linux/backing-dev.h>
+ #include <linux/dax.h>
+ #include <linux/gfp.h>
+@@ -243,6 +244,7 @@
+ 	 */
+ 	if (!mapping_inaccessible(folio->mapping))
+ 		folio_zero_range(folio, offset, length);
++	alta_filecache_changed(folio);	/* zeroed without becoming dirty */
+ 
+ 	if (folio_needs_release(folio))
+ 		folio_invalidate(folio, offset, length);
+--- a/mm/migrate.c
++++ b/mm/migrate.c
+@@ -14,6 +14,7 @@
+  */
+ 
+ #include <linux/migrate.h>
++#include <linux/alta_filecache.h>
+ #include <linux/export.h>
+ #include <linux/swap.h>
+ #include <linux/swapops.h>
+@@ -507,6 +508,8 @@
+ 	 * Now we know that no one else is looking at the folio:
+ 	 * no turning back from here.
+ 	 */
++	alta_filecache_changed(folio);
++	alta_filecache_changed(newfolio);
+ 	newfolio->index = folio->index;
+ 	newfolio->mapping = folio->mapping;
+ 	if (folio_test_anon(folio) && folio_test_large(folio))

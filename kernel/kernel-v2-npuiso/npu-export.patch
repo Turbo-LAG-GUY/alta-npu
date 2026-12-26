@@ -1,0 +1,211 @@
+--- a/alta_sram.c	2026-12-24 17:57:51.604016777 -0500
++++ b/alta_sram.c	2026-12-25 17:07:20.793995377 -0500
+@@ -86,12 +86,19 @@
+ static uint npu_reservations;
+ module_param(npu_reservations, uint, 0444);
+ MODULE_PARM_DESC(npu_reservations, "live NPU reservations and claims (read only)");
++static uint npu_exports;
++module_param(npu_exports, uint, 0444);
++MODULE_PARM_DESC(npu_exports, "live exported NPU ranges (dma-bufs of [0, reservation)); the file exists from v5 on");
+ 
+ static DECLARE_BITMAP(alta_map, ALTA_NG);	/* CPU/GPU granules in use */
+ static LIST_HEAD(alta_files);			/* open files of /dev/alta-sram */
+ static LIST_HEAD(alta_bufs);			/* live CPU/GPU allocations */
++static LIST_HEAD(alta_npu_bufs);		/* v5: exported NPU ranges, [0, size) each; not in alta_map */
+ static DEFINE_MUTEX(alta_lock);			/* all of the above + the counters */
+ 
++/* v5, internal (never from user space): an exported NPU range. It counts toward the NPU side's extent until freed. */
++#define ALTA_BUF_NPU 0x80000000u
++
+ struct alta_buf {
+ 	struct kref ref;
+ 	struct list_head link;
+@@ -112,12 +119,35 @@
+ 	char comm[TASK_COMM_LEN];
+ };
+ 
+-/* Under alta_lock: recompute the NPU side's extent after a reservation changed. */
++/* v5: freed space must not carry one user's data to the next (CPU/GPU <-> NPU programs). Plain stores, no DC ZVA. */
++static void alta_zero_phys(unsigned long phys, size_t size)
++{
++	void __iomem *va;
++
++	if (!size)
++		return;
++	va = ioremap_wc(phys, size);
++	if (!va) {
++		pr_warn("alta_sram: ioremap for zeroing freed space failed\n");
++		return;
++	}
++	memset_io(va, 0, size);
++	wmb();
++	iounmap(va);
++}
++
++/*
++ * Under alta_lock: recompute the NPU side's extent after a reservation changed. v5: when the extent shrinks, the space
++ * no NPU holder covers any more is zeroed, the floor [0, npu_kib) included: a CPU/GPU allocation must not see NPU
++ * data, and neither must the next NPU program. Only an NPU user without a reservation (a pre-v5 library on the old
++ * whole-SRAM etnaviv buffer) could lose data to this, and any reserving program already overwrites such a user.
++ */
+ static void alta_npu_update(void)
+ {
+ 	struct alta_file *af;
++	struct alta_buf *b;
+ 	u64 top = 0;
+-	uint n = 0;
++	uint n = 0, e = 0;
+ 
+ 	list_for_each_entry(af, &alta_files, link) {
+ 		if (af->npu_res) {
+@@ -125,8 +155,16 @@
+ 			n++;
+ 		}
+ 	}
++	/* v5: an exported range keeps its space for the NPU after its file trims, drops or closes the reservation */
++	list_for_each_entry(b, &alta_npu_bufs, link) {
++		top = max(top, (u64)b->size);
++		e++;
++	}
++	if (top < (u64)npu_reserved_kib << 10)
++		alta_zero_phys(ALTA_SRAM_PHYS + top, ((u64)npu_reserved_kib << 10) - top);
+ 	npu_reserved_kib = top >> 10;
+ 	npu_reservations = n;
++	npu_exports = e;
+ }
+ 
+ /* Under alta_lock: the highest start s >= floor_g with granules [s, s + n) free, or -1. */
+@@ -165,12 +203,28 @@
+ 	memunmap(va);
+ }
+ 
++
++/* v5: an exported NPU range is gone: the NPU side's extent may shrink (alta_npu_update zeroes what it gives up). */
++static void alta_npu_buf_free(struct alta_buf *buf)
++{
++	mutex_lock(&alta_lock);
++	list_del(&buf->link);
++	alta_npu_update();
++	mutex_unlock(&alta_lock);
++	kfree(buf);
++}
++
+ static void alta_buf_free(struct kref *ref)
+ {
+ 	struct alta_buf *buf = container_of(ref, struct alta_buf, ref);
+ 
++	if (buf->flags & ALTA_BUF_NPU) {
++		alta_npu_buf_free(buf);
++		return;
++	}
+ 	if (buf->flags & ALTA_SRAM_CACHED)
+ 		alta_flush_phys(buf->phys, buf->size);
++	alta_zero_phys(buf->phys, buf->size);	/* v5: still ours (bitmap set), so nobody else can see it yet */
+ 	mutex_lock(&alta_lock);
+ 	bitmap_clear(alta_map, (buf->phys - ALTA_SRAM_PHYS) / ALTA_G, buf->size / ALTA_G);
+ 	list_del(&buf->link);
+@@ -371,10 +425,41 @@
+ 	return 0;
+ }
+ 
++/*
++ * v5: a dma-buf of [0, npu_res) for an NPU program to import into etnaviv (DRM PRIME): the NPU then maps exactly its
++ * reservation, not the whole SRAM. The range counts toward the NPU side's extent until the last dma-buf, mapping and
++ * importer reference is gone, so CPU/GPU allocations and the file cache stay out of it even after the file trims,
++ * drops or closes its reservation. Several NPU programs share the bottom as before (one job at a time).
++ */
++static struct alta_buf *alta_npu_buf_new(struct alta_file *af)
++{
++	struct alta_buf *buf = kzalloc(sizeof(*buf), GFP_KERNEL);
++
++	if (!buf)
++		return ERR_PTR(-ENOMEM);
++	kref_init(&buf->ref);
++	buf->phys = ALTA_SRAM_PHYS;
++	buf->flags = ALTA_BUF_NPU;
++	buf->tgid = task_tgid_nr(current);
++	get_task_comm(buf->comm, current);
++	mutex_lock(&alta_lock);
++	buf->size = af->npu_res;
++	if (!buf->size) {
++		mutex_unlock(&alta_lock);
++		kfree(buf);
++		return ERR_PTR(-ENOENT);	/* nothing to export: no allocation, no reservation */
++	}
++	list_add_tail(&buf->link, &alta_npu_bufs);
++	alta_npu_update();
++	mutex_unlock(&alta_lock);
++	return buf;
++}
++
+ static long alta_ioc_export(struct alta_file *af, void __user *arg)
+ {
+ 	DEFINE_DMA_BUF_EXPORT_INFO(exp);
+ 	struct alta_sram_export e;
++	struct alta_buf *buf;
+ 	struct dma_buf *db;
+ 	int fd;
+ 
+@@ -382,16 +467,21 @@
+ 		return -EFAULT;
+ 	if (e.flags & ~(O_RDWR | O_CLOEXEC))
+ 		return -EINVAL;
+-	if (!af->buf)
+-		return -ENOENT;
++	if (af->buf) {
++		buf = af->buf;
++		kref_get(&buf->ref);
++	} else {
++		buf = alta_npu_buf_new(af);	/* v5: the file's NPU reservation or claim, [0, npu_res) */
++		if (IS_ERR(buf))
++			return PTR_ERR(buf);
++	}
+ 	exp.ops = &alta_dmabuf_ops;
+-	exp.size = af->buf->size;
++	exp.size = buf->size;
+ 	exp.flags = O_RDWR;
+-	exp.priv = af->buf;
+-	kref_get(&af->buf->ref);
++	exp.priv = buf;
+ 	db = dma_buf_export(&exp);
+ 	if (IS_ERR(db)) {
+-		alta_buf_put(af->buf);
++		alta_buf_put(buf);
+ 		return PTR_ERR(db);
+ 	}
+ 	fd = dma_buf_fd(db, e.flags & O_CLOEXEC);
+@@ -551,6 +641,13 @@
+ 		len += sysfs_emit_at(out, len, "npu %d %s 0 %llu %s\n", af->tgid, af->comm, af->npu_res >> 10,
+ 				     af->npu_claim ? "claim" : "reserve");
+ 	}
++	list_for_each_entry(b, &alta_npu_bufs, link) {
++		if (len > PAGE_SIZE - 96) {
++			more++;
++			continue;
++		}
++		len += sysfs_emit_at(out, len, "npu %d %s 0 %zu export\n", b->tgid, b->comm, b->size >> 10);
++	}
+ 	list_for_each_entry(b, &alta_bufs, link) {
+ 		if (len > PAGE_SIZE - 96) {
+ 			more++;
+@@ -614,6 +711,11 @@
+ 		return -EINVAL;
+ 	if (!request_mem_region(ALTA_SRAM_PHYS, ALTA_SRAM_SIZE, "alta-axi-sram"))
+ 		return -EBUSY;
++	/*
++	 * v5.1: the SRAM keeps its contents across a reboot (2026-12-25: ~504 KiB of the last boot's data in [0, 512 KiB)),
++	 * so clear it before anyone can reserve, allocate or have the NPU map it (etnaviv is a module, loaded later).
++	 */
++	alta_zero_phys(ALTA_SRAM_PHYS, ALTA_SRAM_SIZE);
+ 	ret = misc_register(&alta_misc);
+ 	if (ret)
+ 		goto err_region;
+@@ -631,7 +733,7 @@
+ 	}
+ 	static_branch_enable(&alta_filecache_active);
+ 	schedule_delayed_work(&fc_work, HZ);
+-	pr_info("alta_sram: v4 automatic split: NPU floor %u KiB, NPU programs reserve from the bottom, CPU/GPU allocate "
++	pr_info("alta_sram: v5 automatic split + NPU export (freed space zeroed, cleared at start): NPU floor %u KiB, NPU programs reserve from the bottom, CPU/GPU allocate "
+ 		"from the top; cached %s; research nodes %s\n", npu_kib, allow_cached ? "allowed" : "refused",
+ 		research ? "on" : "off");
+ 	return 0;

@@ -1,0 +1,96 @@
+--- a/alta_sram.c
++++ b/alta_sram.c
+@@ -182,6 +182,8 @@
+ 
+ static void alta_buf_put(struct alta_buf *buf) { kref_put(&buf->ref, alta_buf_free); }
+ 
++#include "buffered-read.inc"
++
+ /* ---- mappings hold a reference ---- */
+ static void alta_vm_open(struct vm_area_struct *vma) { kref_get(&((struct alta_buf *)vma->vm_private_data)->ref); }
+ static void alta_vm_close(struct vm_area_struct *vma) { alta_buf_put(vma->vm_private_data); }
+@@ -325,20 +327,29 @@
+ 	buf->tgid = task_tgid_nr(current);	/* charged to whoever allocates, even through a passed-on fd */
+ 	get_task_comm(buf->comm, current);
+ 
++	mutex_lock(&fc_lock);
+ 	mutex_lock(&alta_lock);
+ 	limit = READ_ONCE(proc_max_kib);
+ 	if (limit && alta_proc_bytes(buf->tgid) + buf->size > (u64)limit << 10) {
+ 		mutex_unlock(&alta_lock);
++		mutex_unlock(&fc_lock);
+ 		kfree(buf);
+ 		return -EDQUOT;
+ 	}
+ 	floor_g = max_t(unsigned long, npu_kib, npu_reserved_kib) * SZ_1K / ALTA_G;
+ 	s = alta_fit_top(n, floor_g);
+ 	if (s < 0) {
++		mutex_unlock(&alta_lock);
++		fc_yield_below(ALTA_SRAM_SIZE);
++		mutex_lock(&alta_lock);
++		s = alta_fit_top(n, floor_g);
++	}
++	if (s < 0) {
+ 		/* would it fit if the NPU programs' reservations were gone? then they hold it (EBUSY), else it's full */
+ 		long ret = alta_fit_top(n, npu_kib * SZ_1K / ALTA_G) >= 0 ? -EBUSY : -ENOSPC;
+ 
+ 		mutex_unlock(&alta_lock);
++		mutex_unlock(&fc_lock);
+ 		kfree(buf);
+ 		return ret;
+ 	}
+@@ -348,6 +359,7 @@
+ 	pool_used_kib += buf->size >> 10;
+ 	pool_allocs++;
+ 	mutex_unlock(&alta_lock);
++	mutex_unlock(&fc_lock);
+ 
+ 	a.size = buf->size;
+ 	a.offset = buf->phys - ALTA_SRAM_PHYS;
+@@ -400,6 +412,8 @@
+ 
+ 	if (af->buf || af->npu_claim || af->npu_res)
+ 		return -EBUSY;
++	mutex_lock(&fc_lock);
++	fc_yield_below(ALTA_SRAM_SIZE);
+ 	mutex_lock(&alta_lock);
+ 	if (!bitmap_empty(alta_map, ALTA_NG)) {
+ 		ret = -EBUSY;	/* the CPU/GPU side holds some: the NPU program keeps to npu_kib */
+@@ -410,6 +424,7 @@
+ 		alta_npu_update();
+ 	}
+ 	mutex_unlock(&alta_lock);
++	mutex_unlock(&fc_lock);
+ 	return ret;
+ }
+ 
+@@ -424,6 +439,8 @@
+ 		return -EBUSY;
+ 	want = min_t(u64, r.want, ALTA_SRAM_SIZE);
+ 	want = ALIGN(want, ALTA_G);
++	mutex_lock(&fc_lock);
++	fc_yield_below(want);
+ 	mutex_lock(&alta_lock);
+ 	avail = alta_lowest_used();	/* never below npu_kib: ALLOC stays above it */
+ 	af->npu_res = min(want, avail);
+@@ -432,6 +449,7 @@
+ 	r.floor = (u64)npu_kib << 10;
+ 	r.avail = avail;
+ 	mutex_unlock(&alta_lock);
++	mutex_unlock(&fc_lock);
+ 	return copy_to_user(arg, &r, sizeof(r)) ? -EFAULT : 0;
+ }
+ 
+@@ -607,6 +625,12 @@
+ 			alta_research_n++;
+ 		}
+ 	}
++	if (PAGE_SIZE != ALTA_G) {
++		ret = -EINVAL;
++		goto err_research;
++	}
++	static_branch_enable(&alta_filecache_active);
++	schedule_delayed_work(&fc_work, HZ);
+ 	pr_info("alta_sram: v4 automatic split: NPU floor %u KiB, NPU programs reserve from the bottom, CPU/GPU allocate "
+ 		"from the top; cached %s; research nodes %s\n", npu_kib, allow_cached ? "allowed" : "refused",
+ 		research ? "on" : "off");

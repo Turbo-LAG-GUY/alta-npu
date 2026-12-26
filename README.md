@@ -230,8 +230,9 @@ built in the kernel tree. It adds:
 Root step [321](root-steps/321-full-upgrade-kernel-trial.sh) installed it beside the old kernel for a single trial
 start. It passed all 23 checks, and step [323](root-steps/323-up1-default-kernel.sh) made it the default. A timer
 re-arms it 3 minutes after each good start: the file cache is working, the kernel log has no oops and the desktop is
-up. A start that hangs falls back to the old kernel on the next power-on. The kernel's build files aren't in this
-repo yet.
+up. A start that hangs falls back to the old kernel on the next power-on. The build script, the settle patch
+([clk-g12a-settle.patch](kernel/kernel-v3-upgrade/clk-g12a-settle.patch)) and the other patches it applies are in
+[kernel/](kernel).
 
 **Comparisons on the new kernel** ([ab-up1](research/clock-manager/ab-up1)):
 
@@ -285,6 +286,7 @@ A board with 4 GB of RAM and a habit of locking up calls for care, so all of thi
 | [indicator/](indicator) | `npu_status.py`: a GNOME top-bar indicator and terminal view of what the NPU is doing; `npu_control.py`: the NPU job-queue window (limit, priority by name, what to do after a hang); `gpu_status.py`: the same kind of indicator for the Mali GPU |
 | [demo/](demo) | `classify.py`: the first standalone NPU demo |
 | [research/axi-sram-cpu](research/axi-sram-cpu), [research/npu-sram-isolation](research/npu-sram-isolation) | The AXI SRAM allocator (`alta_sram`, `/dev/alta-sram`) and the fix that limits each NPU program to its own share: design, Mesa patches, ladders and timing runs |
+| [kernel/](kernel) | The board's kernel builds: 6.12.73-alta-up1 (build scripts, the clock settle patch, device tree, config) and the AXI SRAM file cache and NPU-isolation patches it applies |
 | [research/clock-manager](research/clock-manager) | The CPU clock manager (`clockmgr.c`) and its service, the clock-change cost study ([clkcost](research/clock-manager/clkcost)), and the comparisons and soaks on the rebuilt kernel ([ab-up1](research/clock-manager/ab-up1)) |
 | [vision/](vision), [chat/vision.py](chat/vision.py) | Pictures in Alta Chat: the classifier worker, the PC conversion of MobileNetV4 ([vision/pc](vision/pc)), the NPU test ladder, the layer-by-layer probe and the interleave fix ([vision/VISION.md](vision/VISION.md)) |
 | [fpga/](fpga) | The Tang Nano 20K FPGA beside the board, over USB: `fpgarec.py`, the hang recorder's daemon (heartbeat and telemetry into a ring on the FPGA's TF card, which survives a board freeze); the stage-1 hang predictor that runs on the FPGA ([fpga/nn](fpga/nn)); a branch-predictor study for its RISC-V core ([fpga/bpred](fpga/bpred)); `fpgafs.py`, the FPGA as a folder in Files plus a 64 GB file store on its TF card. Set up by root steps [311](root-steps/311-tang-nano-20k-udev.sh), [312](root-steps/312-fpga-recorder-at-boot.sh) and [315](root-steps/315-fuse-user-allow-other.sh) |
@@ -342,8 +344,8 @@ before running it. The root steps change the system.
 ## What's not in this repo
 
 - **`models/`:** third-party files. The sources and checksums are in the table above.
-- **The AXI SRAM kernel builds:** the `alta_sram` v5 patch (`npu-export.patch`, on top of the read cache's
-  allocator) and the kernel images live in a separate kernel workspace. Root steps 314 and 317 record their checksums.
+- **The kernel images:** the build scripts and patches are in [kernel/](kernel), but the built images and modules
+  are not. The root steps that installed them (314, 317, 321) record their checksums.
 - **The picture models and test pictures:** the converted MobileNetV4 (`vision/pc/mnv4.py` rebuilds it from timm's
   `mobilenetv4_conv_medium.e500_r256_in1k` weights) and the ImageNetV2 pictures (1.2 GB).
 - **`audit/`:** full machine inventories from `scripts/alta-audit.sh`.
