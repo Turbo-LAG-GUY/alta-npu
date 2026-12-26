@@ -19,7 +19,9 @@ lockups that got in the way.
   Mali-G52 MP4 GPU, 4 GB LPDDR4.
 - **NPU:** VeriSilicon VIPNano-QI, which etnaviv reports as GC8000 revision 0x7120. It sits in its own power
   domain, NNA, and runs at 800 MHz (already its fastest clock source).
-- **OS:** Ubuntu 24.04 with Libre Computer's 6.12.73 kernel (`6.12.73-g6b2d05eda916`) and a GNOME desktop.
+- **OS:** Ubuntu 24.04 with Libre Computer's 6.12.73 kernel (`6.12.73-g6b2d05eda916`) and a GNOME desktop. Since
+  2026-12-26 the board starts a rebuild of that kernel, `6.12.73-alta-up1`, with the same NPU driver
+  ([below](#cpu-clock-manager-and-a-rebuilt-kernel-december-2026)).
 - **Inference stack:** etnaviv (kernel) → Mesa's Teflon TensorFlow Lite delegate (Mesa main at `c5423d3e273`,
   26.1.0-devel) → LiteRT (`ai_edge_litert`) in Python.
 - **Test job:** quantized MobileNet V1 (224×224) classifying `grace_hopper.bmp`. The right answer is class 653,
@@ -136,10 +138,10 @@ a way to take over the board.
 - **Same results:** the game upscaler's output stayed byte-identical, and so did Alta Chat's prompt logits for all
   three model setups (135M, 1.7B, and 1.7B with the compressed cache).
 
-The kit and upscaler libraries and Alta Chat's engines all use the isolated builds now. **Not closed yet:** etnaviv
-still offers its old whole-SRAM buffer (`axi_sram=Y`) to old pinned builds that ask for it. Turning that off at boot
-(`axi_sram=N`) is a root step still to come. Those old builds will then keep their tensors in RAM, and it has to happen
-before page tables or code go into the SRAM.
+The kit and upscaler libraries and Alta Chat's engines all use the isolated builds now. **Closed on 2026-12-26:**
+etnaviv used to offer its old whole-SRAM buffer (`axi_sram=Y`) to old pinned builds that asked for it. Root step
+[319](root-steps/319-npu-legacy-sram-path-off.sh) turns that off now and at every boot (`axi_sram=N`), so those old
+builds keep their tensors in RAM.
 
 ## Pictures in Alta Chat (December 2026)
 
@@ -185,6 +187,63 @@ On the CPU the whole look takes 0.64 s. Alta Chat's language model also holds th
 `auto` uses the NPU only for models proven there (MobileNet V1), and MobileNetV4 runs on the CPU. The fix's real value
 is upstream.
 
+## CPU clock manager and a rebuilt kernel (December 2026)
+
+The board's small, regular jobs, like the four tray indicators, wake up on a slow CPU clock. The schedutil governor
+raises the clock only after it sees the load, and on this SoC a clock change costs about 1 ms of spinning in the clock
+driver. A short wake-up on a 250 ms timer took 8.3 ms on an A73 at the clock the governor left it, and about half that
+at the top clock. Putting the code in the AXI SRAM, an earlier idea, saved only 1-5%.
+
+**The clock manager** ([research/clock-manager](research/clock-manager), `clockmgr.c`):
+
+- It watches chosen programs through perf context-switch events, which needs no root for one's own processes.
+- It learns each program's rhythm. It raises the minimum clock of the cluster the program runs on 2 ms before the
+  next predicted wake-up, or at the wake-up when it can't predict. When the wake-up ends (30 ms at most) it drops
+  the minimum again.
+- Root steps [318](root-steps/318-cpu-min-clock-for-jordan.sh) and [320](root-steps/320-cpu-min-clock-every-boot.sh)
+  let the user write the two minimum-clock files at every boot. Nothing else needs root.
+
+Trial on 2026-12-25 (median time per wake-up):
+
+| target | clock left to the governor | with the manager |
+|---|---|---|
+| wake test, 250 ms timer, on an A73 | 8.33 ms | 4.26 ms (1.96× faster) |
+| wake test, 250 ms timer, on an A53 | 14.42 ms | 8.74 ms (1.65×) |
+| `npu_status.py` (1 s timer) | 5.7 / 4.7 ms | 3.0 / 2.9 ms (~1.8×) |
+| `sram_status.py` | 46.1 / 46.0 ms | 30.9 / 31.8 ms (~1.47×) |
+
+Predictions hit 169 of 173 wake-ups on the A73 and 145 of 153 on the A53. The A73 cluster spent about 4% more of its
+time at the top clock. Since 2026-12-26 the manager runs as the user service `alta-clockmgr` on the four tray scripts.
+The board has no power sensor, so there is no energy figure yet.
+
+**Where a clock change's millisecond goes** ([clkcost](research/clock-manager/clkcost)): one change costs 1.51 ms
+on the A73s and 0.86 ms on the A53s. The governor makes about 100 changes a second on each cluster, so that is about
+9% of one core per cluster, all the time. Much of it is fixed 100 µs waits in the clock driver.
+
+**The rebuilt kernel, `6.12.73-alta-up1`.** It is the same Libre Computer 6.12.73 with the same patched etnaviv, now
+built in the kernel tree. It adds:
+
+- uclamp, per-task clock hints;
+- `g12a.cpu_clk_settle_us`, which makes the clock driver's 100 µs waits adjustable;
+- its own device tree, with counting-only CPU performance counters and an estimated energy model.
+
+Root step [321](root-steps/321-full-upgrade-kernel-trial.sh) installed it beside the old kernel for a single trial
+start. It passed all 23 checks, and step [323](root-steps/323-up1-default-kernel.sh) made it the default. A timer
+re-arms it 3 minutes after each good start: the file cache is working, the kernel log has no oops and the desktop is
+up. A start that hangs falls back to the old kernel on the next power-on. The kernel's build files aren't in this
+repo yet.
+
+**Comparisons on the new kernel** ([ab-up1](research/clock-manager/ab-up1)):
+
+| change | result | decision |
+|---|---|---|
+| clock settle wait 100 → 20 µs | A clock change takes 1.54 → 1.07 ms (A73) and 0.82 → 0.40 ms (A53). In a 10-minute and a one-hour soak, all six cores computed checked results while the clock changed under them: about 560,000 clock changes and 12.7 million checked results, 0 wrong, 0 kernel errors, and the FPGA hang recorder saw nothing | default since root step [324](root-steps/324-up1-settle-20-at-boot.sh) |
+| clock settle wait 5 µs | 1.00 / 0.32 ms: little more than 20 µs | not used |
+| energy-aware scheduling on | Estimated desktop power 141 → 110 mW, but light work moves to the A53s and wake-ups get up to 3× slower (wake test 7.6 → 23.3 ms) | stays off |
+| uclamp.min 1024 on a program | Wake test 7.9 → 4.6 ms on its own, 3.9 ms with the manager. The manager's new `--uclamp-min` option removes the wake test's 8-9 ms slow tail (wake-ups that land on an A53), but makes less than 1% difference to the tray scripts | available, not used by the service |
+
+The power figures are estimates from the energy model. An inline USB-C power meter would give real watts.
+
 ## How the work was done
 
 A board with 4 GB of RAM and a habit of locking up calls for care, so all of this followed a rulebook,
@@ -226,6 +285,7 @@ A board with 4 GB of RAM and a habit of locking up calls for care, so all of thi
 | [indicator/](indicator) | `npu_status.py`: a GNOME top-bar indicator and terminal view of what the NPU is doing; `npu_control.py`: the NPU job-queue window (limit, priority by name, what to do after a hang); `gpu_status.py`: the same kind of indicator for the Mali GPU |
 | [demo/](demo) | `classify.py`: the first standalone NPU demo |
 | [research/axi-sram-cpu](research/axi-sram-cpu), [research/npu-sram-isolation](research/npu-sram-isolation) | The AXI SRAM allocator (`alta_sram`, `/dev/alta-sram`) and the fix that limits each NPU program to its own share: design, Mesa patches, ladders and timing runs |
+| [research/clock-manager](research/clock-manager) | The CPU clock manager (`clockmgr.c`) and its service, the clock-change cost study ([clkcost](research/clock-manager/clkcost)), and the comparisons and soaks on the rebuilt kernel ([ab-up1](research/clock-manager/ab-up1)) |
 | [vision/](vision), [chat/vision.py](chat/vision.py) | Pictures in Alta Chat: the classifier worker, the PC conversion of MobileNetV4 ([vision/pc](vision/pc)), the NPU test ladder, the layer-by-layer probe and the interleave fix ([vision/VISION.md](vision/VISION.md)) |
 | [fpga/](fpga) | The Tang Nano 20K FPGA beside the board, over USB: `fpgarec.py`, the hang recorder's daemon (heartbeat and telemetry into a ring on the FPGA's TF card, which survives a board freeze); the stage-1 hang predictor that runs on the FPGA ([fpga/nn](fpga/nn)); a branch-predictor study for its RISC-V core ([fpga/bpred](fpga/bpred)); `fpgafs.py`, the FPGA as a folder in Files plus a 64 GB file store on its TF card. Set up by root steps [311](root-steps/311-tang-nano-20k-udev.sh), [312](root-steps/312-fpga-recorder-at-boot.sh) and [315](root-steps/315-fuse-user-allow-other.sh) |
 | [CLAUDE.md](CLAUDE.md), [.claude/](.claude) | Claude Code's project instructions, permissions and guard hook |
