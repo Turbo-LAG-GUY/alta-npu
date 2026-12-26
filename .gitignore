@@ -91,3 +91,10 @@ modules.order
 
 # Pre-edit copies kept beside Alta Chat files (local rollback only)
 /chat/*.pre-*
+
+# Kernel build outputs (kernel/: scripts and patches only)
+/kernel/*/out/
+/kernel/*/out.tmp/
+/kernel/*/out-dtb/
+/kernel/*/build-tree/
+/kernel/*/build.log
