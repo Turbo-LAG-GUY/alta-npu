@@ -113,8 +113,8 @@ moves) and one programmable shader core (FP32 compute). They are separate paths 
 
 | Library | Used by | Has | Lacks |
 |---|---|---|---|
-| kit: mesa-axi-sram `libteflon.so` (e10bd44a-auto) | .alta-env, demo, Teflon scripts | uint8 NN, AXI SRAM with the automatic split, disk cache | int8 fixes, compute |
-| strips: mesa-strips (63d07d5a-columns-auto; upscaler 231ab7b4-columns-auto-cached) | upscaler | + row and column strips | int8 fixes, compute |
+| kit: mesa-axi-sram `libteflon.so` (45cefc27-npuiso since 2026-12-25; e10bd44a-auto before) | .alta-env, demo, Teflon scripts | uint8 NN, AXI SRAM with the automatic split (the NPU maps only its own reservation on alta_sram v5), disk cache | int8 fixes, compute |
+| strips: mesa-strips (0ca1ad78-npuiso since 2026-12-25; 0ef17dbd before; upscaler 0ca1ad78-npuiso since 2026-12-25, 231ab7b4-columns-auto-cached before) | upscaler | + row and column strips | int8 fixes, compute |
 | port: mesa-compute | npu-shader harnesses, training/ | compute dispatch, shader-core Teflon ops, fixes 6f / 6h / 6i | the AXI SRAM split (its copy predates it: keep the CPU/GPU pool empty while its Teflon runs) |
 | mesa-llm (static, jb_prefill) | LLM engine, Alta Chat | read-out fixes, cached outputs, keep-image and tile hooks, exact BOs, cached coefficients | not used for Teflon models |
 | upstream series: mesa-upstream-fixes | nothing deployed | 12 patches for Mesa main | not sent upstream yet |

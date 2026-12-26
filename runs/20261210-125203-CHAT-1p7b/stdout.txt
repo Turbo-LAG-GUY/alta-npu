@@ -25,3 +25,11 @@ mlock: 358.2 MB of the engine's own memory locked (limit 494 MB) in 18024 ms
 pairing: second chunk's buffers 42.2 MB, read-out buffers 2 x 4.2 MB
 serve: listening on /run/user/1000/alta-chat/engine.sock {"backend": "npu+coef", "packs": "/home/jordan/Documents/AI_Projects/npu-llm/models/jb/real-1p7b-split4", "layers": 24, "dim": 2048, "vocab": 49152, "chunk": 256, "ctx": 2048, "slots": [2048, 640], "offset_chunks": 1, "kv16": 0, "head8": 1, "max_s": 10800, "mlock_mb": 358, "kv_files": 1, "pair": 1, "lora": {"1": "planner-qv-r8-v2"}, "probe": {"name": "topic-l16.jba", "layer": 16, "log": 1}, "kvq": {"window": 128}}
 serve: client connected
+serve: slot 1 prompt 19 tokens (19 new: 1 chunks, 1 decode steps, npu-chunk+decode) 5047 ms; 37 generated, 289.9 ms per token (stop)
+serve: chunk pair at p0 = 0 and 256 in 4701 ms (chunk estimate 4032 ms; NPU wait 652, read-out 369 ms)
+serve: slot 0 prompt 324 tokens (324 new: 2 chunks, 1 decode steps, npu-chunk+decode) 4969 ms; 145 generated, 362.3 ms per token (stop)
+serve: slot 1 prompt 19 tokens (16 new: 1 chunks, 0 decode steps, npu-chunk) 7858 ms; 13 generated, 281.2 ms per token (stop)
+serve: slot 0 prompt 59 tokens (35 new: 1 chunks, 0 decode steps, npu-chunk) 2711 ms; 726 generated, 320.2 ms per token (user)
+serve: slot 1 prompt 19 tokens (14 new: 0 chunks, 14 decode steps, decode) 5907 ms; 13 generated, 432.7 ms per token (stop)
+serve: slot 0 prompt 59 tokens (33 new: 1 chunks, 0 decode steps, npu-chunk) 5489 ms; 29 generated, 314.0 ms per token (user)
+serve: client gone

@@ -14,3 +14,6 @@ ETNA_ML_CACHED_COEFFS=1
 ETNA_ML_SHARE_TENSORS=1
 ETNA_ML_V7_TILE_FIT=262144
 ETNA_ML_KEEP_IMAGE_CACHE=1
+end: 2026-12-10T14:10:37-05:00  rc: 0  wall_s: 4714
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=512 pool_allocs=32 npu_claims=0 npu_reserved_kib=0

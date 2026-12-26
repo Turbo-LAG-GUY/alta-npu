@@ -72,3 +72,22 @@ __pycache__/
 
 # devcoredumps over GitHub's 100 MB file limit: committed as .bin.xz, the raw dump stays on the board
 /incidents/devcoredumps/28aa63fe-up41639-devcd1.bin
+
+# Regenerable inputs of the TP transpose study (2026-12-16, ~400 MB): make_models.py rebuilds models/ (seeded),
+# offline_check.sh the fake-NPU dumps. Its NPU outputs (outputs/) and run records are kept.
+/research/tp-transpose/models/
+/research/tp-transpose/offline/
+
+# Kernel-module build leftovers and binaries built by their own scripts (memwatch/install.sh, shim_test.c)
+.*.cmd
+Module.symvers
+modules.order
+*.mod
+*.mod.c
+/research/soc-dma/module/test/shim_test
+/research/axi-sram-pagetables/ptwalk_bench
+/research/cpufreq-ratelimit/burst
+/memwatch/bin/
+
+# Pre-edit copies kept beside Alta Chat files (local rollback only)
+/chat/*.pre-*
