@@ -1,0 +1,1 @@
+{"model": "mobilenet-v1", "file": "/home/jordan/Documents/AI_Projects/npu-demo/models/mobilenet_v1_1.0_224_quant.tflite", "delegate": "/home/jordan/Documents/AI_Projects/mesa-axi-sram/build/src/gallium/targets/teflon/libteflon.so", "n": 1000, "load_s": 1.886, "top1": 0.588, "top5": 0.779, "invoke_ms_median": 7.65, "bench_ms_median": 7.53}

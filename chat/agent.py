@@ -1108,8 +1108,10 @@ class Agent:
         return self.render(res.messages) + [IM_START] + self.enc("assistant\n"), res
 
     # ---- one turn
-    def turn(self, text, emit=lambda *a: None, gen_args=None, *, filename=None, format_code=False, display_user=None):
-        """runs the whole turn; emit(kind, ...) for the UI; returns the reply text"""
+    def turn(self, text, emit=lambda *a: None, gen_args=None, *, filename=None, format_code=False, display_user=None,
+             image=None):
+        """runs the whole turn; emit(kind, ...) for the UI; returns the reply text. image: an attached picture,
+        dict(name, path, text) with text = vision.note() (2026-12-25): it is the turn's only source, no tools"""
         self.memory.cancel_bg()                     # a summary in idle time yields to the user
         with self.lock:
             self._emit = emit                       # cache events (planner + answer) go to this turn's listener
@@ -1118,6 +1120,11 @@ class Agent:
             t = dict(user=text.strip(), sources=[], notes=[], reply_ids=None)
             if display_user is not None:
                 t["display_user"] = display_user
+            img_src = None
+            if image:                               # what the image classifier saw (vision.py) is the source
+                t["image"] = dict(name=image["name"], path=image["path"], labels=list(image.get("labels") or []))
+                img_src = dict(kind="image", title="the attached picture %s" % image["name"], ref=image["path"],
+                               text=image["text"])
             if filename:
                 t["response_format"] = (
                     f"Write the complete text of {filename}. Output only the file contents. "
@@ -1125,13 +1132,13 @@ class Agent:
                 )
             elif format_code:
                 t["response_format"] = "Put any multi-line code in fenced Markdown blocks with a language name."
-            if not filename and HANDOFF.fullmatch(text.strip()):
+            if not filename and not image and HANDOFF.fullmatch(text.strip()):
                 return self._fixed_reply(t, "Got it.", emit)
-            function_context = self._function_context(text)
+            function_context = "" if image else self._function_context(text)
             if function_context:
                 t["response_format"] = (t.get("response_format", "") + "\n" + function_context).strip()
             last = self.turns[-1] if self.turns else None
-            if not function_context and last and last.get("clarify") and self.s.get("check", "on") == "on" and \
+            if not function_context and not image and last and last.get("clarify") and self.s.get("check", "on") == "on" and \
                     (not QUESTION.match(text) or len(text.split()) <= 4) and \
                     not SMALLTALK.match(text) and not re.match(r"\s*(never ?mind|nvm|forget it|no|nope)\b", text, re.I):
                 # the answer to a question asked back (certainty.py, 2026-12-03): one question with it, e.g. "What
@@ -1141,16 +1148,17 @@ class Agent:
                 t["user"] = text
             self._query_words = tuple(w for w in re.findall(r"[a-z0-9_]{3,}", text.lower()) if w not in kb.STOP)
             n = len(self.turns)
-            meta, back = bool(n and META.search(text)), bool(n and BACKREF.search(text))
+            meta = bool(n and META.search(text)) and not image
+            back = bool(n and BACKREF.search(text)) and not image
             # a follow-up ("why does that...") keeps the last turn verbatim; a back-reference ("you said earlier")
             # and a question about the chat get the recalled turn / the notes as a source instead
             self._follow = bool(n and FOLLOWUP.search(text)) and not (meta or back or TRANSFORM.match(text) or
-                                                                      t.get("clarified"))
+                                                                      t.get("clarified") or image)
             mrem = REMEMBER.match(text)               # a pinned fact: compaction's PRESERVED FACTS (tools on or off)
             self._pinned_now = mrem.group(4).strip().rstrip(".") if mrem else None
             if self._pinned_now:
                 self.memory.pin(self._pinned_now)
-            calls = self.rules(text) if self.s["tools"] and not self._pinned_now else []
+            calls = self.rules(text) if self.s["tools"] and not self._pinned_now and not image else []
             if function_context:
                 calls = []
             if self._pinned_now:                      # "remember that ...": a fixed acknowledgement, no model call
@@ -1180,7 +1188,7 @@ class Agent:
                                                                     for r in rec))
                     t["sources"], calls = rec, []
             pointer = certainty.dangling(text, n) if self.s.get("check", "on") == "on" and not self._pinned_now \
-                else None
+                and not image else None
             if pointer:
                 # the first message points at something it doesn't name ("Why does it hang?"): ask, don't guess
                 t["clarify"] = "dangling"
@@ -1281,6 +1289,8 @@ class Agent:
                         t["_deduped"] = [x for x in got if x not in keep]
                         got = keep
                 t["sources"] += got
+            if img_src:
+                t["sources"].insert(0, img_src)
             self.turns.append(t)
             ids, res = self.build(self.be.ctx(0))
             if self._follow and len(self.turns) >= 2 and not any(
@@ -1701,6 +1711,8 @@ class Agent:
         as that (t["clarify"])"""
         if self.s.get("check", "on") != "on" or not reply.strip():
             return ""
+        if t.get("image"):
+            return self._check_image_reply(t, reply, emit)
         texts = [x.get("text", "") for x in t["sources"]] + ([pack.text] if pack else [])
         last = self.turns[-2] if len(self.turns) >= 2 else None
         if self._follow and last:
@@ -1747,6 +1759,22 @@ class Agent:
             note = ""
         t["note"] = note
         return note
+
+    def _check_image_reply(self, t, reply, emit):
+        """a picture turn (vision.py): sure when the reply names one of the classifier's guesses (the whole label or
+        its last word: "retriever"), else a note with the guesses. certainty.check() looks for names and numbers,
+        which "a golden retriever" has none of, and its "tell me where it is" makes no sense for a picture"""
+        labels = t["image"].get("labels") or []
+        low = reply.lower()
+        hit = [lab for lab in labels if lab.lower() in low or
+               (len(lab.split()[-1]) >= 4 and re.search(r"\b%s" % re.escape(lab.split()[-1].lower()), low))]
+        res = dict(level="sure" if hit else "unsure", specifics=[], missing=[],
+                   why=("it names the classifier's \u201c%s\u201d" % hit[0]) if hit else
+                   "it names none of the image classifier's guesses")
+        t["certainty"] = res["level"]
+        emit("certainty", res)
+        t["note"] = "" if hit or not labels else "Not sure: the image classifier's guesses were %s." % ", ".join(labels)
+        return t["note"]
 
     def _packs(self):
         if self.packs is None:

@@ -1,0 +1,24 @@
+# npu-observe start 2026-12-25T20:40:42-05:00 duration=300s interval=1s
+20:40:42 up=11579.24 npu=active active_ms=11567961 npu_irqs=20304 cma_free_kb=624 memavail_mb=2257 temps_c=cpu:39,ddr:41
+20:40:43 up=11580.61 npu=active active_ms=11569338 npu_irqs=20304 cma_free_kb=580 memavail_mb=2238 temps_c=cpu:37,ddr:40
+20:40:44 up=11581.75 npu=active active_ms=11570480 npu_irqs=20304 cma_free_kb=588 memavail_mb=2241 temps_c=cpu:38,ddr:41
+20:40:45 up=11582.97 npu=active active_ms=11571694 npu_irqs=20304 cma_free_kb=588 memavail_mb=2241 temps_c=cpu:36,ddr:39
+20:40:47 up=11584.13 npu=active active_ms=11572859 npu_irqs=20304 cma_free_kb=600 memavail_mb=2242 temps_c=cpu:39,ddr:40
+20:40:48 up=11585.26 npu=active active_ms=11573979 npu_irqs=20304 cma_free_kb=612 memavail_mb=2247 temps_c=cpu:39,ddr:42
+20:40:49 up=11586.39 npu=active active_ms=11575117 npu_irqs=20304 cma_free_kb=0 memavail_mb=2069 temps_c=cpu:39,ddr:43
+20:40:50 up=11587.49 npu=active active_ms=11576222 npu_irqs=20304 cma_free_kb=20 memavail_mb=2011 temps_c=cpu:41,ddr:45
+20:40:51 up=11588.66 npu=active active_ms=11577378 npu_irqs=20304 cma_free_kb=212 memavail_mb=2008 temps_c=cpu:41,ddr:45
+20:40:52 up=11589.75 npu=active active_ms=11578469 npu_irqs=20304 cma_free_kb=0 memavail_mb=1964 temps_c=cpu:42,ddr:45
+20:40:53 up=11590.86 npu=active active_ms=11579580 npu_irqs=20304 cma_free_kb=0 memavail_mb=1929 temps_c=cpu:42,ddr:45
+20:40:54 up=11591.96 npu=active active_ms=11580687 npu_irqs=20304 cma_free_kb=0 memavail_mb=1847 temps_c=cpu:42,ddr:45
+20:40:56 up=11593.10 npu=active active_ms=11581824 npu_irqs=20304 cma_free_kb=4 memavail_mb=1885 temps_c=cpu:41,ddr:46
+20:40:57 up=11594.18 npu=active active_ms=11582913 npu_irqs=20307 cma_free_kb=504 memavail_mb=2242 temps_c=cpu:42,ddr:44
+20:40:58 up=11595.31 npu=active active_ms=11584044 npu_irqs=20307 cma_free_kb=432 memavail_mb=2242 temps_c=cpu:39,ddr:43
+20:40:59 up=11596.43 npu=active active_ms=11585172 npu_irqs=20307 cma_free_kb=432 memavail_mb=2240 temps_c=cpu:37,ddr:40
+20:41:00 up=11597.59 npu=active active_ms=11586316 npu_irqs=20307 cma_free_kb=436 memavail_mb=2240 temps_c=cpu:37,ddr:39
+20:41:01 up=11598.73 npu=active active_ms=11587460 npu_irqs=20307 cma_free_kb=440 memavail_mb=2240 temps_c=cpu:38,ddr:41
+20:41:02 up=11599.85 npu=active active_ms=11588581 npu_irqs=20307 cma_free_kb=456 memavail_mb=2241 temps_c=cpu:36,ddr:39
+20:41:03 up=11600.99 npu=active active_ms=11589717 npu_irqs=20307 cma_free_kb=456 memavail_mb=2241 temps_c=cpu:36,ddr:39
+20:41:05 up=11602.09 npu=active active_ms=11590820 npu_irqs=20307 cma_free_kb=456 memavail_mb=2241 temps_c=cpu:37,ddr:39
+20:41:06 up=11603.21 npu=active active_ms=11591944 npu_irqs=20307 cma_free_kb=456 memavail_mb=2241 temps_c=cpu:37,ddr:39
+20:41:07 up=11604.31 npu=active active_ms=11593036 npu_irqs=20307 cma_free_kb=456 memavail_mb=2241 temps_c=cpu:36,ddr:38

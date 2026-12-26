@@ -36,7 +36,7 @@ SUMMARY_PROMPT = ("Summarize our conversation so far in at most three short sent
 BAD_SUMMARY = re.compile(r"^(i'?m sorry|i cannot|as an ai|i apologi[sz]e)", re.I)
 CHAT_ID = re.compile(r"\d{8}-\d{6}(?:-[0-9a-f]{12})?")
 TURN_FIELDS = ("pack", "kind", "clarify", "above", "prev_q", "note", "display_user",
-               "response_format", "attachment", "certainty", "pack_source")
+               "response_format", "attachment", "certainty", "pack_source", "image")
 SOURCE_FIELDS = ("kind", "title", "ref", "text", "line", "n")
 
 

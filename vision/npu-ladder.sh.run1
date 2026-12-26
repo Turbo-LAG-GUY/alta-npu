@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# vision/npu-ladder.sh (2026-12-25): Alta Chat's vision models on the NPU, compared with their CPU references.
+# NOT RUN without Jordan's OK for this ladder. Every rung is one NPU job through scripts/npu-attempt (lock, deadline,
+# kernel-log check, PROGRESS record); stops at the first failure, kernel WARNING, STOP latch or SRAM left held.
+#   V1  MobileNet V1 (the demo's model, NPU-proven there): 1000 ImageNetV2 pictures + 20 timed invokes
+#   V2  MobileNetV4 Conv-Medium (per-tensor int8, equalised, 46635fa9): its first NPU run, ONE picture
+#   V3  MobileNetV4: the 1000 pictures + 20 timed invokes
+#   V4  chat/vision.py --backend npu on the demo photo: Alta Chat's own path (npu-attempt from vision.look)
+# Pass: NPU top-1 equals the CPU's on >= 95% of pictures and NPU top-1 accuracy >= CPU's - 1.5 points; V2: the same
+# top-1 class as the CPU. CPU references: npu-vision/cpu-ref/*.json (vision/npu_eval.py without --delegate).
+# Usage: systemd-run --user --unit=npu-vision-ladder --collect ~/alta-npu/vision/npu-ladder.sh
+set -u
+K=/home/jordan/alta-npu
+AI=/home/jordan/Documents/AI_Projects
+NV=$AI/npu-vision
+PY=$AI/.venv/bin/python
+LIB=$AI/mesa-axi-sram/build/src/gallium/targets/teflon/libteflon.so
+MP=/sys/module/alta_sram/parameters
+RD=$NV/runs/ladder-$(date +%Y%m%d-%H%M%S)
+cd "$K" || exit 1
+s8() { sha256sum < "$1" | cut -c1-8; }
+[ -e runs/STOP ] && { echo "runs/STOP is set"; exit 1; }
+[ "$(pgrep -c -i steam)" != 0 ] && { echo "Steam is running: close it first"; exit 1; }
+pgrep -f jb_prefill > /dev/null && { echo "Alta Chat's engine is running: unload it first"; exit 1; }
+[ "$(s8 $NV/models/mobilenetv4_conv_medium-256-cle-npuhead-int8pt.tflite)" = 46635fa9 ] || { echo "V4 model is not 46635fa9"; exit 1; }
+[ -s $NV/cpu-ref/mobilenet-v1.json ] && [ -s $NV/cpu-ref/mobilenetv4-medium.json ] || { echo "CPU references missing"; exit 1; }
+npu_idle() { [ "$(cat $MP/npu_reservations)" = 0 ] && [ "$(cat $MP/npu_exports)" = 0 ]; }
+npu_idle || { echo "an NPU program holds SRAM: $(cat /sys/class/misc/alta-sram/clients)"; exit 1; }
+mkdir -p "$RD"
+head -n 1 $NV/imagenetv2-1k.list > "$RD/one.list"
+W0=$(journalctl -k -b --no-pager | grep -c 'WARNING')
+fail() { echo "STOPPED: $1 ($RD)" | tee -a "$RD/summary.txt"; scripts/progress npu-vision-ladder FAILED "$1; $RD"; exit 1; }
+
+after() { # LABEL RC
+  local w
+  w=$(( $(journalctl -k -b --no-pager | grep -c 'WARNING') - W0 ))
+  for i in $(seq 30); do npu_idle && break; sleep 0.1; done
+  [ "$2" = 0 ] || fail "$1 rc=$2 ($(tail -n 2 "$RD/$1.stdout" | tr '\n' ' '))"
+  [ "$w" = 0 ] || fail "$1: kernel WARNING"
+  [ -e runs/STOP ] && fail "$1: STOP latch set"
+  npu_idle || fail "$1: SRAM still held after the job"
+  return 0
+}
+compare() { # LABEL CPU_JSON NPU_JSON N_MIN
+  "$PY" - "$2" "$3" "$4" <<'PYEOF' | tee -a "$RD/summary.txt"
+import json, sys
+c, n, nmin = json.load(open(sys.argv[1])), json.load(open(sys.argv[2])), int(sys.argv[3])
+cr = {r["path"]: r for r in c["results"]}
+pairs = [(cr[r["path"]], r) for r in n["results"] if r["path"] in cr]
+agree = sum(a["top5"][0] == b["top5"][0] for a, b in pairs) / len(pairs)
+acc_c = sum(a["top5"][0] == a["cls"] for a, _ in pairs) / len(pairs)
+acc_n = sum(b["top5"][0] == b["cls"] for _, b in pairs) / len(pairs)
+s = n["summary"]
+ok = len(pairs) >= nmin and (agree >= 0.95 if len(pairs) > 1 else agree == 1.0) and acc_n >= acc_c - 0.015
+print("%s pictures=%d top1-agree=%.3f acc cpu=%.3f npu=%.3f npu invoke %.2f ms (bench %s ms) load %.2f s -> %s" % (
+    s["model"], len(pairs), agree, acc_c, acc_n, s["invoke_ms_median"], s["bench_ms_median"], s["load_s"],
+    "PASS" if ok else "FAIL"))
+sys.exit(0 if ok else 1)
+PYEOF
+}
+job() { # LABEL MODEL LIST N
+  local rc
+  NPU_DEADLINE=600 scripts/npu-attempt "NPUVIS-$1" -- "$PY" "$K/vision/npu_eval.py" --model "$2" --list "$3" \
+    --delegate "$LIB" --out "$RD/$1.json" -n "$4" > "$RD/$1.stdout" 2>&1
+  rc=$?
+  after "$1" "$rc"
+  grep -E 'AXI SRAM' "$RD/$1.stdout" | sort | uniq -c | head -3 >> "$RD/summary.txt"
+}
+
+scripts/progress npu-vision-ladder STARTING "vision/npu-ladder.sh: $RD"
+job V1-mobilenet-v1 mobilenet-v1 $NV/imagenetv2-1k.list 20
+compare V1 $NV/cpu-ref/mobilenet-v1.json "$RD/V1-mobilenet-v1.json" 1000 || fail "V1 differs from the CPU"
+job V2-mnv4-one mobilenetv4-medium "$RD/one.list" 0
+compare V2 $NV/cpu-ref/mobilenetv4-medium.json "$RD/V2-mnv4-one.json" 1 || fail "V2 differs from the CPU"
+job V3-mnv4-1000 mobilenetv4-medium $NV/imagenetv2-1k.list 20
+compare V3 $NV/cpu-ref/mobilenetv4-medium.json "$RD/V3-mnv4-1000.json" 1000 || fail "V3 differs from the CPU"
+python3 - > "$RD/V4-vision-npu.stdout" 2>&1 <<'PYEOF'
+import sys; sys.path.insert(0, "/home/jordan/alta-npu/chat")
+import json, vision
+res = vision.look("/home/jordan/Documents/AI_Projects/npu-demo/models/grace_hopper.bmp", "npu", "mobilenetv4-medium")
+print(json.dumps(res))
+sys.exit(0 if res["backend"] == "npu" and res["top"][0][0] == "military uniform" else 1)
+PYEOF
+after V4-vision-npu $?
+echo "V4 vision.py on the NPU: $(tail -n 1 "$RD/V4-vision-npu.stdout")" | tee -a "$RD/summary.txt"
+scripts/progress npu-vision-ladder DONE "V1-V4 PASS: $RD"
+echo "ALL PASS" | tee -a "$RD/summary.txt"

@@ -1,0 +1,1 @@
+{"model": "mobilenetv4-medium", "file": "/home/jordan/Documents/AI_Projects/npu-vision/models/mobilenetv4_conv_medium-256-cle-npuhead-int8pt.tflite", "delegate": "/home/jordan/Documents/AI_Projects/mesa-llm/build/src/gallium/targets/teflon/libteflon.so.31950f1a-npuiso", "n": 1, "load_s": 8.057, "top1": 0.0, "top5": 0.0, "invoke_ms_median": 19.35, "bench_ms_median": null}

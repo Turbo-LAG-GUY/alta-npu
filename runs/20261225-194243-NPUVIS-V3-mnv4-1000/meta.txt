@@ -1,0 +1,14 @@
+label: NPUVIS-V3-mnv4-1000
+cmd: /home/jordan/Documents/AI_Projects/.venv/bin/python /home/jordan/alta-npu/vision/npu_eval.py --model mobilenetv4-medium --list /home/jordan/Documents/AI_Projects/npu-vision/imagenetv2-1k.list --delegate /home/jordan/Documents/AI_Projects/mesa-axi-sram/build/src/gallium/targets/teflon/libteflon.so --out /home/jordan/Documents/AI_Projects/npu-vision/runs/ladder-20261225-194051/V3-mnv4-1000.json -n 20
+cwd: /home/jordan/alta-npu
+start: 2026-12-25T19:42:43-05:00
+kernel: 6.12.73-g6b2d05eda916
+etnaviv: patched: 0x7120 + reset on power-up (alta: reset on every power-up, kept powered (keep_powered=1); power/control=on); srcversion=
+mem_available_mb: 2476
+deadline_s: 600
+journal_cursor: s=c2f97dc895314120839eb938d8afda7d;i=317cb0;b=99903f1a34da4ddcb840b49bf914274d;m=1bd8ab77c;t=6637e92a9888d;x=edf4502e6e6adfb2
+job_queue_before: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_before: npu_kib=512 pool_used_kib=432 pool_allocs=27 npu_claims=0 npu_reserved_kib=0
+end: 2026-12-25T19:44:24-05:00  rc: 0  wall_s: 101
+job_queue_after: limit=4 auto=Y turns=N guard_ms=100 trips=0 trip_from=0 prio=[] clients=[]
+alta_sram_after: npu_kib=512 pool_used_kib=304 pool_allocs=19 npu_claims=0 npu_reserved_kib=0

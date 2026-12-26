@@ -8,6 +8,7 @@ runaway loops and learns per model) and a Light / Dark / Auto (time of day) them
 ~/.config/alta-chat/ui.json.
 Run: chat/alta-chat (the launcher preloads the NPU guard: nothing in this window can open the NPU's node)."""
 import os
+import shutil
 import sys
 import threading
 import time
@@ -16,12 +17,14 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent as A  # noqa: E402
 import autotune as T  # noqa: E402
 import memory  # noqa: E402
+import vision as VI  # noqa: E402
 from reply_format import file_contents, file_request  # noqa: E402
 from reply_view import render_markdown  # noqa: E402
 
@@ -38,6 +41,7 @@ CSS = b"""
 .bubble.note { background: transparent; color: alpha(@window_fg_color, 0.6); font-size: smaller; }
 .stats { font-size: smaller; color: alpha(@window_fg_color, 0.65); font-feature-settings: "tnum"; }
 .composer { padding: 8px 10px; border-radius: 14px; background: @card_bg_color; border: 1px solid alpha(@borders, .7); }
+.image-chip { padding: 4px 8px; border-radius: 10px; background: @card_bg_color; border: 1px solid alpha(@borders, .7); }
 .step { font-size: smaller; color: alpha(@window_fg_color, 0.6); }
 .reply-code { border: 1px solid @borders; border-radius: 8px; }
 .reply-code-toolbar { padding: 0 6px 0 10px; background: alpha(@window_fg_color, .06); }
@@ -51,6 +55,18 @@ AUTO_ROOM = 384     # Auto: the agent's max_new for its context budget (reply ro
 SPECS = [("Temperature (0 = greedy)", "temp", 0, 2, 0.05, 2), ("Top-k", "top_k", 0, 200, 1, 0),
          ("Top-p", "top_p", 0.05, 1, 0.05, 2), ("Repetition penalty", "rep_pen", 1, 2, 0.05, 2),
          ("Max reply tokens", "max_new", 16, 8192, 16, 0)]
+
+
+PICTURES = os.path.join(A.kb.DATA, "pictures")   # attached pictures, kept for the chat history (private data)
+PASTE_DIR = os.path.join(E.RUNDIR, "paste")
+
+
+def thumbnail(path, w, h):
+    """a texture at most w x h, or None when the file is not a picture GdkPixbuf can read"""
+    try:
+        return Gdk.Texture.new_for_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(path, w, h, True))
+    except (GLib.Error, TypeError):
+        return None
 
 
 class Bubble(Gtk.Box):
@@ -82,6 +98,15 @@ class Bubble(Gtk.Box):
             self.append(self.meta)
         elif kind == "user":
             self.set_markdown(text)
+
+    def add_picture(self, path):
+        """an attached picture above the user's text (vision.py, 2026-12-25)"""
+        tex = thumbnail(path, 240, 180)
+        if tex:
+            pic = Gtk.Picture.new_for_paintable(tex)
+            pic.set_halign(Gtk.Align.END)
+            pic.set_tooltip_text(os.path.basename(path))
+            self.body.prepend(pic)
 
     def set_markdown(self, text):
         rendered = render_markdown(text, self.open_link, self.save)
@@ -261,13 +286,32 @@ class Window(Adw.ApplicationWindow):
         self.entry.add_controller(kc)
         es = Gtk.ScrolledWindow(child=self.entry, hexpand=True, max_content_height=160, propagate_natural_height=True,
                                 hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.attach_btn = Gtk.Button(icon_name="insert-image-symbolic", css_classes=["flat", "circular"],
+                                     valign=Gtk.Align.END, tooltip_text="Attach a picture (or drop or paste one)")
+        self.attach_btn.connect("clicked", lambda *_: self.pick_image())
+        comp.append(self.attach_btn)
         comp.append(es)
         self.send_btn = Gtk.Button(icon_name="go-up-symbolic", css_classes=["suggested-action", "circular"],
                                    valign=Gtk.Align.END, tooltip_text="Send (Enter)")
         self.send_btn.connect("clicked", lambda *_: self.send_or_stop())
         comp.append(self.send_btn)
-        self.composer = Adw.Clamp(maximum_size=820, child=comp)
+        self.image = None                            # (path, name) of the picture to send with the next message
+        self.img_row = Gtk.Box(spacing=8, css_classes=["image-chip"], visible=False, halign=Gtk.Align.START)
+        self.img_pic = Gtk.Picture()
+        self.img_lab = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=40)
+        rm = Gtk.Button(icon_name="window-close-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER,
+                        tooltip_text="Remove the picture")
+        rm.connect("clicked", lambda *_: self.set_image(None))
+        for w in (self.img_pic, self.img_lab, rm):
+            self.img_row.append(w)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        col.append(self.img_row)
+        col.append(comp)
+        self.composer = Adw.Clamp(maximum_size=820, child=col)
         outer.append(self.composer)
+        drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        drop.connect("drop", self.on_drop)
+        outer.add_controller(drop)
         self.stats = Gtk.Label(xalign=0.5, css_classes=["stats"])
         self.stats.set_margin_bottom(8)
         outer.append(self.stats)
@@ -577,13 +621,15 @@ class Window(Adw.ApplicationWindow):
         self.chat_id = chat_id
         self.clear_chat()
         for turn in chat["turns"]:
-            self.add_bubble("user", turn.get("display_user") or turn["user"])
+            user = self.add_bubble("user", turn.get("display_user") or turn["user"])
             bot = self.add_bubble("bot")
             reply, note = turn["reply"], turn.get("note")
             bot.set_markdown((reply + "\n\n" + note if note else reply) or "(no reply)")
             pack = turn.get("pack_source")
             bot.set_sources(([pack] if pack else []) + turn.get("sources", []))
             bot.meta.set_text(CERT_LABEL.get(turn.get("certainty"), ""))
+            if turn.get("image"):
+                user.add_picture(turn["image"].get("path", ""))
             attachment = turn.get("attachment")
             if attachment:
                 content = file_contents(attachment["raw"])
@@ -613,7 +659,101 @@ class Window(Adw.ApplicationWindow):
         if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not state & Gdk.ModifierType.SHIFT_MASK:
             self.send_or_stop()
             return True
+        if keyval in (Gdk.KEY_v, Gdk.KEY_V) and state & Gdk.ModifierType.CONTROL_MASK and self.paste_image():
+            return True
         return False
+
+    # ---- pictures (vision.py, 2026-12-25): attach, drop or paste one; it goes with the next message
+    def set_image(self, path, name=None):
+        if path:
+            tex = thumbnail(path, 48, 48)
+            if not tex:
+                self.toast("Not a picture: %s" % os.path.basename(path))
+                return
+            self.image = (path, name or os.path.basename(path))
+            self.img_pic.set_paintable(tex)
+            self.img_lab.set_text(self.image[1])
+        else:
+            self.image = None
+        self.img_row.set_visible(bool(self.image))
+        self.entry.grab_focus()
+
+    def pick_image(self):
+        dialog = Gtk.FileDialog(title="Attach a picture")
+        flt = Gtk.FileFilter(name="Pictures")
+        flt.add_pixbuf_formats()
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        store.append(flt)
+        dialog.set_filters(store)
+
+        def chosen(dialog, result):
+            try:
+                file = dialog.open_finish(result)
+            except GLib.Error:
+                return
+            if file and file.get_path():
+                self.set_image(file.get_path())
+        dialog.open(self, None, chosen)
+
+    def on_drop(self, _target, value, _x, _y):
+        files = [f.get_path() for f in value.get_files() if f.get_path()]
+        if not files:
+            return False
+        self.set_image(files[0])
+        return True
+
+    def paste_image(self):
+        """Ctrl+V with a picture (or a copied picture file) on the clipboard; text pastes as before"""
+        cb = self.entry.get_clipboard()
+        formats = cb.get_formats()
+        if formats.contain_gtype(Gdk.FileList):
+            def got_files(cb, result):
+                try:
+                    files = [f.get_path() for f in cb.read_value_finish(result).get_files() if f.get_path()]
+                except GLib.Error:
+                    return
+                pics = [f for f in files if thumbnail(f, 8, 8)]
+                if pics:
+                    self.set_image(pics[0])
+                else:                                # not a picture: paste the path, as before
+                    self.entry.get_buffer().insert_at_cursor(" ".join(files))
+            cb.read_value_async(Gdk.FileList, GLib.PRIORITY_DEFAULT, None, got_files)
+            return True
+        if any(GObject.type_is_a(t, Gdk.Texture) for t in formats.get_gtypes() or []) or \
+                any(m.startswith("image/") for m in formats.get_mime_types() or []):   # GdkMemoryTexture, image/png
+            def got_texture(cb, result):
+                try:
+                    tex = cb.read_texture_finish(result)
+                    os.makedirs(PASTE_DIR, mode=0o700, exist_ok=True)
+                    path = os.path.join(PASTE_DIR, time.strftime("pasted-%Y%m%d-%H%M%S.png"))
+                    tex.save_to_png(path)
+                except GLib.Error as error:
+                    self.toast("Could not paste the picture: %s" % error.message)
+                    return
+                self.set_image(path, "pasted picture")
+            cb.read_texture_async(None, got_texture)
+            return True
+        return False
+
+    def look_at(self, image, emit, info):
+        """worker thread: vision.py on the picture -> the agent's image dict, or None (info["err"])"""
+        path, name = image
+        try:                                         # a copy beside the chat history, so its link keeps working
+            os.makedirs(PICTURES, mode=0o700, exist_ok=True)
+            keep = os.path.join(PICTURES, time.strftime("%Y%m%d-%H%M%S-") + os.path.basename(path))
+            shutil.copy2(path, keep)
+        except OSError:
+            keep = path
+        emit("tool", "look", name)
+        try:
+            res = VI.look(keep)
+        except Exception as e:  # noqa: BLE001
+            info["err"], info["err_plain"] = "Could not look at the picture: %s" % e, True
+            return None
+        emit("tool_done", "look", 0, "%s on the %s (%.0f ms): %s%s" % (
+            res["name"], res["backend"].upper(), res["ms"], ", ".join(VI.labels(res)),
+            "; " + res["note"] if res.get("note") else ""))
+        return dict(name=name, path=keep, text=VI.note(res, name), labels=VI.labels(res))
 
     def send_or_stop(self):
         if self.busy:
@@ -625,6 +765,9 @@ class Window(Adw.ApplicationWindow):
             return
         buf = self.entry.get_buffer()
         text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False).strip()
+        image = self.image
+        if image and not text:
+            text = "What is in this picture?"
         if not text or not self.client:
             return
         try:
@@ -633,16 +776,19 @@ class Window(Adw.ApplicationWindow):
             self.toast(str(error))
             return
         buf.set_text("")
-        self.add_bubble("user", text)
+        user = self.add_bubble("user", text)
+        if image:
+            user.add_picture(image[0])
+            self.set_image(None)
         bot = self.add_bubble("bot", "…")
         self.busy = True
         self.history_btn.set_sensitive(False)
         self.stop_flag = False
         self.send_btn.set_icon_name("media-playback-stop-symbolic")
         self.send_btn.set_tooltip_text("Stop")
-        threading.Thread(target=self.worker, args=(prompt, bot, filename, text), daemon=True).start()
+        threading.Thread(target=self.worker, args=(prompt, bot, filename, text, image), daemon=True).start()
 
-    def worker(self, text, bot, filename, display_user):
+    def worker(self, text, bot, filename, display_user, image=None):
         info, steps = {}, {}
         s = self.settings
         seed = int(time.time() * 1000) & 0x7FFFFFFF
@@ -665,7 +811,8 @@ class Window(Adw.ApplicationWindow):
                 GLib.idle_add(self.add_step, bot, a[0], a[1], steps)
             elif kind == "tool":
                 what = {"search_files": "Searching your files for", "web_search": "Searching the web for",
-                        "read_file": "Reading", "recall": "Looking back:"}.get(a[0], a[0])
+                        "read_file": "Reading", "recall": "Looking back:",
+                        "look": "Looking at the picture"}.get(a[0], a[0])
                 GLib.idle_add(self.add_step, bot, a[0], "%s \u201c%s\u201d\u2026" % (what, a[1][:80]), steps)
             elif kind == "tool_done":
                 GLib.idle_add(self.finish_step, a[0], a[1], a[2], steps)
@@ -696,10 +843,16 @@ class Window(Adw.ApplicationWindow):
                 info["err"] = a[0]
             elif kind == "history_error":
                 info["history_error"] = True
+        img = None
+        if image:
+            img = self.look_at(image, emit, info)
+            if img is None:
+                GLib.idle_add(self.finish, bot, "", info, filename)
+                return
         before = len(self.agent.turns)
         try:
             reply = self.agent.turn(text, emit, ga, filename=filename, format_code=bool(T.CODE.search(text)),
-                                    display_user=display_user)
+                                    display_user=display_user, image=img)
         except Exception as e:  # noqa: BLE001
             reply, info["err"] = "", str(e)
         if len(self.agent.turns) > before:
@@ -740,7 +893,7 @@ class Window(Adw.ApplicationWindow):
         self.send_btn.set_tooltip_text("Send (Enter)")
         bot.set_markdown(reply or "(no reply)")
         if info.get("err"):
-            self.toast("Engine: " + info["err"])
+            self.toast(info["err"] if info.get("err_plain") else "Engine: " + info["err"])
             if "context full" in info["err"]:
                 self.add_bubble("note", "The conversation fills the context. Start a new chat (+).")
             return False

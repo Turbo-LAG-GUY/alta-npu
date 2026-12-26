@@ -1,0 +1,9 @@
+84a85,88
+>    /* alta (2026-12-25, test library v7il): an input tile wider than a quarter of the input buffer cannot be
+>     * interleaved by 4 (as in calc_interleave_mode() of etnaviv_ml_nn_v8.c, which returns 2 here). With 4, a 5x5
+>     * kernel on a 16-wide tile got twice the kernels per core that the accumulation buffer holds, and the NPU's
+>     * output was wrong (MobileNetV4's 5x5 depthwise layers on 16x16 tiles; ~/alta-npu/vision/VISION.md). */
+86c90
+<       return MIN2(mode, 4);
+---
+>       return MIN2(mode, 2);
