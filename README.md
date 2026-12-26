@@ -99,6 +99,50 @@ shared. A test also requires no kernel messages, and a clean 5-minute watch afte
   at 800 MHz. Both decisions, and how to bring power-down mode back, are in
   [research/2026-11-08-npu-power-and-clock-options.md](research/2026-11-08-npu-power-and-clock-options.md).
 
+## Pictures in Alta Chat (December 2026)
+
+Alta Chat ([chat/](chat)) is a chat window on the board for a small language model (SmolLM2) whose prompts run on the
+NPU. Since 2026-12-25 it takes pictures too ([chat/vision.py](chat/vision.py)). An image classifier names the
+picture's main subject, and its top 3 guesses become the source the language model answers from. It labels the main
+subject from ImageNet's 1,000 categories only: it can't read text, count things or describe a whole scene. Full notes:
+[vision/VISION.md](vision/VISION.md).
+
+**The model.** MobileNet-V5 (2025) is far too big for this NPU, so the classifier is **MobileNetV4 Conv-Medium**
+(2024, 9.7M parameters, convolutions only). etnaviv runs a convolution on the NPU only if its weights use one scale
+per tensor, and that alone cost MobileNetV4 12 points of accuracy. Cross-layer equalisation (Nagel et al., 2019) won
+almost all of it back. [vision/pc/mnv4.py](vision/pc/mnv4.py) does the conversion. Accuracy on ImageNetV2's 9,500
+pictures that weren't used for calibration:
+
+| Model | Top-1 | Top-5 | On the NPU |
+|---|---|---|---|
+| MobileNetV4-M, float | 69.3% | 88.8% | no |
+| MobileNetV4-M, int8, one scale per channel | 67.3% | 87.5% | no (falls back to the CPU) |
+| MobileNetV4-M, int8, one scale per tensor | 57.0% | 79.3% | yes |
+| **MobileNetV4-M, one scale per tensor + equalised (the one used)** | **65.6%** | **86.6%** | yes, 102 of 103 layers |
+| MobileNet V1 (the test kit's model) | 57.7% | 78.8% | yes |
+
+**A Mesa bug, found and fixed.** MobileNetV4's first NPU runs gave wrong answers. One NPU job with each layer
+submitted separately and its output dumped ([vision/layer-probe.sh](vision/layer-probe.sh),
+[vision/layer_probe.py](vision/layer_probe.py)) showed 95 of 98 layers matching the CPU. The 3 wrong ones were all
+5×5 depthwise convolutions on 16-pixel-wide tiles. There, etnaviv's V7 code planned a 4-way interleave
+(`calc_interleave_mode()`), packing more kernels into each core than its accumulation buffer holds. A one-line change
+([vision/v7-interleave-fix.diff](vision/v7-interleave-fix.diff)) fixed it, and it is now patch 13 of the Mesa
+series in [upstream/etnaviv-ml-fixes](upstream/etnaviv-ml-fixes). Networks built from 3×3 convolutions, like MobileNet
+V1, never reach that case. On 1,000 pictures (one per class) on the board, no hangs and no kernel messages:
+
+| | Top-1 | Top-5 | Per picture |
+|---|---|---|---|
+| MobileNetV4, CPU (XNNPACK, 4 threads on the A73 cores) | 66.3% | 86.7% | 30.1 ms |
+| **MobileNetV4, NPU, with the fix** | **67.2%** | **87.0%** | **18.7 ms** |
+| MobileNet V1, CPU (same; the 39 ms above used 2 threads) | 59.4% | | 20.6 ms |
+| MobileNet V1, NPU | 58.8% | | 7.65 ms |
+
+**Pictures still run on the CPU.** The NPU is 1.6× faster per picture, but a single look through the guarded NPU
+path took 26 s: the test kit's waits before and after the job, and about 8 s compiling the model in a fresh process.
+On the CPU the whole look takes 0.64 s. Alta Chat's language model also holds the NPU for its whole session. So
+`auto` uses the NPU only for models proven there (MobileNet V1), and MobileNetV4 runs on the CPU. The fix's real value
+is upstream.
+
 ## How the work was done
 
 A board with 4 GB of RAM and a habit of locking up calls for care, so all of this followed a rulebook,
@@ -130,7 +174,7 @@ A board with 4 GB of RAM and a habit of locking up calls for care, so all of thi
 | [Alta-NPU-findings-summary.md](Alta-NPU-findings-summary.md) | The short version of the handoff |
 | [research/](research) | Root-cause analysis; power and clock options |
 | [patches/](patches) | Kernel patches (base and fix), plus a one-line Mesa change ([patches/mesa](patches/mesa)) |
-| [upstream/](upstream/etnaviv-reset-runtime-pm) | The RFC patch for mainline Linux, and how to send it |
+| [upstream/](upstream) | The RFC patch for mainline Linux ([etnaviv-reset-runtime-pm](upstream/etnaviv-reset-runtime-pm)) and the Mesa etnaviv ML series ([etnaviv-ml-fixes](upstream/etnaviv-ml-fixes)), and how to send them |
 | [scripts/](scripts) | The test kit: npu-run, npu-attempt, the T3/T4/WAKE test drivers, audit, out-of-tree build, progress log |
 | [root-steps/](root-steps) | Every root change, as a reviewed script |
 | [system/](system) | Config files the root steps install (udev rule, modprobe options, watchdog, service) |
@@ -139,6 +183,7 @@ A board with 4 GB of RAM and a habit of locking up calls for care, so all of thi
 | [build/](build) | The record of the installed build, and its combined diff |
 | [indicator/](indicator) | `npu_status.py`: a GNOME top-bar indicator and terminal view of what the NPU is doing; `npu_control.py`: the NPU job-queue window (limit, priority by name, what to do after a hang); `gpu_status.py`: the same kind of indicator for the Mali GPU |
 | [demo/](demo) | `classify.py`: the first standalone NPU demo |
+| [vision/](vision), [chat/vision.py](chat/vision.py) | Pictures in Alta Chat: the classifier worker, the PC conversion of MobileNetV4 ([vision/pc](vision/pc)), the NPU test ladder, the layer-by-layer probe and the interleave fix ([vision/VISION.md](vision/VISION.md)) |
 | [fpga/](fpga) | The Tang Nano 20K FPGA beside the board, over USB: `fpgarec.py`, the hang recorder's daemon (heartbeat and telemetry into a ring on the FPGA's TF card, which survives a board freeze); the stage-1 hang predictor that runs on the FPGA ([fpga/nn](fpga/nn)); a branch-predictor study for its RISC-V core ([fpga/bpred](fpga/bpred)); `fpgafs.py`, the FPGA as a folder in Files plus a 64 GB file store on its TF card. Set up by root steps [311](root-steps/311-tang-nano-20k-udev.sh), [312](root-steps/312-fpga-recorder-at-boot.sh) and [315](root-steps/315-fuse-user-allow-other.sh) |
 | [CLAUDE.md](CLAUDE.md), [.claude/](.claude) | Claude Code's project instructions, permissions and guard hook |
 | [PROGRESS.md](PROGRESS.md), [RESULTS.md](RESULTS.md), [CHANGELOG.md](CHANGELOG.md), [templates/](templates) | The records |
@@ -185,10 +230,17 @@ before running it. The root steps change the system.
   every A311D board. It is drafted but not sent: I will review it, sign it off and send it soon.
 - **Already in mainline:** patches 0001-0003 and the optional reset support.
 - **Not submitted:** the SH_EU clock-gating fix for revision 0x7120.
+- **Mesa:** [upstream/etnaviv-ml-fixes](upstream/etnaviv-ml-fixes) is a series of 13 fixes for etnaviv's ML code on
+  this NPU (int8, additions, layouts, tiling and faster read-back). Patch 13 is the interleave fix from the picture
+  work. On the NPU, Mesa's `test_teflon` suite gives 1,499 passed and 38 failed with all 13, and no hangs. The four
+  failures that weren't there in November happen with 12 patches too (details in the series README). It is not sent
+  yet: Mesa wants commit messages in the sender's own words, so they will be rewritten first.
 
 ## What's not in this repo
 
 - **`models/`:** third-party files. The sources and checksums are in the table above.
+- **The picture models and test pictures:** the converted MobileNetV4 (`vision/pc/mnv4.py` rebuilds it from timm's
+  `mobilenetv4_conv_medium.e500_r256_in1k` weights) and the ImageNetV2 pictures (1.2 GB).
 - **`audit/`:** full machine inventories from `scripts/alta-audit.sh`.
 - **Whole-boot logs:** kernel logs and journals from the incidents. Each incident keeps its notes, summaries and
   per-job captures.
