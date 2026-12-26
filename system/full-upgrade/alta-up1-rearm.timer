@@ -1,0 +1,6 @@
+[Unit]
+Description=Check the alta-up1 kernel 3 minutes after the start (root step 323)
+[Timer]
+OnBootSec=3min
+[Install]
+WantedBy=timers.target

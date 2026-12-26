@@ -1,0 +1,7 @@
+clockmgr: watching tid 21326 (hotcode/wakebench.py)
+clockmgr: tid 21326 (hotcode/wakebench.py) exited
+clockmgr predict, 54.9 s, lead 2.0 ms, quiet 3.0 ms, cap 30 ms
+target (main thread)                tid episodes   run_med  wall_med   period   hits   miss  b_pred b_react  boost_ms
+hotcode/wakebench.py              21326      109    4055us    4055us    500ms    105      0     104      12    1129.7 (exited)
+cluster A53: 47 clock writes, raised 315.9 ms in all (0.58% of the time) to 2016000 kHz
+cluster A73: 187 clock writes, raised 813.8 ms in all (1.48% of the time) to 2208000 kHz

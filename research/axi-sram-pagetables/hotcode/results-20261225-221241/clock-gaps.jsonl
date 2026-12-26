@@ -1,0 +1,12 @@
+{"core": "A73", "gap_ms": 20, "spin": "no", "mode": "off", "cpu": "{4}", "n": 100, "median_us": 7785.8, "p10_us": 5294.0, "p90_us": 14767.6, "mean_us": 8497.3}
+{"core": "A73", "gap_ms": 20, "spin": "yes", "mode": "off", "cpu": "{4}", "n": 100, "median_us": 3805.1, "p10_us": 3594.9, "p90_us": 4847.8, "mean_us": 4257.2}
+{"core": "A73", "gap_ms": 250, "spin": "no", "mode": "off", "cpu": "{4}", "n": 40, "median_us": 8034.8, "p10_us": 4790.0, "p90_us": 15678.1, "mean_us": 9270.4}
+{"core": "A73", "gap_ms": 250, "spin": "yes", "mode": "off", "cpu": "{4}", "n": 40, "median_us": 3909.3, "p10_us": 3768.2, "p90_us": 4785.9, "mean_us": 4541.4}
+{"core": "A73", "gap_ms": 1000, "spin": "no", "mode": "off", "cpu": "{4}", "n": 15, "median_us": 7840.1, "p10_us": 6511.8, "p90_us": 11395.4, "mean_us": 8235.7}
+{"core": "A73", "gap_ms": 1000, "spin": "yes", "mode": "off", "cpu": "{4}", "n": 15, "median_us": 3789.6, "p10_us": 3762.2, "p90_us": 5085.7, "mean_us": 4238.0}
+{"core": "A53", "gap_ms": 20, "spin": "no", "mode": "off", "cpu": "{0}", "n": 100, "median_us": 8320.8, "p10_us": 7775.8, "p90_us": 11856.5, "mean_us": 9294.2}
+{"core": "A53", "gap_ms": 20, "spin": "yes", "mode": "off", "cpu": "{0}", "n": 100, "median_us": 7877.2, "p10_us": 7498.0, "p90_us": 9532.5, "mean_us": 8736.1}
+{"core": "A53", "gap_ms": 250, "spin": "no", "mode": "off", "cpu": "{0}", "n": 40, "median_us": 14845.7, "p10_us": 10791.6, "p90_us": 24449.4, "mean_us": 16482.6}
+{"core": "A53", "gap_ms": 250, "spin": "yes", "mode": "off", "cpu": "{0}", "n": 40, "median_us": 8074.7, "p10_us": 7681.8, "p90_us": 13527.6, "mean_us": 9680.6}
+{"core": "A53", "gap_ms": 1000, "spin": "no", "mode": "off", "cpu": "{0}", "n": 15, "median_us": 10843.5, "p10_us": 8281.0, "p90_us": 16931.7, "mean_us": 12076.4}
+{"core": "A53", "gap_ms": 1000, "spin": "yes", "mode": "off", "cpu": "{0}", "n": 15, "median_us": 8826.6, "p10_us": 7453.2, "p90_us": 15261.1, "mean_us": 10678.6}

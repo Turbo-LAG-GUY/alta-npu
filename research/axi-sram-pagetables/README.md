@@ -81,3 +81,88 @@ Side wins found on the way: governor overhead (schedutil rate limit, root, Jorda
   (fpgarec, 105 KB/wake) uses 0.8% of a core; fixing its polling is the better win.
 - Verdict for the desktop: ideas 1 and 3 have small ceilings. Not yet measured: a game under FEX (Portal), the one
   big repeating CPU workload left; measure it the next time Jordan plays (perf stat -p on the "exe" process).
+
+## Idea 3: how much code do the repeating scripts really run? (2026-12-25, perf cpu-clock, no root, no PMU)
+Back to the original idea after the security fix. 30 s of `perf record -e cpu-clock:u -F 4000` on the four Python tray
+scripts (sram/gpu/npu/fpga_status.py, ~9% of one core together), 5,566 samples, every one in file-backed code
+(`results/hotcode-20261225-*`: samples + each process's maps):
+
+- 73% in `/usr/bin/python3.12` (Ubuntu's python3 has the interpreter built in, no libpython), 22% in libc, 3% glib,
+  the rest under 1% each (gobject, gio, gtk, _gi). The same pages serve every process: one SRAM copy would cover all
+  four, and every other Python script on the board.
+- **50% of the samples fall in 25 pages (100 KiB), 80% in 292 KiB, 90% in 468 KiB**, 99% in 1.1 MiB; 1.4 MiB touched.
+  So the hot code fits in the 512 KiB CPU/GPU share; the per-wake traffic measured earlier (1-4 MB) is mostly data.
+- Still unknown: how much of each wake is instruction-fetch misses to DRAM (needs the PMU again: root step 313 is
+  live only until a reboot, and the board rebooted into v5.1). That is the ceiling for code-in-SRAM.
+
+Next, to try idea 3 directly (needs Jordan): a user-space prototype. An LD_PRELOAD shim reads the hot-page list,
+copies those pages into a cached `/dev/alta-sram` allocation, cleans the D-cache / invalidates the I-cache, and maps
+each SRAM page over its code page at the same address (MAP_FIXED, read + exec). A benchmark times the scripts'
+refresh with the code in DRAM vs SRAM, idle and with 3 DRAM hogs. Needs `allow_cached=1` (sudo, until reboot) and is
+the first instruction fetch from the SRAM ever on this board: if the interconnect refuses fetches the process gets
+SIGBUS (small chance of a whole-board error). Code in the SRAM also needs `axi_sram=N` before it is used for real.
+
+## Idea 3 prototype: hot code run from the SRAM (2026-12-25, Jordan's OK; `hotcode/`, results in `hotcode/results-20261225-221241`)
+Jordan set `allow_cached=1` (until reboot). CPU only, no NPU, no kernel messages in any run.
+
+- **First instruction fetch from the AXI SRAM on this board** (`hotcode/canary.c`): 512 tiny functions written to a cached
+  SRAM page, pushed out with DC CIVAC, read back from the SRAM, mapped read + exec and called: right on an A53 (cpu0)
+  and an A73 (cpu4). The interconnect accepts instruction fetches from the SRAM.
+- **Loader** (`hotcode/sramtext.c`, LD_PRELOAD): copies the listed hot code pages into one cached `/dev/alta-sram`
+  allocation (or a memfd in RAM, the control with the same mapping shape), checks the copies in the store itself,
+  then maps each run of pages over the original code at the same address. Python ran normally from it: 56 of the 59
+  listed pages (224 KiB, 35 runs) from the SRAM; the other 3 belong to `_json`, loaded after start-up. The file cache
+  handed its SRAM banks back for the allocation and refilled afterwards, as designed.
+- **Benchmark** (`hotcode/wakebench.py`): a tray-script-like refresh (about 40 /proc and /sys files parsed, a JSON round
+  trip, formatted lines) every 20 ms; "cold" = 8 MiB streamed through the caches before each wake. Hot pages from a perf
+  profile of the benchmark itself (`hotpages.py`): 236 KiB covers 73% of its samples. `run.sh`: 3 rounds with the mode
+  order rotated, 200 wakes per run, median of the per-run medians:
+
+| condition | code left alone | copy in RAM | copy in SRAM | SRAM vs left alone | SRAM vs RAM copy |
+|---|---|---|---|---|---|
+| A53, idle, cold | 8,647 us | 8,984 | 8,479 | 0.980 | 0.944 |
+| A53, 3 DRAM hogs, cold | 9,628 | 9,906 | 9,419 | 0.978 | 0.951 |
+| A73, idle, cold | 7,914 | 7,936 | 7,870 | 0.994 | 0.992 |
+| A73, 3 DRAM hogs, cold | 3,829 | 3,819 | 3,779 | 0.987 | 0.989 |
+| A53, idle, warm | 8,755 | 8,838 | 8,450 | 0.965 | 0.956 |
+| A73, idle, warm | 7,783 | 7,835 | 7,935 | 1.020 | 1.013 |
+
+- **Code in the SRAM saves 1-5%**, about the size of the round-to-round spread (A53 per-round medians overlap; the A73
+  hog case is consistently ~1.3% faster). Cold and warm wakes take the same time: this wake is not held up by fetching
+  its code from DRAM, so moving code to the SRAM can't do much for it.
+- **The clock is the big lever.** With the hogs, the A73 wake took 3.8 ms instead of 7.9: the hogs keep the A73 cluster
+  (one frequency for cpu2-5) at full speed. Checked with a plain busy loop on cpu5 (`clock-check.txt`): cpu4 at
+  2,208,000 kHz, 3.81 ms per wake; without it the governor had dropped cpu4 to 1,200,000 kHz between wakes, 7.80 ms. A
+  20 ms sleep is enough for schedutil to lower the clock, and each short wake runs mostly before it climbs again. This
+  is probably also what the unexplained "busy loops raise glmark2 FPS" result (2026-11) was.
+- Verdict: for short periodic wakes, code in the SRAM is a 1-5% effect and the CPU clock a 2x effect. Idea 3's
+  "learn when it wakes, prepare just before" fits the clock better than the cache: raise the clock (or the task's
+  utilisation clamp, `sched_setattr` uclamp.min) just before a predicted wake instead of loading code. Idea 1 (page
+  tables) targets the same kind of short accesses and the same small DRAM share, so a bigger win is unlikely there too,
+  apart from DRAM-saturated workloads (a game under FEX, still unmeasured).
+
+## Clock manager with uclamp: not possible on this kernel yet (2026-12-25, Jordan: "try the clock manager with uclamp")
+- **`CONFIG_UCLAMP_TASK is not set`** in the running kernel (/proc/config.gz; no sched_util_clamp sysctls). Turning it on
+  adds fields to every task's and run queue's scheduler data, which every module is built against: it needs a new
+  kernel release with all modules rebuilt (the patched etnaviv and the other out-of-tree modules too), a new initramfs
+  and boot entry. The v5/v5.1 images could keep "same release, same modules" only because they changed no such config.
+- No power data to price a boost: no `dynamic-power-coefficient` in the device tree (no energy model for the CPUs), no
+  power-supply or power hwmon sensor. Clock steps: A53 (cpu0-1) 0.5-2.016 GHz, A73 (cpu2-5, one policy) 0.5-2.208 GHz.
+- What a raised clock gives at the tray scripts' gaps (`hotcode/results-20261225-221241/clock-gaps.jsonl`; wakebench warm, a busy loop on a
+  sibling core standing in for a raised minimum clock):
+
+| core | gap | clock left alone | clock kept up | speed-up |
+|---|---|---|---|---|
+| A73 cpu4 | 20 ms | 7.79 ms | 3.81 ms | 2.05x |
+| A73 cpu4 | 250 ms | 8.03 ms | 3.91 ms | 2.06x |
+| A73 cpu4 | 1 s | 7.84 ms | 3.79 ms | 2.07x |
+| A53 cpu0 | 20 ms | 8.32 ms | 7.88 ms | 1.06x |
+| A53 cpu0 | 250 ms | 14.85 ms | 8.07 ms | 1.84x |
+| A53 cpu0 | 1 s | 10.84 ms | 8.83 ms | 1.23x |
+
+- Routes: (1) delegate the per-cluster minimum clock (`cpufreq/policy0,2/scaling_min_freq`, root step) so a user-space
+  manager can raise it just before a predicted wake and drop it after: works on this kernel, can boost *before* the wake
+  (uclamp only acts once the task runs), thermal limits still win (cpufreq QoS), but it lifts the whole cluster and each
+  clock change costs ~1.1 ms of CPU (2026-12-24). (2) A uclamp kernel (above): per task, standard, a big job.
+- No user-space-only way found: a short busy loop can't raise schedutil's estimate fast enough (PELT ramps over ~32 ms).
+

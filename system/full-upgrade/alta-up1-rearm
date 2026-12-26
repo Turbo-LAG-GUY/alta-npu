@@ -1,0 +1,15 @@
+#!/bin/sh
+# alta-up1-rearm (root step 323): runs 3 minutes after a start. If 6.12.73-alta-up1 started well, let the next start
+# use it again (alta_up_try=1; GRUB clears it before starting the kernel, so a failed start falls back to v2).
+REL=6.12.73-alta-up1
+ENV=/boot/efi/alta-trial.env
+P=/sys/module/alta_sram/parameters
+[ "$(uname -r)" = "$REL" ] || exit 0
+[ "$(cat $P/filecache_version 2>/dev/null)" = 2 ] || { echo "no v2 file cache: the next start uses v2"; exit 1; }
+if [ "$(cat $P/filecache_stale)" != 0 ]; then echo "stale copies counted: the next start uses v2"; exit 1; fi
+if journalctl -k -b 0 -o cat --no-pager 2>/dev/null | grep -qE 'Oops|BUG:|Internal error|Unable to handle kernel|kernel BUG|Call trace:'; then
+  echo "kernel oops/BUG in this start: the next start uses v2"; exit 1
+fi
+n=0; while ! systemctl is-active --quiet graphical.target && [ $n -lt 30 ]; do sleep 10; n=$((n + 1)); done
+systemctl is-active --quiet graphical.target || { echo "no desktop: the next start uses v2"; exit 1; }
+grub-editenv $ENV set alta_up_try=1 && sync -f $ENV && echo "$REL started well: the next start uses it again"

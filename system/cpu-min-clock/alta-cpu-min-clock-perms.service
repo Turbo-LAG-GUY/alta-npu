@@ -1,0 +1,12 @@
+# /etc/systemd/system/alta-cpu-min-clock-perms.service (installed by ~/alta-npu/root-steps/320, 2026-12-26)
+[Unit]
+Description=alta: let jordan set the CPU clusters' minimum clock (clock manager)
+After=sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/alta-cpu-min-clock-perms
+
+[Install]
+WantedBy=multi-user.target

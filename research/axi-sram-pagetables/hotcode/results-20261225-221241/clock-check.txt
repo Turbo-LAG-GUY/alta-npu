@@ -1,0 +1,2 @@
+spin=none cpu4 clock 2208000->1200000 kHz: {"mode": "off", "cpu": "{4}", "n": 150, "median_us": 7803.5, "p10_us": 4520.7, "p90_us": 11670.2, "mean_us": 8151.7}
+spin=cpu5 cpu4 clock 2208000->2208000 kHz: {"mode": "off", "cpu": "{4}", "n": 150, "median_us": 3807.7, "p10_us": 3771.0, "p90_us": 4532.5, "mean_us": 4247.6}

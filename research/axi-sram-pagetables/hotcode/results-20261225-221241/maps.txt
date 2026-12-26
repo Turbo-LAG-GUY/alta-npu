@@ -1,0 +1,57 @@
+00400000-00a0d000 r-xp 00000000 00:1c 11322160                           /usr/bin/python3.12
+00a1f000-00a20000 r--p 0060f000 00:1c 11322160                           /usr/bin/python3.12
+00a20000-00b8b000 rw-p 00610000 00:1c 11322160                           /usr/bin/python3.12
+00b8b000-00b8f000 rw-p 00000000 00:00 0 
+117ee000-119a1000 rw-p 00000000 00:00 0                                  [heap]
+ffff85710000-ffff8573e000 r-xp 00000000 00:1c 5903164                    /usr/lib/aarch64-linux-gnu/liblzma.so.5.4.5
+ffff8573e000-ffff8574f000 ---p 0002e000 00:1c 5903164                    /usr/lib/aarch64-linux-gnu/liblzma.so.5.4.5
+ffff8574f000-ffff85750000 r--p 0002f000 00:1c 5903164                    /usr/lib/aarch64-linux-gnu/liblzma.so.5.4.5
+ffff85750000-ffff85751000 rw-p 00030000 00:1c 5903164                    /usr/lib/aarch64-linux-gnu/liblzma.so.5.4.5
+ffff85760000-ffff85769000 r-xp 00000000 00:1c 11321921                   /usr/lib/python3.12/lib-dynload/_lzma.cpython-312-aarch64-linux-gnu.so
+ffff85769000-ffff8577f000 ---p 00009000 00:1c 11321921                   /usr/lib/python3.12/lib-dynload/_lzma.cpython-312-aarch64-linux-gnu.so
+ffff8577f000-ffff85780000 r--p 0000f000 00:1c 11321921                   /usr/lib/python3.12/lib-dynload/_lzma.cpython-312-aarch64-linux-gnu.so
+ffff85780000-ffff85781000 rw-p 00010000 00:1c 11321921                   /usr/lib/python3.12/lib-dynload/_lzma.cpython-312-aarch64-linux-gnu.so
+ffff85790000-ffff857a0000 r-xp 00000000 00:1c 5903084                    /usr/lib/aarch64-linux-gnu/libbz2.so.1.0.4
+ffff857a0000-ffff857af000 ---p 00010000 00:1c 5903084                    /usr/lib/aarch64-linux-gnu/libbz2.so.1.0.4
+ffff857af000-ffff857b0000 r--p 0000f000 00:1c 5903084                    /usr/lib/aarch64-linux-gnu/libbz2.so.1.0.4
+ffff857b0000-ffff857b1000 rw-p 00010000 00:1c 5903084                    /usr/lib/aarch64-linux-gnu/libbz2.so.1.0.4
+ffff857c0000-ffff857c5000 r-xp 00000000 00:1c 11321904                   /usr/lib/python3.12/lib-dynload/_bz2.cpython-312-aarch64-linux-gnu.so
+ffff857c5000-ffff857df000 ---p 00005000 00:1c 11321904                   /usr/lib/python3.12/lib-dynload/_bz2.cpython-312-aarch64-linux-gnu.so
+ffff857df000-ffff857e0000 r--p 0000f000 00:1c 11321904                   /usr/lib/python3.12/lib-dynload/_bz2.cpython-312-aarch64-linux-gnu.so
+ffff857e0000-ffff857e1000 rw-p 00010000 00:1c 11321904                   /usr/lib/python3.12/lib-dynload/_bz2.cpython-312-aarch64-linux-gnu.so
+ffff857f0000-ffff85846000 r-xp 00000000 00:1c 11321918                   /usr/lib/python3.12/lib-dynload/_decimal.cpython-312-aarch64-linux-gnu.so
+ffff85846000-ffff8585f000 ---p 00056000 00:1c 11321918                   /usr/lib/python3.12/lib-dynload/_decimal.cpython-312-aarch64-linux-gnu.so
+ffff8585f000-ffff85860000 r--p 0005f000 00:1c 11321918                   /usr/lib/python3.12/lib-dynload/_decimal.cpython-312-aarch64-linux-gnu.so
+ffff85860000-ffff85863000 rw-p 00060000 00:1c 11321918                   /usr/lib/python3.12/lib-dynload/_decimal.cpython-312-aarch64-linux-gnu.so
+ffff85870000-ffff85879000 r-xp 00000000 00:1c 11321919                   /usr/lib/python3.12/lib-dynload/_json.cpython-312-aarch64-linux-gnu.so
+ffff85879000-ffff8588f000 ---p 00009000 00:1c 11321919                   /usr/lib/python3.12/lib-dynload/_json.cpython-312-aarch64-linux-gnu.so
+ffff8588f000-ffff85890000 r--p 0000f000 00:1c 11321919                   /usr/lib/python3.12/lib-dynload/_json.cpython-312-aarch64-linux-gnu.so
+ffff85890000-ffff85891000 rw-p 00010000 00:1c 11321919                   /usr/lib/python3.12/lib-dynload/_json.cpython-312-aarch64-linux-gnu.so
+ffff8589e000-ffff85c00000 rw-p 00000000 00:00 0 
+ffff85c00000-ffff86175000 r--p 00000000 00:1c 11408507                   /usr/lib/locale/locale-archive
+ffff86190000-ffff8632a000 r-xp 00000000 00:1c 11407454                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff8632a000-ffff8633d000 ---p 0019a000 00:1c 11407454                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff8633d000-ffff86340000 r--p 0019d000 00:1c 11407454                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff86340000-ffff86342000 rw-p 001a0000 00:1c 11407454                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff86342000-ffff8634e000 rw-p 00000000 00:00 0 
+ffff86350000-ffff8637a000 r-xp 00000000 00:1c 11490918                   /usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1
+ffff8637a000-ffff8638e000 ---p 0002a000 00:1c 11490918                   /usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1
+ffff8638e000-ffff86390000 r--p 0002e000 00:1c 11490918                   /usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1
+ffff86390000-ffff86391000 rw-p 00030000 00:1c 11490918                   /usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1
+ffff863a0000-ffff863ba000 r-xp 00000000 00:1c 5905956                    /usr/lib/aarch64-linux-gnu/libz.so.1.3
+ffff863ba000-ffff863cf000 ---p 0001a000 00:1c 5905956                    /usr/lib/aarch64-linux-gnu/libz.so.1.3
+ffff863cf000-ffff863d0000 r--p 0001f000 00:1c 5905956                    /usr/lib/aarch64-linux-gnu/libz.so.1.3
+ffff863d0000-ffff863d1000 rw-p 00020000 00:1c 5905956                    /usr/lib/aarch64-linux-gnu/libz.so.1.3
+ffff863e0000-ffff86465000 r-xp 00000000 00:1c 11407457                   /usr/lib/aarch64-linux-gnu/libm.so.6
+ffff86465000-ffff8647f000 ---p 00085000 00:1c 11407457                   /usr/lib/aarch64-linux-gnu/libm.so.6
+ffff8647f000-ffff86480000 r--p 0008f000 00:1c 11407457                   /usr/lib/aarch64-linux-gnu/libm.so.6
+ffff86480000-ffff86481000 rw-p 00090000 00:1c 11407457                   /usr/lib/aarch64-linux-gnu/libm.so.6
+ffff8649f000-ffff864c6000 r-xp 00000000 00:1c 11407451                   /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffff864ca000-ffff864ce000 rw-p 00000000 00:00 0 
+ffff864ce000-ffff864d5000 r--s 00000000 00:1c 11407443                   /usr/lib/aarch64-linux-gnu/gconv/gconv-modules.cache
+ffff864d5000-ffff864d9000 rw-p 00000000 00:00 0 
+ffff864d9000-ffff864db000 r--p 00000000 00:00 0                          [vvar]
+ffff864db000-ffff864dd000 r-xp 00000000 00:00 0                          [vdso]
+ffff864dd000-ffff864df000 r--p 0002e000 00:1c 11407451                   /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffff864df000-ffff864e1000 rw-p 00030000 00:1c 11407451                   /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+fffffa5fe000-fffffa620000 rw-p 00000000 00:00 0                          [stack]

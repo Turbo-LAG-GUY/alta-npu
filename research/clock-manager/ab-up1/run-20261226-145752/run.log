@@ -1,0 +1,25 @@
+1102.98 start: results in /home/jordan/alta-npu/research/clock-manager/ab-up1/run-20261226-145752; alta-clockmgr stopped for the run
+1158.39 U1-plain: {"cpu_hist": {"0": 7, "2": 33, "3": 28, "4": 20, "5": 12}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 7921.2, "p10_us": 5268.8, "p90_us": 10313.3, "mean_us": 8332.7}
+1213.64 U2-mgr: {"cpu_hist": {"0": 2, "1": 20, "2": 13, "3": 11, "4": 10, "5": 44}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 3965.6, "p10_us": 3713.8, "p90_us": 8198.8, "mean_us": 5152.7}
+1269.01 U3-uclamp: {"cpu_hist": {"2": 5, "3": 61, "4": 19, "5": 15}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 4719.7, "p10_us": 4063.2, "p90_us": 4837.6, "mean_us": 4653.6}
+1324.31 U4-both: {"cpu_hist": {"3": 4, "4": 59, "5": 37}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 3823.7, "p10_us": 3740.4, "p90_us": 4197.7, "mean_us": 3971.5}
+1379.68 U5-both: {"cpu_hist": {"3": 36, "4": 63, "5": 1}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 3883.7, "p10_us": 3694.7, "p90_us": 4963.0, "mean_us": 5084.5}
+1434.96 U6-uclamp: {"cpu_hist": {"2": 38, "3": 58, "4": 1, "5": 3}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 4475.1, "p10_us": 4137.3, "p90_us": 5579.3, "mean_us": 4810.9}
+1490.27 U7-mgr: {"cpu_hist": {"0": 14, "1": 7, "2": 54, "4": 3, "5": 22}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 3904.7, "p10_us": 3737.5, "p90_us": 8673.8, "mean_us": 5076.3}
+1545.63 U8-plain: {"cpu_hist": {"0": 7, "1": 31, "5": 62}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 7747.8, "p10_us": 5794.5, "p90_us": 22911.4, "mean_us": 12120.9}
+1545.68 knob watcher present: eas=0 settle=100
+1710.88 E1-eas0 idle desktop: {"secs": 150.01, "model_energy_J": {"A53": 1.233, "A73": 20.738}, "model_total_J": 21.97, "model_avg_mW": 146.5, "busy_cpu_s": {"A53": 20.55, "A73": 36.4}, "mean_clock_mhz": {"A53": 650, "A73": 1142}, "clock_changes_per_s": {"A53": 30.1, "A73": 29.4}}
+1766.18 E1-eas0-wb: {"cpu_hist": {"0": 17, "4": 35, "5": 48}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 7643.5, "p10_us": 6382.7, "p90_us": 22864.1, "mean_us": 9626.7}
+1931.93 E2-eas1 idle desktop: {"secs": 150.04, "model_energy_J": {"A53": 4.008, "A73": 12.499}, "model_total_J": 16.507, "model_avg_mW": 110.0, "busy_cpu_s": {"A53": 47.76, "A73": 16.51}, "mean_clock_mhz": {"A53": 741, "A73": 1152}, "clock_changes_per_s": {"A53": 32.9, "A73": 31.9}}
+1987.26 E2-eas1-wb: {"cpu_hist": {"0": 4, "1": 95, "2": 1}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 23441.6, "p10_us": 13500.7, "p90_us": 26224.6, "mean_us": 22225.5}
+2152.54 E3-eas1 idle desktop: {"secs": 150.04, "model_energy_J": {"A53": 4.098, "A73": 12.559}, "model_total_J": 16.657, "model_avg_mW": 111.0, "busy_cpu_s": {"A53": 51.69, "A73": 15.54}, "mean_clock_mhz": {"A53": 758, "A73": 1155}, "clock_changes_per_s": {"A53": 37.3, "A73": 30.8}}
+2207.89 E3-eas1-wb: {"cpu_hist": {"0": 19, "1": 77, "2": 1, "3": 3}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 23151.3, "p10_us": 12367.8, "p90_us": 26135.5, "mean_us": 20553.9}
+2373.62 E4-eas0 idle desktop: {"secs": 150.01, "model_energy_J": {"A53": 0.996, "A73": 19.262}, "model_total_J": 20.257, "model_avg_mW": 135.0, "busy_cpu_s": {"A53": 19.59, "A73": 33.05}, "mean_clock_mhz": {"A53": 622, "A73": 1147}, "clock_changes_per_s": {"A53": 25.4, "A73": 28.9}}
+2428.97 E4-eas0-wb: {"cpu_hist": {"0": 9, "4": 55, "5": 36}, "mode": "off", "cpu": "{0, 1, 2, 3, 4, 5}", "n": 100, "median_us": 7607.3, "p10_us": 5615.2, "p90_us": 8104.8, "mean_us": 8441.1}
+2566.03 S settle=100 clkcost done
+2702.61 S settle=20 clkcost done
+3303.93 S settle=20 soak: {"settle_us": 20, "secs": 600, "forced_raises": 9984, "raise_write_median_us": 384, "raises_that_changed_clock": 5146, "clock_changes": {"A53": 39328, "A73": 28603}, "clock_changes_per_s": {"A53": 66, "A73": 48}, "checks_ok": 1807730, "checks_bad": 0, "workers_reported": 6, "workers_exitcodes": [0, 0, 0, 0, 0, 0], "kernel_errors": [], "pass": true}
+3440.49 S settle=5 clkcost done
+4041.76 S settle=5 soak: {"settle_us": 5, "secs": 600, "forced_raises": 9984, "raise_write_median_us": 289, "raises_that_changed_clock": 4921, "clock_changes": {"A53": 39317, "A73": 29160}, "clock_changes_per_s": {"A53": 66, "A73": 49}, "checks_ok": 1822388, "checks_bad": 0, "workers_reported": 6, "workers_exitcodes": [0, 0, 0, 0, 0, 0], "kernel_errors": [], "pass": true}
+4042.39 all done
+4042.58 restored: knobs requested back to eas 0 / settle 100, minimums at the hardware minimum, alta-clockmgr started

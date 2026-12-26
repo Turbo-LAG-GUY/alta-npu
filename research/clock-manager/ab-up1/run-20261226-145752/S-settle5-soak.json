@@ -1,0 +1,1 @@
+{"settle_us": 5, "secs": 600, "forced_raises": 9984, "raise_write_median_us": 289, "raises_that_changed_clock": 4921, "clock_changes": {"A53": 39317, "A73": 29160}, "clock_changes_per_s": {"A53": 66, "A73": 49}, "checks_ok": 1822388, "checks_bad": 0, "workers_reported": 6, "workers_exitcodes": [0, 0, 0, 0, 0, 0], "kernel_errors": [], "pass": true}

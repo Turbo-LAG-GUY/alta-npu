@@ -1,0 +1,47 @@
+#!/bin/sh
+exec tail -n +3 "$0"
+menuentry 'Alta full upgrade 6.12.73-alta-up1 (trial)' --class ubuntu --class gnu-linux --class gnu --class os {
+	recordfail
+	load_video
+	gfxmode $linux_gfx_mode
+	insmod gzio
+	insmod part_msdos
+	insmod btrfs
+	insmod fdt
+	search --no-floppy --fs-uuid --set=root a96d9cb4-f436-491a-ab83-929a1e3bca48
+	echo	'Loading Linux 6.12.73-alta-up1 (full upgrade) ...'
+	linux	/boot/alta-up1-6.12.73-alta-up1.gz root=UUID=a96d9cb4-f436-491a-ab83-929a1e3bca48 ro  noquiet splash drm.edid_firmware=HDMI-A-1:edid/tv-1080p30.bin video=HDMI-A-1:D cma=128M $vt_handoff panic=30 alta_sram.filecache_enabled=1 alta_sram.filecache_check=1 alta_sram.filecache_uid=1000 module_blacklist=alta_sram sysctl.kernel.sched_energy_aware=0
+	echo	'Loading device tree ...'
+	devicetree	/boot/alta-up1.dtb
+	echo	'Loading initial ramdisk ...'
+	initrd	/boot/initrd.img-6.12.73-alta-up1
+}
+# The upgrade starts only when alta_up_try is 1, once: GRUB sets it to 0 BEFORE starting it (FAT env file, which GRUB
+# can write), so if it hangs, the next start is the usual kernel. Nothing re-arms it: one start per
+# "root-steps/321-... --arm". If 46's block picked v2 for this start (consuming alta_try), give that back, since v2
+# isn't the one starting.
+insmod fat
+insmod loadenv
+insmod search_fs_uuid
+set alta_esp=
+search --no-floppy --fs-uuid --set=alta_esp 2ED7-9E44
+if [ -n "$alta_esp" ]; then
+	if [ -s "($alta_esp)/alta-trial.env" ]; then
+		set alta_up_try=
+		load_env --file "($alta_esp)/alta-trial.env" alta_up_try
+		if [ "$alta_up_try" = 1 ]; then
+			set alta_up_try=0
+			if save_env --file "($alta_esp)/alta-trial.env" alta_up_try; then
+				set alta_up_try=unread
+				load_env --file "($alta_esp)/alta-trial.env" alta_up_try
+				if [ "$alta_up_try" = 0 ]; then
+					if [ "$default" = 'Alta Night Light + AXI SRAM v2 (trial)' ]; then
+						set alta_try=1
+						save_env --file "($alta_esp)/alta-trial.env" alta_try
+					fi
+					set default='Alta full upgrade 6.12.73-alta-up1 (trial)'
+				fi
+			fi
+		fi
+	fi
+fi

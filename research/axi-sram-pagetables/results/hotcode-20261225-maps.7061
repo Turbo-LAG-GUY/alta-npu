@@ -1,0 +1,443 @@
+00400000-00a0d000 r-xp 00000000 00:1c 11322160                           /usr/bin/python3.12
+00a1f000-00a20000 r--p 0060f000 00:1c 11322160                           /usr/bin/python3.12
+00a20000-00b8b000 rw-p 00610000 00:1c 11322160                           /usr/bin/python3.12
+00b8b000-00b8f000 rw-p 00000000 00:00 0 
+1fdf5000-207eb000 rw-p 00000000 00:00 0                                  [heap]
+ffff78000000-ffff78021000 rw-p 00000000 00:00 0 
+ffff78021000-ffff7c000000 ---p 00000000 00:00 0 
+ffff7c000000-ffff7c021000 rw-p 00000000 00:00 0 
+ffff7c021000-ffff80000000 ---p 00000000 00:00 0 
+ffff837f0000-ffff83800000 ---p 00000000 00:00 0 
+ffff83800000-ffff84000000 rw-p 00000000 00:00 0 
+ffff84000000-ffff84021000 rw-p 00000000 00:00 0 
+ffff84021000-ffff88000000 ---p 00000000 00:00 0 
+ffff88000000-ffff88021000 rw-p 00000000 00:00 0 
+ffff88021000-ffff8c000000 ---p 00000000 00:00 0 
+ffff8c000000-ffff8c021000 rw-p 00000000 00:00 0 
+ffff8c021000-ffff90000000 ---p 00000000 00:00 0 
+ffff90000000-ffff90021000 rw-p 00000000 00:00 0 
+ffff90021000-ffff94000000 ---p 00000000 00:00 0 
+ffff94000000-ffff94021000 rw-p 00000000 00:00 0 
+ffff94021000-ffff98000000 ---p 00000000 00:00 0 
+ffff983c0000-ffff983c8000 r-xp 00000000 00:1c 448569                     /usr/lib/aarch64-linux-gnu/libogg.so.0.8.5
+ffff983c8000-ffff983df000 ---p 00008000 00:1c 448569                     /usr/lib/aarch64-linux-gnu/libogg.so.0.8.5
+ffff983df000-ffff983e0000 r--p 0000f000 00:1c 448569                     /usr/lib/aarch64-linux-gnu/libogg.so.0.8.5
+ffff983e0000-ffff983e1000 rw-p 00010000 00:1c 448569                     /usr/lib/aarch64-linux-gnu/libogg.so.0.8.5
+ffff983f0000-ffff98418000 r-xp 00000000 00:1c 448736                     /usr/lib/aarch64-linux-gnu/libvorbis.so.0.4.9
+ffff98418000-ffff9842f000 ---p 00028000 00:1c 448736                     /usr/lib/aarch64-linux-gnu/libvorbis.so.0.4.9
+ffff9842f000-ffff98430000 r--p 0002f000 00:1c 448736                     /usr/lib/aarch64-linux-gnu/libvorbis.so.0.4.9
+ffff98430000-ffff98431000 rw-p 00030000 00:1c 448736                     /usr/lib/aarch64-linux-gnu/libvorbis.so.0.4.9
+ffff98440000-ffff98449000 r-xp 00000000 00:1c 362915                     /usr/lib/aarch64-linux-gnu/libltdl.so.7.3.2
+ffff98449000-ffff9845f000 ---p 00009000 00:1c 362915                     /usr/lib/aarch64-linux-gnu/libltdl.so.7.3.2
+ffff9845f000-ffff98460000 r--p 0000f000 00:1c 362915                     /usr/lib/aarch64-linux-gnu/libltdl.so.7.3.2
+ffff98460000-ffff98461000 rw-p 00010000 00:1c 362915                     /usr/lib/aarch64-linux-gnu/libltdl.so.7.3.2
+ffff98470000-ffff98486000 r-xp 00000000 00:1c 394804                     /usr/lib/aarch64-linux-gnu/libtdb.so.1.4.10
+ffff98486000-ffff9849f000 ---p 00016000 00:1c 394804                     /usr/lib/aarch64-linux-gnu/libtdb.so.1.4.10
+ffff9849f000-ffff984a0000 r--p 0001f000 00:1c 394804                     /usr/lib/aarch64-linux-gnu/libtdb.so.1.4.10
+ffff984a0000-ffff984a1000 rw-p 00020000 00:1c 394804                     /usr/lib/aarch64-linux-gnu/libtdb.so.1.4.10
+ffff984b0000-ffff984b8000 r-xp 00000000 00:1c 448676                     /usr/lib/aarch64-linux-gnu/libvorbisfile.so.3.3.8
+ffff984b8000-ffff984cf000 ---p 00008000 00:1c 448676                     /usr/lib/aarch64-linux-gnu/libvorbisfile.so.3.3.8
+ffff984cf000-ffff984d0000 r--p 0000f000 00:1c 448676                     /usr/lib/aarch64-linux-gnu/libvorbisfile.so.3.3.8
+ffff984d0000-ffff984d1000 rw-p 00010000 00:1c 448676                     /usr/lib/aarch64-linux-gnu/libvorbisfile.so.3.3.8
+ffff984e0000-ffff984f0000 r-xp 00000000 00:1c 411654                     /usr/lib/aarch64-linux-gnu/libcanberra.so.0.2.5
+ffff984f0000-ffff984ff000 ---p 00010000 00:1c 411654                     /usr/lib/aarch64-linux-gnu/libcanberra.so.0.2.5
+ffff984ff000-ffff98500000 r--p 0001f000 00:1c 411654                     /usr/lib/aarch64-linux-gnu/libcanberra.so.0.2.5
+ffff98500000-ffff98501000 rw-p 00020000 00:1c 411654                     /usr/lib/aarch64-linux-gnu/libcanberra.so.0.2.5
+ffff9850d000-ffff98576000 rw-p 00000000 00:00 0 
+ffff985a0000-ffff985a4000 r-xp 00000000 00:1c 416744                     /usr/lib/aarch64-linux-gnu/libcanberra-gtk3.so.0.1.9
+ffff985a4000-ffff985bf000 ---p 00004000 00:1c 416744                     /usr/lib/aarch64-linux-gnu/libcanberra-gtk3.so.0.1.9
+ffff985bf000-ffff985c0000 r--p 0000f000 00:1c 416744                     /usr/lib/aarch64-linux-gnu/libcanberra-gtk3.so.0.1.9
+ffff985c0000-ffff985c1000 rw-p 00010000 00:1c 416744                     /usr/lib/aarch64-linux-gnu/libcanberra-gtk3.so.0.1.9
+ffff985cf000-ffff98610000 rw-p 00000000 00:00 0 
+ffff98610000-ffff9864d000 r-xp 00000000 00:1c 5967444                    /usr/lib/aarch64-linux-gnu/gvfs/libgvfscommon.so
+ffff9864d000-ffff9865b000 ---p 0003d000 00:1c 5967444                    /usr/lib/aarch64-linux-gnu/gvfs/libgvfscommon.so
+ffff9865b000-ffff98660000 r--p 0004b000 00:1c 5967444                    /usr/lib/aarch64-linux-gnu/gvfs/libgvfscommon.so
+ffff98660000-ffff98661000 rw-p 00050000 00:1c 5967444                    /usr/lib/aarch64-linux-gnu/gvfs/libgvfscommon.so
+ffff98670000-ffff986a2000 r-xp 00000000 00:1c 5967383                    /usr/lib/aarch64-linux-gnu/gio/modules/libgvfsdbus.so
+ffff986a2000-ffff986be000 ---p 00032000 00:1c 5967383                    /usr/lib/aarch64-linux-gnu/gio/modules/libgvfsdbus.so
+ffff986be000-ffff986c0000 r--p 0003e000 00:1c 5967383                    /usr/lib/aarch64-linux-gnu/gio/modules/libgvfsdbus.so
+ffff986c0000-ffff986c1000 rw-p 00040000 00:1c 5967383                    /usr/lib/aarch64-linux-gnu/gio/modules/libgvfsdbus.so
+ffff986cc000-ffff98780000 r--p 00000000 00:1c 516911                     /usr/share/themes/Yaru-dark/gtk-3.0/gtk.gresource
+ffff98780000-ffff98790000 ---p 00000000 00:00 0 
+ffff98790000-ffff98f90000 rw-p 00000000 00:00 0 
+ffff98f90000-ffff98fb6000 r-xp 00000000 00:1c 466217                     /usr/lib/aarch64-linux-gnu/libayatana-ido3-0.4.so.0.0.0
+ffff98fb6000-ffff98fcf000 ---p 00026000 00:1c 466217                     /usr/lib/aarch64-linux-gnu/libayatana-ido3-0.4.so.0.0.0
+ffff98fcf000-ffff98fd0000 r--p 0002f000 00:1c 466217                     /usr/lib/aarch64-linux-gnu/libayatana-ido3-0.4.so.0.0.0
+ffff98fd0000-ffff98fd1000 rw-p 00030000 00:1c 466217                     /usr/lib/aarch64-linux-gnu/libayatana-ido3-0.4.so.0.0.0
+ffff98fe0000-ffff98ffb000 r-xp 00000000 00:1c 456191                     /usr/lib/aarch64-linux-gnu/libdbusmenu-glib.so.4.0.12
+ffff98ffb000-ffff9900f000 ---p 0001b000 00:1c 456191                     /usr/lib/aarch64-linux-gnu/libdbusmenu-glib.so.4.0.12
+ffff9900f000-ffff99010000 r--p 0001f000 00:1c 456191                     /usr/lib/aarch64-linux-gnu/libdbusmenu-glib.so.4.0.12
+ffff99010000-ffff99011000 rw-p 00020000 00:1c 456191                     /usr/lib/aarch64-linux-gnu/libdbusmenu-glib.so.4.0.12
+ffff99020000-ffff99032000 r-xp 00000000 00:1c 423532                     /usr/lib/aarch64-linux-gnu/libdbusmenu-gtk3.so.4.0.12
+ffff99032000-ffff9904f000 ---p 00012000 00:1c 423532                     /usr/lib/aarch64-linux-gnu/libdbusmenu-gtk3.so.4.0.12
+ffff9904f000-ffff99050000 r--p 0001f000 00:1c 423532                     /usr/lib/aarch64-linux-gnu/libdbusmenu-gtk3.so.4.0.12
+ffff99050000-ffff99051000 rw-p 00020000 00:1c 423532                     /usr/lib/aarch64-linux-gnu/libdbusmenu-gtk3.so.4.0.12
+ffff99060000-ffff99074000 r-xp 00000000 00:1c 466235                     /usr/lib/aarch64-linux-gnu/libayatana-indicator3.so.7.0.0
+ffff99074000-ffff9908f000 ---p 00014000 00:1c 466235                     /usr/lib/aarch64-linux-gnu/libayatana-indicator3.so.7.0.0
+ffff9908f000-ffff99090000 r--p 0001f000 00:1c 466235                     /usr/lib/aarch64-linux-gnu/libayatana-indicator3.so.7.0.0
+ffff99090000-ffff99091000 rw-p 00020000 00:1c 466235                     /usr/lib/aarch64-linux-gnu/libayatana-indicator3.so.7.0.0
+ffff990a0000-ffff990ad000 r-xp 00000000 00:1c 466253                     /usr/lib/aarch64-linux-gnu/libayatana-appindicator3.so.1.0.0
+ffff990ad000-ffff990bf000 ---p 0000d000 00:1c 466253                     /usr/lib/aarch64-linux-gnu/libayatana-appindicator3.so.1.0.0
+ffff990bf000-ffff990c0000 r--p 0000f000 00:1c 466253                     /usr/lib/aarch64-linux-gnu/libayatana-appindicator3.so.1.0.0
+ffff990c0000-ffff990c1000 rw-p 00010000 00:1c 466253                     /usr/lib/aarch64-linux-gnu/libayatana-appindicator3.so.1.0.0
+ffff990ca000-ffff99130000 rw-p 00000000 00:00 0 
+ffff99130000-ffff99154000 r-xp 00000000 00:1c 409769                     /usr/lib/aarch64-linux-gnu/libgpg-error.so.0.34.0
+ffff99154000-ffff9916f000 ---p 00024000 00:1c 409769                     /usr/lib/aarch64-linux-gnu/libgpg-error.so.0.34.0
+ffff9916f000-ffff99170000 r--p 0002f000 00:1c 409769                     /usr/lib/aarch64-linux-gnu/libgpg-error.so.0.34.0
+ffff99170000-ffff99171000 rw-p 00030000 00:1c 409769                     /usr/lib/aarch64-linux-gnu/libgpg-error.so.0.34.0
+ffff99180000-ffff9921b000 r-xp 00000000 00:1c 10828704                   /usr/lib/aarch64-linux-gnu/libzstd.so.1.5.5
+ffff9921b000-ffff9922f000 ---p 0009b000 00:1c 10828704                   /usr/lib/aarch64-linux-gnu/libzstd.so.1.5.5
+ffff9922f000-ffff99230000 r--p 0009f000 00:1c 10828704                   /usr/lib/aarch64-linux-gnu/libzstd.so.1.5.5
+ffff99230000-ffff99231000 rw-p 000a0000 00:1c 10828704                   /usr/lib/aarch64-linux-gnu/libzstd.so.1.5.5
+ffff99240000-ffff9925e000 r-xp 00000000 00:1c 440266                     /usr/lib/aarch64-linux-gnu/liblz4.so.1.9.4
+ffff9925e000-ffff9926f000 ---p 0001e000 00:1c 440266                     /usr/lib/aarch64-linux-gnu/liblz4.so.1.9.4
+ffff9926f000-ffff99270000 r--p 0001f000 00:1c 440266                     /usr/lib/aarch64-linux-gnu/liblz4.so.1.9.4
+ffff99270000-ffff99271000 rw-p 00020000 00:1c 440266                     /usr/lib/aarch64-linux-gnu/liblz4.so.1.9.4
+ffff99280000-ffff99369000 r-xp 00000000 00:1c 5903123                    /usr/lib/aarch64-linux-gnu/libgcrypt.so.20.4.3
+ffff99369000-ffff9937b000 ---p 000e9000 00:1c 5903123                    /usr/lib/aarch64-linux-gnu/libgcrypt.so.20.4.3
+ffff9937b000-ffff99380000 r--p 000eb000 00:1c 5903123                    /usr/lib/aarch64-linux-gnu/libgcrypt.so.20.4.3
+ffff99380000-ffff99384000 rw-p 000f0000 00:1c 5903123                    /usr/lib/aarch64-linux-gnu/libgcrypt.so.20.4.3
+ffff99384000-ffff99385000 rw-p 00000000 00:00 0 
+ffff99390000-ffff9939b000 r-xp 00000000 00:1c 5086440                    /usr/lib/aarch64-linux-gnu/libcap.so.2.66
+ffff9939b000-ffff993af000 ---p 0000b000 00:1c 5086440                    /usr/lib/aarch64-linux-gnu/libcap.so.2.66
+ffff993af000-ffff993b0000 r--p 0000f000 00:1c 5086440                    /usr/lib/aarch64-linux-gnu/libcap.so.2.66
+ffff993b0000-ffff993b1000 rw-p 00010000 00:1c 5086440                    /usr/lib/aarch64-linux-gnu/libcap.so.2.66
+ffff993c0000-ffff99497000 r-xp 00000000 00:1c 8224543                    /usr/lib/aarch64-linux-gnu/libsystemd.so.0.38.0
+ffff99497000-ffff994a5000 ---p 000d7000 00:1c 8224543                    /usr/lib/aarch64-linux-gnu/libsystemd.so.0.38.0
+ffff994a5000-ffff994b0000 r--p 000e5000 00:1c 8224543                    /usr/lib/aarch64-linux-gnu/libsystemd.so.0.38.0
+ffff994b0000-ffff994b2000 rw-p 000f0000 00:1c 8224543                    /usr/lib/aarch64-linux-gnu/libsystemd.so.0.38.0
+ffff994c0000-ffff99512000 r-xp 00000000 00:1c 10843605                   /usr/lib/aarch64-linux-gnu/libdbus-1.so.3.32.4
+ffff99512000-ffff9952f000 ---p 00052000 00:1c 10843605                   /usr/lib/aarch64-linux-gnu/libdbus-1.so.3.32.4
+ffff9952f000-ffff99530000 r--p 0005f000 00:1c 10843605                   /usr/lib/aarch64-linux-gnu/libdbus-1.so.3.32.4
+ffff99530000-ffff99531000 rw-p 00060000 00:1c 10843605                   /usr/lib/aarch64-linux-gnu/libdbus-1.so.3.32.4
+ffff99540000-ffff99578000 r-xp 00000000 00:1c 423478                     /usr/lib/aarch64-linux-gnu/libatspi.so.0.0.1
+ffff99578000-ffff9958d000 ---p 00038000 00:1c 423478                     /usr/lib/aarch64-linux-gnu/libatspi.so.0.0.1
+ffff9958d000-ffff99590000 r--p 0003d000 00:1c 423478                     /usr/lib/aarch64-linux-gnu/libatspi.so.0.0.1
+ffff99590000-ffff99591000 rw-p 00040000 00:1c 423478                     /usr/lib/aarch64-linux-gnu/libatspi.so.0.0.1
+ffff995a0000-ffff995db000 r-xp 00000000 00:1c 429914                     /usr/lib/aarch64-linux-gnu/libatk-bridge-2.0.so.0.0.0
+ffff995db000-ffff995ee000 ---p 0003b000 00:1c 429914                     /usr/lib/aarch64-linux-gnu/libatk-bridge-2.0.so.0.0.0
+ffff995ee000-ffff995f0000 r--p 0003e000 00:1c 429914                     /usr/lib/aarch64-linux-gnu/libatk-bridge-2.0.so.0.0.0
+ffff995f0000-ffff995f1000 rw-p 00040000 00:1c 429914                     /usr/lib/aarch64-linux-gnu/libatk-bridge-2.0.so.0.0.0
+ffff995f1000-ffff995f2000 rw-p 00000000 00:00 0 
+ffff99600000-ffff99629000 r-xp 00000000 00:1c 429898                     /usr/lib/aarch64-linux-gnu/libatk-1.0.so.0.25209.1
+ffff99629000-ffff9963d000 ---p 00029000 00:1c 429898                     /usr/lib/aarch64-linux-gnu/libatk-1.0.so.0.25209.1
+ffff9963d000-ffff99640000 r--p 0002d000 00:1c 429898                     /usr/lib/aarch64-linux-gnu/libatk-1.0.so.0.25209.1
+ffff99640000-ffff99641000 rw-p 00030000 00:1c 429898                     /usr/lib/aarch64-linux-gnu/libatk-1.0.so.0.25209.1
+ffff99650000-ffff99e68000 r-xp 00000000 00:1c 429954                     /usr/lib/aarch64-linux-gnu/libgtk-3.so.0.2409.32
+ffff99e68000-ffff99e71000 ---p 00818000 00:1c 429954                     /usr/lib/aarch64-linux-gnu/libgtk-3.so.0.2409.32
+ffff99e71000-ffff99e80000 r--p 00821000 00:1c 429954                     /usr/lib/aarch64-linux-gnu/libgtk-3.so.0.2409.32
+ffff99e80000-ffff99e83000 rw-p 00830000 00:1c 429954                     /usr/lib/aarch64-linux-gnu/libgtk-3.so.0.2409.32
+ffff99e83000-ffff99e88000 rw-p 00000000 00:00 0 
+ffff99e90000-ffff99f90000 rw-p 00000000 00:00 0 
+ffff99f90000-ffff9a1d0000 rw-s 00000000 00:01 2287                       /memfd:wayland-cursor (deleted)
+ffff9a1d0000-ffff9a1e0000 ---p 00000000 00:00 0 
+ffff9a1e0000-ffff9a9e0000 rw-p 00000000 00:00 0 
+ffff9a9e0000-ffff9a9f0000 ---p 00000000 00:00 0 
+ffff9a9f0000-ffff9b1f0000 rw-p 00000000 00:00 0 
+ffff9b1f0000-ffff9b1fd000 r-xp 00000000 00:1c 450224                     /usr/lib/aarch64-linux-gnu/gio/modules/libdconfsettings.so
+ffff9b1fd000-ffff9b20f000 ---p 0000d000 00:1c 450224                     /usr/lib/aarch64-linux-gnu/gio/modules/libdconfsettings.so
+ffff9b20f000-ffff9b210000 r--p 0000f000 00:1c 450224                     /usr/lib/aarch64-linux-gnu/gio/modules/libdconfsettings.so
+ffff9b210000-ffff9b211000 rw-p 00010000 00:1c 450224                     /usr/lib/aarch64-linux-gnu/gio/modules/libdconfsettings.so
+ffff9b21a000-ffff9b250000 r--p 00000000 00:1c 10976257                   /usr/share/glib-2.0/schemas/gschemas.compiled
+ffff9b250000-ffff9b260000 ---p 00000000 00:00 0 
+ffff9b260000-ffff9ba60000 rw-p 00000000 00:00 0 
+ffff9ba60000-ffff9ba70000 ---p 00000000 00:00 0 
+ffff9ba70000-ffff9c270000 rw-p 00000000 00:00 0 
+ffff9c270000-ffff9c280000 ---p 00000000 00:00 0 
+ffff9c280000-ffff9ca80000 rw-p 00000000 00:00 0 
+ffff9ca80000-ffff9ca8b000 r-xp 00000000 00:1c 440552                     /usr/lib/aarch64-linux-gnu/libmd.so.0.1.0
+ffff9ca8b000-ffff9ca9f000 ---p 0000b000 00:1c 440552                     /usr/lib/aarch64-linux-gnu/libmd.so.0.1.0
+ffff9ca9f000-ffff9caa0000 r--p 0000f000 00:1c 440552                     /usr/lib/aarch64-linux-gnu/libmd.so.0.1.0
+ffff9caa0000-ffff9caa1000 rw-p 00010000 00:1c 440552                     /usr/lib/aarch64-linux-gnu/libmd.so.0.1.0
+ffff9cab0000-ffff9cac2000 r-xp 00000000 00:1c 440609                     /usr/lib/aarch64-linux-gnu/libbsd.so.0.12.1
+ffff9cac2000-ffff9cadf000 ---p 00012000 00:1c 440609                     /usr/lib/aarch64-linux-gnu/libbsd.so.0.12.1
+ffff9cadf000-ffff9cae0000 r--p 0001f000 00:1c 440609                     /usr/lib/aarch64-linux-gnu/libbsd.so.0.12.1
+ffff9cae0000-ffff9cae1000 rw-p 00020000 00:1c 440609                     /usr/lib/aarch64-linux-gnu/libbsd.so.0.12.1
+ffff9cae1000-ffff9cae2000 rw-p 00000000 00:00 0 
+ffff9caf0000-ffff9caf5000 r-xp 00000000 00:1c 440628                     /usr/lib/aarch64-linux-gnu/libXdmcp.so.6.0.0
+ffff9caf5000-ffff9cb0f000 ---p 00005000 00:1c 440628                     /usr/lib/aarch64-linux-gnu/libXdmcp.so.6.0.0
+ffff9cb0f000-ffff9cb10000 r--p 0000f000 00:1c 440628                     /usr/lib/aarch64-linux-gnu/libXdmcp.so.6.0.0
+ffff9cb10000-ffff9cb11000 rw-p 00010000 00:1c 440628                     /usr/lib/aarch64-linux-gnu/libXdmcp.so.6.0.0
+ffff9cb20000-ffff9cb22000 r-xp 00000000 00:1c 440516                     /usr/lib/aarch64-linux-gnu/libXau.so.6.0.0
+ffff9cb22000-ffff9cb3f000 ---p 00002000 00:1c 440516                     /usr/lib/aarch64-linux-gnu/libXau.so.6.0.0
+ffff9cb3f000-ffff9cb40000 r--p 0000f000 00:1c 440516                     /usr/lib/aarch64-linux-gnu/libXau.so.6.0.0
+ffff9cb40000-ffff9cb41000 rw-p 00010000 00:1c 440516                     /usr/lib/aarch64-linux-gnu/libXau.so.6.0.0
+ffff9cb50000-ffff9cb67000 r-xp 00000000 00:1c 11193451                   /usr/lib/aarch64-linux-gnu/libpangoft2-1.0.so.0.5200.1
+ffff9cb67000-ffff9cb7f000 ---p 00017000 00:1c 11193451                   /usr/lib/aarch64-linux-gnu/libpangoft2-1.0.so.0.5200.1
+ffff9cb7f000-ffff9cb80000 r--p 0001f000 00:1c 11193451                   /usr/lib/aarch64-linux-gnu/libpangoft2-1.0.so.0.5200.1
+ffff9cb80000-ffff9cb81000 rw-p 00020000 00:1c 11193451                   /usr/lib/aarch64-linux-gnu/libpangoft2-1.0.so.0.5200.1
+ffff9cb90000-ffff9cc28000 r-xp 00000000 00:1c 449013                     /usr/lib/aarch64-linux-gnu/libpixman-1.so.0.42.2
+ffff9cc28000-ffff9cc39000 ---p 00098000 00:1c 449013                     /usr/lib/aarch64-linux-gnu/libpixman-1.so.0.42.2
+ffff9cc39000-ffff9cc40000 r--p 00099000 00:1c 449013                     /usr/lib/aarch64-linux-gnu/libpixman-1.so.0.42.2
+ffff9cc40000-ffff9cc41000 rw-p 000a0000 00:1c 449013                     /usr/lib/aarch64-linux-gnu/libpixman-1.so.0.42.2
+ffff9cc50000-ffff9cc52000 r-xp 00000000 00:1c 448250                     /usr/lib/aarch64-linux-gnu/libxcb-shm.so.0.0.0
+ffff9cc52000-ffff9cc6f000 ---p 00002000 00:1c 448250                     /usr/lib/aarch64-linux-gnu/libxcb-shm.so.0.0.0
+ffff9cc6f000-ffff9cc70000 r--p 0000f000 00:1c 448250                     /usr/lib/aarch64-linux-gnu/libxcb-shm.so.0.0.0
+ffff9cc70000-ffff9cc71000 rw-p 00010000 00:1c 448250                     /usr/lib/aarch64-linux-gnu/libxcb-shm.so.0.0.0
+ffff9cc80000-ffff9cc8d000 r-xp 00000000 00:1c 449052                     /usr/lib/aarch64-linux-gnu/libxcb-render.so.0.0.0
+ffff9cc8d000-ffff9cc9f000 ---p 0000d000 00:1c 449052                     /usr/lib/aarch64-linux-gnu/libxcb-render.so.0.0.0
+ffff9cc9f000-ffff9cca0000 r--p 0000f000 00:1c 449052                     /usr/lib/aarch64-linux-gnu/libxcb-render.so.0.0.0
+ffff9cca0000-ffff9cca1000 rw-p 00010000 00:1c 449052                     /usr/lib/aarch64-linux-gnu/libxcb-render.so.0.0.0
+ffff9ccb0000-ffff9ccdc000 r-xp 00000000 00:1c 440684                     /usr/lib/aarch64-linux-gnu/libxcb.so.1.1.0
+ffff9ccdc000-ffff9ccef000 ---p 0002c000 00:1c 440684                     /usr/lib/aarch64-linux-gnu/libxcb.so.1.1.0
+ffff9ccef000-ffff9ccf0000 r--p 0002f000 00:1c 440684                     /usr/lib/aarch64-linux-gnu/libxcb.so.1.1.0
+ffff9ccf0000-ffff9ccf1000 rw-p 00030000 00:1c 440684                     /usr/lib/aarch64-linux-gnu/libxcb.so.1.1.0
+ffff9cd00000-ffff9cd09000 r-xp 00000000 00:1c 9662193                    /usr/lib/aarch64-linux-gnu/libXrender.so.1.3.0
+ffff9cd09000-ffff9cd1f000 ---p 00009000 00:1c 9662193                    /usr/lib/aarch64-linux-gnu/libXrender.so.1.3.0
+ffff9cd1f000-ffff9cd20000 r--p 0000f000 00:1c 9662193                    /usr/lib/aarch64-linux-gnu/libXrender.so.1.3.0
+ffff9cd20000-ffff9cd21000 rw-p 00010000 00:1c 9662193                    /usr/lib/aarch64-linux-gnu/libXrender.so.1.3.0
+ffff9cd30000-ffff9cd32000 r-xp 00000000 00:1c 458261                     /usr/lib/aarch64-linux-gnu/libXinerama.so.1.0.0
+ffff9cd32000-ffff9cd4f000 ---p 00002000 00:1c 458261                     /usr/lib/aarch64-linux-gnu/libXinerama.so.1.0.0
+ffff9cd4f000-ffff9cd50000 r--p 0000f000 00:1c 458261                     /usr/lib/aarch64-linux-gnu/libXinerama.so.1.0.0
+ffff9cd50000-ffff9cd51000 rw-p 00010000 00:1c 458261                     /usr/lib/aarch64-linux-gnu/libXinerama.so.1.0.0
+ffff9cd60000-ffff9cd6b000 r-xp 00000000 00:1c 440937                     /usr/lib/aarch64-linux-gnu/libXrandr.so.2.2.0
+ffff9cd6b000-ffff9cd7f000 ---p 0000b000 00:1c 440937                     /usr/lib/aarch64-linux-gnu/libXrandr.so.2.2.0
+ffff9cd7f000-ffff9cd80000 r--p 0000f000 00:1c 440937                     /usr/lib/aarch64-linux-gnu/libXrandr.so.2.2.0
+ffff9cd80000-ffff9cd81000 rw-p 00010000 00:1c 440937                     /usr/lib/aarch64-linux-gnu/libXrandr.so.2.2.0
+ffff9cd90000-ffff9cd92000 r-xp 00000000 00:1c 450943                     /usr/lib/aarch64-linux-gnu/libXcomposite.so.1.0.0
+ffff9cd92000-ffff9cdaf000 ---p 00002000 00:1c 450943                     /usr/lib/aarch64-linux-gnu/libXcomposite.so.1.0.0
+ffff9cdaf000-ffff9cdb0000 r--p 0000f000 00:1c 450943                     /usr/lib/aarch64-linux-gnu/libXcomposite.so.1.0.0
+ffff9cdb0000-ffff9cdb1000 rw-p 00010000 00:1c 450943                     /usr/lib/aarch64-linux-gnu/libXcomposite.so.1.0.0
+ffff9cdc0000-ffff9cdc5000 r-xp 00000000 00:1c 440792                     /usr/lib/aarch64-linux-gnu/libXfixes.so.3.1.0
+ffff9cdc5000-ffff9cddf000 ---p 00005000 00:1c 440792                     /usr/lib/aarch64-linux-gnu/libXfixes.so.3.1.0
+ffff9cddf000-ffff9cde0000 r--p 0000f000 00:1c 440792                     /usr/lib/aarch64-linux-gnu/libXfixes.so.3.1.0
+ffff9cde0000-ffff9cde1000 rw-p 00010000 00:1c 440792                     /usr/lib/aarch64-linux-gnu/libXfixes.so.3.1.0
+ffff9cdf0000-ffff9cdf2000 r-xp 00000000 00:1c 465473                     /usr/lib/aarch64-linux-gnu/libXdamage.so.1.1.0
+ffff9cdf2000-ffff9ce0f000 ---p 00002000 00:1c 465473                     /usr/lib/aarch64-linux-gnu/libXdamage.so.1.1.0
+ffff9ce0f000-ffff9ce10000 r--p 0000f000 00:1c 465473                     /usr/lib/aarch64-linux-gnu/libXdamage.so.1.1.0
+ffff9ce10000-ffff9ce11000 rw-p 00010000 00:1c 465473                     /usr/lib/aarch64-linux-gnu/libXdamage.so.1.1.0
+ffff9ce20000-ffff9ce2a000 r-xp 00000000 00:1c 440845                     /usr/lib/aarch64-linux-gnu/libXcursor.so.1.0.2
+ffff9ce2a000-ffff9ce3f000 ---p 0000a000 00:1c 440845                     /usr/lib/aarch64-linux-gnu/libXcursor.so.1.0.2
+ffff9ce3f000-ffff9ce40000 r--p 0000f000 00:1c 440845                     /usr/lib/aarch64-linux-gnu/libXcursor.so.1.0.2
+ffff9ce40000-ffff9ce41000 rw-p 00010000 00:1c 440845                     /usr/lib/aarch64-linux-gnu/libXcursor.so.1.0.2
+ffff9ce50000-ffff9ce63000 r-xp 00000000 00:1c 440720                     /usr/lib/aarch64-linux-gnu/libXext.so.6.4.0
+ffff9ce63000-ffff9ce7f000 ---p 00013000 00:1c 440720                     /usr/lib/aarch64-linux-gnu/libXext.so.6.4.0
+ffff9ce7f000-ffff9ce80000 r--p 0001f000 00:1c 440720                     /usr/lib/aarch64-linux-gnu/libXext.so.6.4.0
+ffff9ce80000-ffff9ce81000 rw-p 00020000 00:1c 440720                     /usr/lib/aarch64-linux-gnu/libXext.so.6.4.0
+ffff9ce90000-ffff9cea0000 r-xp 00000000 00:1c 10908773                   /usr/lib/aarch64-linux-gnu/libXi.so.6.1.0
+ffff9cea0000-ffff9ceaf000 ---p 00010000 00:1c 10908773                   /usr/lib/aarch64-linux-gnu/libXi.so.6.1.0
+ffff9ceaf000-ffff9ceb0000 r--p 0001f000 00:1c 10908773                   /usr/lib/aarch64-linux-gnu/libXi.so.6.1.0
+ffff9ceb0000-ffff9ceb1000 rw-p 00020000 00:1c 10908773                   /usr/lib/aarch64-linux-gnu/libXi.so.6.1.0
+ffff9cec0000-ffff9d002000 r-xp 00000000 00:1c 5907188                    /usr/lib/aarch64-linux-gnu/libX11.so.6.4.0
+ffff9d002000-ffff9d01f000 ---p 00142000 00:1c 5907188                    /usr/lib/aarch64-linux-gnu/libX11.so.6.4.0
+ffff9d01f000-ffff9d020000 r--p 0014f000 00:1c 5907188                    /usr/lib/aarch64-linux-gnu/libX11.so.6.4.0
+ffff9d020000-ffff9d024000 rw-p 00150000 00:1c 5907188                    /usr/lib/aarch64-linux-gnu/libX11.so.6.4.0
+ffff9d030000-ffff9d031000 r-xp 00000000 00:1c 386561                     /usr/lib/aarch64-linux-gnu/libwayland-egl.so.1.22.0
+ffff9d031000-ffff9d04f000 ---p 00001000 00:1c 386561                     /usr/lib/aarch64-linux-gnu/libwayland-egl.so.1.22.0
+ffff9d04f000-ffff9d050000 r--p 0000f000 00:1c 386561                     /usr/lib/aarch64-linux-gnu/libwayland-egl.so.1.22.0
+ffff9d050000-ffff9d051000 rw-p 00010000 00:1c 386561                     /usr/lib/aarch64-linux-gnu/libwayland-egl.so.1.22.0
+ffff9d060000-ffff9d064000 r-xp 00000000 00:1c 386911                     /usr/lib/aarch64-linux-gnu/libwayland-cursor.so.0.22.0
+ffff9d064000-ffff9d07f000 ---p 00004000 00:1c 386911                     /usr/lib/aarch64-linux-gnu/libwayland-cursor.so.0.22.0
+ffff9d07f000-ffff9d080000 r--p 0000f000 00:1c 386911                     /usr/lib/aarch64-linux-gnu/libwayland-cursor.so.0.22.0
+ffff9d080000-ffff9d084000 rw-p 00010000 00:1c 386911                     /usr/lib/aarch64-linux-gnu/libwayland-cursor.so.0.22.0
+ffff9d090000-ffff9d09d000 r-xp 00000000 00:1c 386524                     /usr/lib/aarch64-linux-gnu/libwayland-client.so.0.22.0
+ffff9d09d000-ffff9d0ae000 ---p 0000d000 00:1c 386524                     /usr/lib/aarch64-linux-gnu/libwayland-client.so.0.22.0
+ffff9d0ae000-ffff9d0b0000 r--p 0000e000 00:1c 386524                     /usr/lib/aarch64-linux-gnu/libwayland-client.so.0.22.0
+ffff9d0b0000-ffff9d0b1000 rw-p 00010000 00:1c 386524                     /usr/lib/aarch64-linux-gnu/libwayland-client.so.0.22.0
+ffff9d0c0000-ffff9d105000 r-xp 00000000 00:1c 450649                     /usr/lib/aarch64-linux-gnu/libxkbcommon.so.0.0.0
+ffff9d105000-ffff9d11e000 ---p 00045000 00:1c 450649                     /usr/lib/aarch64-linux-gnu/libxkbcommon.so.0.0.0
+ffff9d11e000-ffff9d120000 r--p 0004e000 00:1c 450649                     /usr/lib/aarch64-linux-gnu/libxkbcommon.so.0.0.0
+ffff9d120000-ffff9d121000 rw-p 00050000 00:1c 450649                     /usr/lib/aarch64-linux-gnu/libxkbcommon.so.0.0.0
+ffff9d130000-ffff9d13d000 r-xp 00000000 00:1c 11193396                   /usr/lib/aarch64-linux-gnu/libpangocairo-1.0.so.0.5200.1
+ffff9d13d000-ffff9d14f000 ---p 0000d000 00:1c 11193396                   /usr/lib/aarch64-linux-gnu/libpangocairo-1.0.so.0.5200.1
+ffff9d14f000-ffff9d150000 r--p 0000f000 00:1c 11193396                   /usr/lib/aarch64-linux-gnu/libpangocairo-1.0.so.0.5200.1
+ffff9d150000-ffff9d151000 rw-p 00010000 00:1c 11193396                   /usr/lib/aarch64-linux-gnu/libpangocairo-1.0.so.0.5200.1
+ffff9d160000-ffff9d1b0000 r-xp 00000000 00:1c 448956                     /usr/lib/aarch64-linux-gnu/libfontconfig.so.1.12.1
+ffff9d1b0000-ffff9d1be000 ---p 00050000 00:1c 448956                     /usr/lib/aarch64-linux-gnu/libfontconfig.so.1.12.1
+ffff9d1be000-ffff9d1c0000 r--p 0005e000 00:1c 448956                     /usr/lib/aarch64-linux-gnu/libfontconfig.so.1.12.1
+ffff9d1c0000-ffff9d1c1000 rw-p 00060000 00:1c 448956                     /usr/lib/aarch64-linux-gnu/libfontconfig.so.1.12.1
+ffff9d1d0000-ffff9d312000 r-xp 00000000 00:1c 449438                     /usr/lib/aarch64-linux-gnu/libepoxy.so.0.0.0
+ffff9d312000-ffff9d328000 ---p 00142000 00:1c 449438                     /usr/lib/aarch64-linux-gnu/libepoxy.so.0.0.0
+ffff9d328000-ffff9d330000 r--p 00148000 00:1c 449438                     /usr/lib/aarch64-linux-gnu/libepoxy.so.0.0.0
+ffff9d330000-ffff9d337000 rw-p 00150000 00:1c 449438                     /usr/lib/aarch64-linux-gnu/libepoxy.so.0.0.0
+ffff9d340000-ffff9d348000 r-xp 00000000 00:1c 390347                     /usr/lib/aarch64-linux-gnu/libcairo-gobject.so.2.11800.0
+ffff9d348000-ffff9d35e000 ---p 00008000 00:1c 390347                     /usr/lib/aarch64-linux-gnu/libcairo-gobject.so.2.11800.0
+ffff9d35e000-ffff9d360000 r--p 0000e000 00:1c 390347                     /usr/lib/aarch64-linux-gnu/libcairo-gobject.so.2.11800.0
+ffff9d360000-ffff9d361000 rw-p 00010000 00:1c 390347                     /usr/lib/aarch64-linux-gnu/libcairo-gobject.so.2.11800.0
+ffff9d370000-ffff9d4ad000 r-xp 00000000 00:1c 390414                     /usr/lib/aarch64-linux-gnu/libcairo.so.2.11800.0
+ffff9d4ad000-ffff9d4bc000 ---p 0013d000 00:1c 390414                     /usr/lib/aarch64-linux-gnu/libcairo.so.2.11800.0
+ffff9d4bc000-ffff9d4c0000 r--p 0014c000 00:1c 390414                     /usr/lib/aarch64-linux-gnu/libcairo.so.2.11800.0
+ffff9d4c0000-ffff9d4c2000 rw-p 00150000 00:1c 390414                     /usr/lib/aarch64-linux-gnu/libcairo.so.2.11800.0
+ffff9d4c2000-ffff9d4c3000 rw-p 00000000 00:00 0 
+ffff9d4d0000-ffff9d5c9000 r-xp 00000000 00:1c 429951                     /usr/lib/aarch64-linux-gnu/libgdk-3.so.0.2409.32
+ffff9d5c9000-ffff9d5d8000 ---p 000f9000 00:1c 429951                     /usr/lib/aarch64-linux-gnu/libgdk-3.so.0.2409.32
+ffff9d5d8000-ffff9d5e0000 r--p 00108000 00:1c 429951                     /usr/lib/aarch64-linux-gnu/libgdk-3.so.0.2409.32
+ffff9d5e0000-ffff9d5e2000 rw-p 00110000 00:1c 429951                     /usr/lib/aarch64-linux-gnu/libgdk-3.so.0.2409.32
+ffff9d5f0000-ffff9d642000 r-xp 00000000 00:1c 443925                     /usr/lib/aarch64-linux-gnu/libjpeg.so.8.2.2
+ffff9d642000-ffff9d65f000 ---p 00052000 00:1c 443925                     /usr/lib/aarch64-linux-gnu/libjpeg.so.8.2.2
+ffff9d65f000-ffff9d660000 r--p 0005f000 00:1c 443925                     /usr/lib/aarch64-linux-gnu/libjpeg.so.8.2.2
+ffff9d660000-ffff9d661000 rw-p 00060000 00:1c 443925                     /usr/lib/aarch64-linux-gnu/libjpeg.so.8.2.2
+ffff9d670000-ffff9d69b000 r-xp 00000000 00:1c 11325996                   /usr/lib/aarch64-linux-gnu/libgdk_pixbuf-2.0.so.0.4200.10
+ffff9d69b000-ffff9d6af000 ---p 0002b000 00:1c 11325996                   /usr/lib/aarch64-linux-gnu/libgdk_pixbuf-2.0.so.0.4200.10
+ffff9d6af000-ffff9d6b0000 r--p 0002f000 00:1c 11325996                   /usr/lib/aarch64-linux-gnu/libgdk_pixbuf-2.0.so.0.4200.10
+ffff9d6b0000-ffff9d6b1000 rw-p 00030000 00:1c 11325996                   /usr/lib/aarch64-linux-gnu/libgdk_pixbuf-2.0.so.0.4200.10
+ffff9d6c0000-ffff9d6e0000 r-xp 00000000 00:1c 5910286                    /usr/lib/aarch64-linux-gnu/libbrotlicommon.so.1.1.0
+ffff9d6e0000-ffff9d6ef000 ---p 00020000 00:1c 5910286                    /usr/lib/aarch64-linux-gnu/libbrotlicommon.so.1.1.0
+ffff9d6ef000-ffff9d6f0000 r--p 0002f000 00:1c 5910286                    /usr/lib/aarch64-linux-gnu/libbrotlicommon.so.1.1.0
+ffff9d6f0000-ffff9d6f1000 rw-p 00030000 00:1c 5910286                    /usr/lib/aarch64-linux-gnu/libbrotlicommon.so.1.1.0
+ffff9d700000-ffff9d70a000 r-xp 00000000 00:1c 5910287                    /usr/lib/aarch64-linux-gnu/libbrotlidec.so.1.1.0
+ffff9d70a000-ffff9d71f000 ---p 0000a000 00:1c 5910287                    /usr/lib/aarch64-linux-gnu/libbrotlidec.so.1.1.0
+ffff9d71f000-ffff9d720000 r--p 0000f000 00:1c 5910287                    /usr/lib/aarch64-linux-gnu/libbrotlidec.so.1.1.0
+ffff9d720000-ffff9d721000 rw-p 00010000 00:1c 5910287                    /usr/lib/aarch64-linux-gnu/libbrotlidec.so.1.1.0
+ffff9d730000-ffff9d765000 r-xp 00000000 00:1c 5911489                    /usr/lib/aarch64-linux-gnu/libpng16.so.16.43.0
+ffff9d765000-ffff9d77f000 ---p 00035000 00:1c 5911489                    /usr/lib/aarch64-linux-gnu/libpng16.so.16.43.0
+ffff9d77f000-ffff9d780000 r--p 0003f000 00:1c 5911489                    /usr/lib/aarch64-linux-gnu/libpng16.so.16.43.0
+ffff9d780000-ffff9d781000 rw-p 00040000 00:1c 5911489                    /usr/lib/aarch64-linux-gnu/libpng16.so.16.43.0
+ffff9d790000-ffff9d7ad000 r-xp 00000000 00:1c 5932348                    /usr/lib/aarch64-linux-gnu/libgraphite2.so.3.2.1
+ffff9d7ad000-ffff9d7be000 ---p 0001d000 00:1c 5932348                    /usr/lib/aarch64-linux-gnu/libgraphite2.so.3.2.1
+ffff9d7be000-ffff9d7c0000 r--p 0001e000 00:1c 5932348                    /usr/lib/aarch64-linux-gnu/libgraphite2.so.3.2.1
+ffff9d7c0000-ffff9d7c1000 rw-p 00020000 00:1c 5932348                    /usr/lib/aarch64-linux-gnu/libgraphite2.so.3.2.1
+ffff9d7d0000-ffff9d890000 r-xp 00000000 00:1c 5911585                    /usr/lib/aarch64-linux-gnu/libfreetype.so.6.20.1
+ffff9d890000-ffff9d899000 ---p 000c0000 00:1c 5911585                    /usr/lib/aarch64-linux-gnu/libfreetype.so.6.20.1
+ffff9d899000-ffff9d8a0000 r--p 000c9000 00:1c 5911585                    /usr/lib/aarch64-linux-gnu/libfreetype.so.6.20.1
+ffff9d8a0000-ffff9d8a1000 rw-p 000d0000 00:1c 5911585                    /usr/lib/aarch64-linux-gnu/libfreetype.so.6.20.1
+ffff9d8b0000-ffff9d8b6000 r-xp 00000000 00:1c 449360                     /usr/lib/aarch64-linux-gnu/libdatrie.so.1.4.0
+ffff9d8b6000-ffff9d8cf000 ---p 00006000 00:1c 449360                     /usr/lib/aarch64-linux-gnu/libdatrie.so.1.4.0
+ffff9d8cf000-ffff9d8d0000 r--p 0000f000 00:1c 449360                     /usr/lib/aarch64-linux-gnu/libdatrie.so.1.4.0
+ffff9d8d0000-ffff9d8d1000 rw-p 00010000 00:1c 449360                     /usr/lib/aarch64-linux-gnu/libdatrie.so.1.4.0
+ffff9d8e0000-ffff9d9e3000 r-xp 00000000 00:1c 10831891                   /usr/lib/aarch64-linux-gnu/libharfbuzz.so.0.60830.0
+ffff9d9e3000-ffff9d9ff000 ---p 00103000 00:1c 10831891                   /usr/lib/aarch64-linux-gnu/libharfbuzz.so.0.60830.0
+ffff9d9ff000-ffff9da00000 r--p 0010f000 00:1c 10831891                   /usr/lib/aarch64-linux-gnu/libharfbuzz.so.0.60830.0
+ffff9da00000-ffff9da01000 rw-p 00110000 00:1c 10831891                   /usr/lib/aarch64-linux-gnu/libharfbuzz.so.0.60830.0
+ffff9da10000-ffff9da18000 r-xp 00000000 00:1c 449419                     /usr/lib/aarch64-linux-gnu/libthai.so.0.3.1
+ffff9da18000-ffff9da2f000 ---p 00008000 00:1c 449419                     /usr/lib/aarch64-linux-gnu/libthai.so.0.3.1
+ffff9da2f000-ffff9da30000 r--p 0000f000 00:1c 449419                     /usr/lib/aarch64-linux-gnu/libthai.so.0.3.1
+ffff9da30000-ffff9da31000 rw-p 00010000 00:1c 449419                     /usr/lib/aarch64-linux-gnu/libthai.so.0.3.1
+ffff9da40000-ffff9da5b000 r-xp 00000000 00:1c 449324                     /usr/lib/aarch64-linux-gnu/libfribidi.so.0.4.0
+ffff9da5b000-ffff9da6f000 ---p 0001b000 00:1c 449324                     /usr/lib/aarch64-linux-gnu/libfribidi.so.0.4.0
+ffff9da6f000-ffff9da70000 r--p 0001f000 00:1c 449324                     /usr/lib/aarch64-linux-gnu/libfribidi.so.0.4.0
+ffff9da70000-ffff9da71000 rw-p 00020000 00:1c 449324                     /usr/lib/aarch64-linux-gnu/libfribidi.so.0.4.0
+ffff9da80000-ffff9dae9000 r-xp 00000000 00:1c 11193468                   /usr/lib/aarch64-linux-gnu/libpango-1.0.so.0.5200.1
+ffff9dae9000-ffff9dafc000 ---p 00069000 00:1c 11193468                   /usr/lib/aarch64-linux-gnu/libpango-1.0.so.0.5200.1
+ffff9dafc000-ffff9db00000 r--p 0006c000 00:1c 11193468                   /usr/lib/aarch64-linux-gnu/libpango-1.0.so.0.5200.1
+ffff9db00000-ffff9db01000 rw-p 00070000 00:1c 11193468                   /usr/lib/aarch64-linux-gnu/libpango-1.0.so.0.5200.1
+ffff9db10000-ffff9db46000 r-xp 00000000 00:1c 10421986                   /usr/lib/aarch64-linux-gnu/libblkid.so.1.1.0
+ffff9db46000-ffff9db5b000 ---p 00036000 00:1c 10421986                   /usr/lib/aarch64-linux-gnu/libblkid.so.1.1.0
+ffff9db5b000-ffff9db60000 r--p 0003b000 00:1c 10421986                   /usr/lib/aarch64-linux-gnu/libblkid.so.1.1.0
+ffff9db60000-ffff9db61000 rw-p 00040000 00:1c 10421986                   /usr/lib/aarch64-linux-gnu/libblkid.so.1.1.0
+ffff9db70000-ffff9db9c000 r-xp 00000000 00:1c 440361                     /usr/lib/aarch64-linux-gnu/libselinux.so.1
+ffff9db9c000-ffff9dbaf000 ---p 0002c000 00:1c 440361                     /usr/lib/aarch64-linux-gnu/libselinux.so.1
+ffff9dbaf000-ffff9dbb0000 r--p 0002f000 00:1c 440361                     /usr/lib/aarch64-linux-gnu/libselinux.so.1
+ffff9dbb0000-ffff9dbb1000 rw-p 00030000 00:1c 440361                     /usr/lib/aarch64-linux-gnu/libselinux.so.1
+ffff9dbb1000-ffff9dbb3000 rw-p 00000000 00:00 0 
+ffff9dbc0000-ffff9dc0d000 r-xp 00000000 00:1c 10422041                   /usr/lib/aarch64-linux-gnu/libmount.so.1.1.0
+ffff9dc0d000-ffff9dc1e000 ---p 0004d000 00:1c 10422041                   /usr/lib/aarch64-linux-gnu/libmount.so.1.1.0
+ffff9dc1e000-ffff9dc20000 r--p 0004e000 00:1c 10422041                   /usr/lib/aarch64-linux-gnu/libmount.so.1.1.0
+ffff9dc20000-ffff9dc21000 rw-p 00050000 00:1c 10422041                   /usr/lib/aarch64-linux-gnu/libmount.so.1.1.0
+ffff9dc30000-ffff9de1e000 r-xp 00000000 00:1c 5923018                    /usr/lib/aarch64-linux-gnu/libgio-2.0.so.0.8000.0
+ffff9de1e000-ffff9de29000 ---p 001ee000 00:1c 5923018                    /usr/lib/aarch64-linux-gnu/libgio-2.0.so.0.8000.0
+ffff9de29000-ffff9de30000 r--p 001f9000 00:1c 5923018                    /usr/lib/aarch64-linux-gnu/libgio-2.0.so.0.8000.0
+ffff9de30000-ffff9de31000 rw-p 00200000 00:1c 5923018                    /usr/lib/aarch64-linux-gnu/libgio-2.0.so.0.8000.0
+ffff9de31000-ffff9de33000 rw-p 00000000 00:00 0 
+ffff9de55000-ffff9df55000 rw-p 00000000 00:00 0 
+ffff9df55000-ffff9df68000 r--p 00000000 00:1c 423645                     /usr/lib/aarch64-linux-gnu/girepository-1.0/Atk-1.0.typelib
+ffff9df68000-ffff9dfc3000 r--p 00000000 00:1c 5922994                    /usr/lib/aarch64-linux-gnu/girepository-1.0/Gio-2.0.typelib
+ffff9dfc3000-ffff9dfe8000 r--p 00000000 00:1c 10831951                   /usr/lib/aarch64-linux-gnu/girepository-1.0/HarfBuzz-0.0.typelib
+ffff9dfe8000-ffff9e020000 r--p 00000000 00:1c 5922990                    /usr/lib/aarch64-linux-gnu/girepository-1.0/GLib-2.0.typelib
+ffff9e020000-ffff9e05a000 r--p 00000000 00:1c 399923                     /usr/lib/aarch64-linux-gnu/girepository-1.0/Gdk-3.0.typelib
+ffff9e05a000-ffff9e100000 r--p 00000000 00:1c 399925                     /usr/lib/aarch64-linux-gnu/girepository-1.0/Gtk-3.0.typelib
+ffff9e100000-ffff9e103000 r-xp 00000000 00:1c 5923020                    /usr/lib/aarch64-linux-gnu/libgmodule-2.0.so.0.8000.0
+ffff9e103000-ffff9e11f000 ---p 00003000 00:1c 5923020                    /usr/lib/aarch64-linux-gnu/libgmodule-2.0.so.0.8000.0
+ffff9e11f000-ffff9e120000 r--p 0000f000 00:1c 5923020                    /usr/lib/aarch64-linux-gnu/libgmodule-2.0.so.0.8000.0
+ffff9e120000-ffff9e121000 rw-p 00010000 00:1c 5923020                    /usr/lib/aarch64-linux-gnu/libgmodule-2.0.so.0.8000.0
+ffff9e130000-ffff9e1b8000 r-xp 00000000 00:1c 5922883                    /usr/lib/aarch64-linux-gnu/libpcre2-8.so.0.11.2
+ffff9e1b8000-ffff9e1cf000 ---p 00088000 00:1c 5922883                    /usr/lib/aarch64-linux-gnu/libpcre2-8.so.0.11.2
+ffff9e1cf000-ffff9e1d0000 r--p 0008f000 00:1c 5922883                    /usr/lib/aarch64-linux-gnu/libpcre2-8.so.0.11.2
+ffff9e1d0000-ffff9e1d1000 rw-p 00090000 00:1c 5922883                    /usr/lib/aarch64-linux-gnu/libpcre2-8.so.0.11.2
+ffff9e1e0000-ffff9e1e8000 r-xp 00000000 00:1c 358882                     /usr/lib/aarch64-linux-gnu/libffi.so.8.1.4
+ffff9e1e8000-ffff9e1ff000 ---p 00008000 00:1c 358882                     /usr/lib/aarch64-linux-gnu/libffi.so.8.1.4
+ffff9e1ff000-ffff9e200000 r--p 0000f000 00:1c 358882                     /usr/lib/aarch64-linux-gnu/libffi.so.8.1.4
+ffff9e200000-ffff9e201000 rw-p 00010000 00:1c 358882                     /usr/lib/aarch64-linux-gnu/libffi.so.8.1.4
+ffff9e210000-ffff9e278000 r-xp 00000000 00:1c 5923021                    /usr/lib/aarch64-linux-gnu/libgobject-2.0.so.0.8000.0
+ffff9e278000-ffff9e28d000 ---p 00068000 00:1c 5923021                    /usr/lib/aarch64-linux-gnu/libgobject-2.0.so.0.8000.0
+ffff9e28d000-ffff9e290000 r--p 0006d000 00:1c 5923021                    /usr/lib/aarch64-linux-gnu/libgobject-2.0.so.0.8000.0
+ffff9e290000-ffff9e291000 rw-p 00070000 00:1c 5923021                    /usr/lib/aarch64-linux-gnu/libgobject-2.0.so.0.8000.0
+ffff9e291000-ffff9e292000 rw-p 00000000 00:00 0 
+ffff9e2a0000-ffff9e2c3000 r-xp 00000000 00:1c 384930                     /usr/lib/aarch64-linux-gnu/libgirepository-1.0.so.1.0.0
+ffff9e2c3000-ffff9e2df000 ---p 00023000 00:1c 384930                     /usr/lib/aarch64-linux-gnu/libgirepository-1.0.so.1.0.0
+ffff9e2df000-ffff9e2e0000 r--p 0002f000 00:1c 384930                     /usr/lib/aarch64-linux-gnu/libgirepository-1.0.so.1.0.0
+ffff9e2e0000-ffff9e2e1000 rw-p 00030000 00:1c 384930                     /usr/lib/aarch64-linux-gnu/libgirepository-1.0.so.1.0.0
+ffff9e2f0000-ffff9e447000 r-xp 00000000 00:1c 5923019                    /usr/lib/aarch64-linux-gnu/libglib-2.0.so.0.8000.0
+ffff9e447000-ffff9e45f000 ---p 00157000 00:1c 5923019                    /usr/lib/aarch64-linux-gnu/libglib-2.0.so.0.8000.0
+ffff9e45f000-ffff9e460000 r--p 0015f000 00:1c 5923019                    /usr/lib/aarch64-linux-gnu/libglib-2.0.so.0.8000.0
+ffff9e460000-ffff9e461000 rw-p 00160000 00:1c 5923019                    /usr/lib/aarch64-linux-gnu/libglib-2.0.so.0.8000.0
+ffff9e461000-ffff9e462000 rw-p 00000000 00:00 0 
+ffff9e470000-ffff9e4c2000 r-xp 00000000 00:1c 399965                     /usr/lib/python3/dist-packages/gi/_gi.cpython-312-aarch64-linux-gnu.so
+ffff9e4c2000-ffff9e4de000 ---p 00052000 00:1c 399965                     /usr/lib/python3/dist-packages/gi/_gi.cpython-312-aarch64-linux-gnu.so
+ffff9e4de000-ffff9e4e0000 r--p 0005e000 00:1c 399965                     /usr/lib/python3/dist-packages/gi/_gi.cpython-312-aarch64-linux-gnu.so
+ffff9e4e0000-ffff9e4e7000 rw-p 00060000 00:1c 399965                     /usr/lib/python3/dist-packages/gi/_gi.cpython-312-aarch64-linux-gnu.so
+ffff9e4e7000-ffff9e4e8000 rw-p 00000000 00:00 0 
+ffff9e4ed000-ffff9e5ed000 rw-p 00000000 00:00 0 
+ffff9e5f0000-ffff9e5f6000 r-xp 00000000 00:1c 472134                     /usr/lib/aarch64-linux-gnu/gtk-3.0/modules/libcanberra-gtk3-module.so
+ffff9e5f6000-ffff9e60f000 ---p 00006000 00:1c 472134                     /usr/lib/aarch64-linux-gnu/gtk-3.0/modules/libcanberra-gtk3-module.so
+ffff9e60f000-ffff9e610000 r--p 0000f000 00:1c 472134                     /usr/lib/aarch64-linux-gnu/gtk-3.0/modules/libcanberra-gtk3-module.so
+ffff9e610000-ffff9e611000 rw-p 00010000 00:1c 472134                     /usr/lib/aarch64-linux-gnu/gtk-3.0/modules/libcanberra-gtk3-module.so
+ffff9e620000-ffff9e720000 rw-p 00000000 00:00 0 
+ffff9e720000-ffff9e74e000 r-xp 00000000 00:1c 5903164                    /usr/lib/aarch64-linux-gnu/liblzma.so.5.4.5
+ffff9e74e000-ffff9e75f000 ---p 0002e000 00:1c 5903164                    /usr/lib/aarch64-linux-gnu/liblzma.so.5.4.5
+ffff9e75f000-ffff9e760000 r--p 0002f000 00:1c 5903164                    /usr/lib/aarch64-linux-gnu/liblzma.so.5.4.5
+ffff9e760000-ffff9e761000 rw-p 00030000 00:1c 5903164                    /usr/lib/aarch64-linux-gnu/liblzma.so.5.4.5
+ffff9e770000-ffff9e779000 r-xp 00000000 00:1c 11321921                   /usr/lib/python3.12/lib-dynload/_lzma.cpython-312-aarch64-linux-gnu.so
+ffff9e779000-ffff9e78f000 ---p 00009000 00:1c 11321921                   /usr/lib/python3.12/lib-dynload/_lzma.cpython-312-aarch64-linux-gnu.so
+ffff9e78f000-ffff9e790000 r--p 0000f000 00:1c 11321921                   /usr/lib/python3.12/lib-dynload/_lzma.cpython-312-aarch64-linux-gnu.so
+ffff9e790000-ffff9e791000 rw-p 00010000 00:1c 11321921                   /usr/lib/python3.12/lib-dynload/_lzma.cpython-312-aarch64-linux-gnu.so
+ffff9e7a0000-ffff9e7b0000 r-xp 00000000 00:1c 5903084                    /usr/lib/aarch64-linux-gnu/libbz2.so.1.0.4
+ffff9e7b0000-ffff9e7bf000 ---p 00010000 00:1c 5903084                    /usr/lib/aarch64-linux-gnu/libbz2.so.1.0.4
+ffff9e7bf000-ffff9e7c0000 r--p 0000f000 00:1c 5903084                    /usr/lib/aarch64-linux-gnu/libbz2.so.1.0.4
+ffff9e7c0000-ffff9e7c1000 rw-p 00010000 00:1c 5903084                    /usr/lib/aarch64-linux-gnu/libbz2.so.1.0.4
+ffff9e7d0000-ffff9e7d5000 r-xp 00000000 00:1c 11321904                   /usr/lib/python3.12/lib-dynload/_bz2.cpython-312-aarch64-linux-gnu.so
+ffff9e7d5000-ffff9e7ef000 ---p 00005000 00:1c 11321904                   /usr/lib/python3.12/lib-dynload/_bz2.cpython-312-aarch64-linux-gnu.so
+ffff9e7ef000-ffff9e7f0000 r--p 0000f000 00:1c 11321904                   /usr/lib/python3.12/lib-dynload/_bz2.cpython-312-aarch64-linux-gnu.so
+ffff9e7f0000-ffff9e7f1000 rw-p 00010000 00:1c 11321904                   /usr/lib/python3.12/lib-dynload/_bz2.cpython-312-aarch64-linux-gnu.so
+ffff9e800000-ffff9ea00000 rw-p 00000000 00:00 0 
+ffff9ea00000-ffff9ef75000 r--p 00000000 00:1c 11408507                   /usr/lib/locale/locale-archive
+ffff9ef77000-ffff9ef8a000 r--p 00000000 00:1c 11193354                   /usr/lib/aarch64-linux-gnu/girepository-1.0/Pango-1.0.typelib
+ffff9ef8a000-ffff9ef9b000 r--p 00000000 00:1c 5922993                    /usr/lib/aarch64-linux-gnu/girepository-1.0/GObject-2.0.typelib
+ffff9ef9b000-ffff9efc6000 rw-p 00000000 00:00 0 
+ffff9efd0000-ffff9efd6000 r-xp 00000000 00:1c 11321939                   /usr/lib/python3.12/lib-dynload/mmap.cpython-312-aarch64-linux-gnu.so
+ffff9efd6000-ffff9efef000 ---p 00006000 00:1c 11321939                   /usr/lib/python3.12/lib-dynload/mmap.cpython-312-aarch64-linux-gnu.so
+ffff9efef000-ffff9eff0000 r--p 0000f000 00:1c 11321939                   /usr/lib/python3.12/lib-dynload/mmap.cpython-312-aarch64-linux-gnu.so
+ffff9eff0000-ffff9eff1000 rw-p 00010000 00:1c 11321939                   /usr/lib/python3.12/lib-dynload/mmap.cpython-312-aarch64-linux-gnu.so
+ffff9f000000-ffff9f009000 r-xp 00000000 00:1c 11321919                   /usr/lib/python3.12/lib-dynload/_json.cpython-312-aarch64-linux-gnu.so
+ffff9f009000-ffff9f01f000 ---p 00009000 00:1c 11321919                   /usr/lib/python3.12/lib-dynload/_json.cpython-312-aarch64-linux-gnu.so
+ffff9f01f000-ffff9f020000 r--p 0000f000 00:1c 11321919                   /usr/lib/python3.12/lib-dynload/_json.cpython-312-aarch64-linux-gnu.so
+ffff9f020000-ffff9f021000 rw-p 00010000 00:1c 11321919                   /usr/lib/python3.12/lib-dynload/_json.cpython-312-aarch64-linux-gnu.so
+ffff9f02f000-ffff9f170000 rw-p 00000000 00:00 0 
+ffff9f170000-ffff9f30a000 r-xp 00000000 00:1c 11407454                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff9f30a000-ffff9f31d000 ---p 0019a000 00:1c 11407454                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff9f31d000-ffff9f320000 r--p 0019d000 00:1c 11407454                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff9f320000-ffff9f322000 rw-p 001a0000 00:1c 11407454                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff9f322000-ffff9f32e000 rw-p 00000000 00:00 0 
+ffff9f330000-ffff9f35a000 r-xp 00000000 00:1c 11490918                   /usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1
+ffff9f35a000-ffff9f36e000 ---p 0002a000 00:1c 11490918                   /usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1
+ffff9f36e000-ffff9f370000 r--p 0002e000 00:1c 11490918                   /usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1
+ffff9f370000-ffff9f371000 rw-p 00030000 00:1c 11490918                   /usr/lib/aarch64-linux-gnu/libexpat.so.1.9.1
+ffff9f37a000-ffff9f380000 r--p 00000000 00:1c 11505096                   /home/jordan/.config/dconf/user (deleted)
+ffff9f380000-ffff9f39a000 r-xp 00000000 00:1c 5905956                    /usr/lib/aarch64-linux-gnu/libz.so.1.3
+ffff9f39a000-ffff9f3af000 ---p 0001a000 00:1c 5905956                    /usr/lib/aarch64-linux-gnu/libz.so.1.3
+ffff9f3af000-ffff9f3b0000 r--p 0001f000 00:1c 5905956                    /usr/lib/aarch64-linux-gnu/libz.so.1.3
+ffff9f3b0000-ffff9f3b1000 rw-p 00020000 00:1c 5905956                    /usr/lib/aarch64-linux-gnu/libz.so.1.3
+ffff9f3b3000-ffff9f3b4000 rwxp 00000000 00:00 0 
+ffff9f3b4000-ffff9f3b7000 r--p 00000000 00:1c 399924                     /usr/lib/aarch64-linux-gnu/girepository-1.0/GdkX11-3.0.typelib
+ffff9f3b7000-ffff9f3bc000 r--p 00000000 00:1c 11326069                   /usr/lib/aarch64-linux-gnu/girepository-1.0/GdkPixbuf-2.0.typelib
+ffff9f3bc000-ffff9f3c0000 r--p 00000000 00:1c 449171                     /usr/lib/aarch64-linux-gnu/girepository-1.0/cairo-1.0.typelib
+ffff9f3c0000-ffff9f445000 r-xp 00000000 00:1c 11407457                   /usr/lib/aarch64-linux-gnu/libm.so.6
+ffff9f445000-ffff9f45f000 ---p 00085000 00:1c 11407457                   /usr/lib/aarch64-linux-gnu/libm.so.6
+ffff9f45f000-ffff9f460000 r--p 0008f000 00:1c 11407457                   /usr/lib/aarch64-linux-gnu/libm.so.6
+ffff9f460000-ffff9f461000 rw-p 00090000 00:1c 11407457                   /usr/lib/aarch64-linux-gnu/libm.so.6
+ffff9f461000-ffff9f462000 r--p 00000000 00:1c 569802                     /etc/dconf/db/local
+ffff9f462000-ffff9f463000 r--s 00000000 00:30 112                        /run/user/1000/dconf/user (deleted)
+ffff9f463000-ffff9f464000 r--p 00000000 00:1c 5922992                    /usr/lib/aarch64-linux-gnu/girepository-1.0/GModule-2.0.typelib
+ffff9f464000-ffff9f485000 rw-p 00000000 00:00 0 
+ffff9f485000-ffff9f4ac000 r-xp 00000000 00:1c 11407451                   /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffff9f4ac000-ffff9f4ad000 r--p 00000000 00:1c 449173                     /usr/lib/aarch64-linux-gnu/girepository-1.0/freetype2-2.0.typelib
+ffff9f4ad000-ffff9f4ae000 r--p 00000000 00:1c 449177                     /usr/lib/aarch64-linux-gnu/girepository-1.0/xlib-2.0.typelib
+ffff9f4ae000-ffff9f4b0000 r--p 00000000 00:1c 639239                     /usr/lib/aarch64-linux-gnu/girepository-1.0/AyatanaAppIndicator3-0.1.typelib
+ffff9f4b0000-ffff9f4b4000 rw-p 00000000 00:00 0 
+ffff9f4b4000-ffff9f4bb000 r--s 00000000 00:1c 11407443                   /usr/lib/aarch64-linux-gnu/gconv/gconv-modules.cache
+ffff9f4bb000-ffff9f4bf000 rw-p 00000000 00:00 0 
+ffff9f4bf000-ffff9f4c1000 r--p 00000000 00:00 0                          [vvar]
+ffff9f4c1000-ffff9f4c3000 r-xp 00000000 00:00 0                          [vdso]
+ffff9f4c3000-ffff9f4c5000 r--p 0002e000 00:1c 11407451                   /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffff9f4c5000-ffff9f4c7000 rw-p 00030000 00:1c 11407451                   /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffffea696000-ffffea6b7000 rw-p 00000000 00:00 0                          [stack]

@@ -1,0 +1,15 @@
+#!/bin/sh
+# /usr/local/sbin/alta-cpu-min-clock-perms (installed by ~/alta-npu/root-steps/320, 2026-12-26)
+# Lets user jordan set each CPU cluster's minimum clock (cpufreq policy0 = A53 cpu0-1, policy2 = A73 cpu2-5), for the
+# clock manager (alta-clockmgr user unit). Values are not changed. Thermal limits still apply over the minimum.
+set -eu
+B=/sys/devices/system/cpu/cpufreq
+i=0
+while [ ! -e $B/policy0/scaling_min_freq ] || [ ! -e $B/policy2/scaling_min_freq ]; do
+	i=$((i + 1)); [ $i -le 60 ] || { echo "cpufreq policies did not appear in 60 s" >&2; exit 1; }
+	sleep 1
+done
+for p in 0 2; do
+	chgrp jordan $B/policy$p/scaling_min_freq
+	chmod 0664 $B/policy$p/scaling_min_freq
+done

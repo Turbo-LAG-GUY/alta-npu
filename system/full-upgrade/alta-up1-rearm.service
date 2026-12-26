@@ -1,0 +1,6 @@
+[Unit]
+Description=Keep the alta-up1 kernel as the default after a good start (root step 323)
+RequiresMountsFor=/boot/efi
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/alta-up1-rearm

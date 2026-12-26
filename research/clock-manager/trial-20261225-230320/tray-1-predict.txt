@@ -1,0 +1,8 @@
+clockmgr predict, 60.0 s, lead 2.0 ms, quiet 3.0 ms, cap 30 ms
+target (main thread)                tid episodes   run_med  wall_med   period   hits   miss  b_pred b_react  boost_ms
+npu-status/sram_status.py          7006       68   30928us   31040us      0ms     21      6      22      47    2743.7
+npu-status/gpu_status.py           6975       41    8007us    8007us      0ms      0      0       0      41     601.2
+npu-status/npu_status.py           7061       60    2973us    2973us   1002ms     55      0      55       7     632.9
+FPGAs/tools/fpga_status.py         7040       30    7908us    8224us   2002ms     25      0      24      11     515.8
+cluster A53: 69 clock writes, raised 1415.6 ms in all (2.36% of the time) to 2016000 kHz
+cluster A73: 303 clock writes, raised 2926.8 ms in all (4.88% of the time) to 2208000 kHz

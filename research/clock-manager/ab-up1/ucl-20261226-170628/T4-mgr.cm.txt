@@ -1,0 +1,12 @@
+clockmgr: watching tid 5534 (npu-status/sram_status.py)
+clockmgr: watching tid 5485 (npu-status/gpu_status.py)
+clockmgr: watching tid 5582 (npu-status/npu_status.py)
+clockmgr: watching tid 5548 (FPGAs/tools/fpga_status.py)
+clockmgr predict, 180.0 s, lead 2.0 ms, quiet 3.0 ms, cap 30 ms
+target (main thread)                tid episodes   run_med  wall_med   period   hits   miss  b_pred b_react  boost_ms
+npu-status/sram_status.py          5534      205   28425us   28450us   1001ms     78     18      78     128    5674.1
+npu-status/gpu_status.py           5485      158    4657us    4673us      0ms      0      0       0     158    1695.0
+npu-status/npu_status.py           5582      180    2519us    2519us   1001ms    175      0     175       5    1731.8
+FPGAs/tools/fpga_status.py         5548       90    3945us    3980us   2003ms     85      0      84       6    1342.5
+cluster A53: 99 clock writes, raised 1102.6 ms in all (0.61% of the time) to 2016000 kHz
+cluster A73: 1133 clock writes, raised 9275.3 ms in all (5.15% of the time) to 2208000 kHz
