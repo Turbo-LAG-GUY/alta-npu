@@ -1,0 +1,11 @@
+# Sipeed Tang Nano 20K: the on-board BL616 acts as an FTDI FT2232 (0403:6010).
+#   interface 00 = JTAG (openFPGALoader detaches the kernel driver from it while loading)
+#   interface 01 = UART (the FPGA's serial port: PicoRV32 / LiteX BIOS / litex_term)
+# Lets user jordan (plugdev group, logged-in seat via uaccess) use openFPGALoader and
+# the serial port without sudo or the dialout group, and gives the UART a fixed name,
+# because ttyUSBn changes after every load (the FT2232 re-enumerates).
+# Must sort after 60-serial.rules (sets ID_USB_INTERFACE_NUM) and before 73-seat-late.rules (uaccess).
+
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6010", MODE="0664", GROUP="plugdev", TAG+="uaccess"
+ACTION=="add|change", SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6010", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+ACTION=="add|change", SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6010", ENV{ID_USB_INTERFACE_NUM}=="01", SYMLINK+="tangnano20k"

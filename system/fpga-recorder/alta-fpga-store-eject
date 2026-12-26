@@ -1,0 +1,31 @@
+#!/bin/sh
+# /usr/local/sbin/alta-fpga-store-eject  (installed by root-steps/316; runs as root from alta-fpga-store-eject.service)
+# Safe eject of the Tang Nano 20K's file store (FAT32 on a loop device backed by /home/jordan/FPGA/storage.img) at
+# shutdown, while everything it needs still runs: udisks, the recorder daemon (it carries the writes to the FPGA),
+# ~/Documents (fpgafs's local copy) and jordan's user manager (fpgafs itself). See ~/alta-npu/fpga/README.md.
+# 1. Stop jordan's alta-fpgafs.service the normal way: its ExecStop flushes, unmounts through udisks and drops the
+#    loop device, then fpgafs saves its local copy as cleanly stopped.
+# 2. If a loop device still backs onto storage.img, flush and unmount it directly (root), then detach it.
+# DRYRUN=1 prints what it would do.
+IMG=/home/jordan/FPGA/storage.img
+run() { if [ -n "$DRYRUN" ]; then echo "would run: $*"; else "$@"; fi; }
+
+if systemctl --user -M jordan@ is-active -q alta-fpgafs.service 2>/dev/null; then
+    echo "stopping jordan's alta-fpgafs.service (safe eject + clean stop)"
+    run timeout 900 systemctl --user -M jordan@ stop alta-fpgafs.service || echo "stopping alta-fpgafs.service failed"
+fi
+
+left=0
+for f in /sys/block/loop*/loop/backing_file; do
+    [ -r "$f" ] && [ "$(cat "$f" 2>/dev/null)" = "$IMG" ] || continue
+    name=${f#/sys/block/}; name=${name%%/*}; dev=/dev/$name
+    left=1
+    awk -v d="$dev" '$1 == d {print $2}' /proc/mounts | while read -r mp; do
+        echo "still mounted: $mp ($dev): flushing and unmounting it directly"
+        run timeout 300 sync -f "$mp"
+        run timeout 120 umount "$mp" || { echo "umount $mp failed: lazy unmount"; run umount -l "$mp"; }
+    done
+    run losetup -d "$dev" 2>/dev/null
+done
+[ "$left" = 0 ] && echo "file store not attached (or ejected by alta-fpgafs.service)"
+exit 0

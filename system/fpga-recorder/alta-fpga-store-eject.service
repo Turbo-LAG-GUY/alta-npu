@@ -1,0 +1,21 @@
+# /etc/systemd/system/alta-fpga-store-eject.service  (installed by root-steps/316)
+# At shutdown, eject the FPGA's file store (/media/jordan/FPGA) before what it needs goes away. Without this the
+# system stopped udisks, the recorder daemon and ~/Documents first (2026-12-25 16:58), and jordan's alta-fpgafs.service
+# only afterwards: its safe eject could no longer flush, and the FAT volume came back "not properly unmounted".
+[Unit]
+Description=Safe eject of the FPGA file store at shutdown (before udisks, the recorder daemon and ~/FPGA stop)
+Documentation=file:/home/jordan/alta-npu/fpga/README.md
+# Ordering only, no Requires: at shutdown a unit is stopped BEFORE the units it is ordered After, so this one's
+# ExecStop runs while all of these still run. (At boot user@1000 starts later, at login: no wait.)
+After=alta-fpga-recorder.service udisks2.service user@1000.service home-jordan-Documents.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/sbin/alta-fpga-store-eject
+# Room for a slow flush to the card (~28 KB/s); usually a few seconds.
+TimeoutStopSec=900
+
+[Install]
+WantedBy=multi-user.target

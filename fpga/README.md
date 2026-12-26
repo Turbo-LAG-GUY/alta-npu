@@ -262,6 +262,12 @@ Notes:
 - An FPGA restart empties the local copy (the safety rule). The first mount afterwards reads the 3.8 MB FAT
   from the card when Files asks for free space (~50 s). fsck had loaded those pages, so the first mount was instant.
 - Eject the store before a port release: store I/O waits only 60 s.
+- Shutdown and reboot: a user unit can't be ordered against system units. On the 2026-12-25 16:58 reboot,
+  udisks2, alta-fpga-recorder and ~/Documents stopped (16:58:13-14) before alta-fpgafs.service (16:58:19), so its
+  safe eject couldn't flush. The volume came back "not properly unmounted" (empty store, nothing lost; fsck clean
+  apart from the dirty bit), and the local copy started empty. **Root step 316** adds a system unit,
+  `alta-fpga-store-eject.service`, that is stopped before all of those. It stops alta-fpgafs.service the normal
+  way, then unmounts directly as a fallback. Logout without shutdown already worked.
 
 Speeds before the real card: reads ~80 KB/s (USB side), writes ~23 KB/s through the fake's bridge model. Tested 2026-12-25 against fake_fpga (bridge model, byte loss both ways up to 3e-4) and
 against the v9 host build (`recorder_host --card`, slow-card shim):
