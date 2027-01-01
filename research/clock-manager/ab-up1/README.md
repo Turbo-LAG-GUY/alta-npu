@@ -57,7 +57,9 @@ clock under load, 10,861,322 checks, 0 wrong, all six workers exited 0, 0 kernel
 That is about 7x the two 10-minute soaks together. The FPGA session's recorder took ~4,700 records over the hour: no
 incidents, no new warnings. The Tang Nano recorder's own view (read-only dump): 3,602 consecutive 1 s records (spacing
 0.94-1.07 s, no gaps), kerr/gerr 0, no stall, the hang predictor never warned; peak 46.1 C (mean 39.0 vs 33.7 C idle),
-all-core busy ~22% (14-46%), no swap growth.
+all-core busy ~22% (14-46%), no swap growth. After step 324 the board ran Astroneer (Steam + Proton + DXVK under FEX on the Mali, 2026-12-26 ~18:55-19:35, swap
+up to ~3.6 GB used) at settle 20 us with no freeze. The only kernel warning beyond panfrost's shrinker lines was one
+kswapd0 order-0 page allocation failure in zswap writeback (memory pressure, not the clock).
 
 **Also found:** on alta-up1 the governor no longer uses the A73's 500 MHz step (0.0 s since boot). The energy model
 marks it inefficient (same 731 mV as 1000 MHz), and schedutil skips inefficient steps. On the old kernel 1000<->500 was
